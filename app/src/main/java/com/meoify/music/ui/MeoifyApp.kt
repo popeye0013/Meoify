@@ -15,7 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meoify.music.AppContainer
@@ -36,10 +40,16 @@ import com.meoify.music.ui.navigation.LocalSignedIn
 import com.meoify.music.ui.navigation.LocalYtLikedCount
 import com.meoify.music.ui.navigation.LocalYtLoading
 import com.meoify.music.ui.navigation.LocalYtPlaylists
+import com.meoify.music.ui.screens.stats.WrappedSheet
+import com.meoify.music.ui.theme.MeoifyTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Tab { Home, Search, Library }
+enum class Tab { Home, Search, Library, Stats }
+
+private object NoOpHapticFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
 
 @Composable
 fun MeoifyApp(
@@ -99,6 +109,7 @@ fun MeoifyApp(
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val detailStack = remember { mutableStateListOf<Destination>() }
     var showPlayer by remember { mutableStateOf(false) }
+    var showWrappedSheet by remember { mutableStateOf(false) }
     var pendingSearch by remember { mutableStateOf<String?>(null) }
     var trackMenuTrack by remember { mutableStateOf<Track?>(null) }
     var trackMenuPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -258,6 +269,7 @@ fun MeoifyApp(
                 returnToSettingsFromDownloads = false
                 settingsOpen = true
             },
+            openWrapped = { showWrappedSheet = true },
             search = { query ->
                 returnToSettingsFromDownloads = false
                 settingsOpen = false
@@ -413,6 +425,15 @@ fun MeoifyApp(
         )
     }
 
+    val platformHaptics = LocalHapticFeedback.current
+    val rootView = LocalView.current
+    LaunchedEffect(settings.hapticsEnabled, rootView) {
+        rootView.isHapticFeedbackEnabled = settings.hapticsEnabled
+        rootView.rootView?.isHapticFeedbackEnabled = settings.hapticsEnabled
+    }
+    val appHaptics = remember(settings.hapticsEnabled, platformHaptics) {
+        if (settings.hapticsEnabled) platformHaptics else NoOpHapticFeedback
+    }
     CompositionLocalProvider(
         LocalAppActions provides actions,
         LocalLibrary provides library,
@@ -422,7 +443,10 @@ fun MeoifyApp(
         LocalYtLoading provides ytState.loading,
         LocalYtLikedCount provides ytState.likedCount,
         LocalSignedIn provides (settings.ytCookies != null),
+        com.meoify.music.ui.navigation.LocalSettings provides settings,
+        LocalHapticFeedback provides appHaptics,
     ) {
+        MeoifyTheme(settings = settings) {
         MeoifyScaffold(
             tab = tab,
             onTabChange = { tab = it },
@@ -457,5 +481,9 @@ fun MeoifyApp(
             },
             snackbarHostState = snackbarHostState,
         )
+        if (showWrappedSheet) {
+            WrappedSheet(onDismiss = { showWrappedSheet = false })
+        }
+        }
     }
 }

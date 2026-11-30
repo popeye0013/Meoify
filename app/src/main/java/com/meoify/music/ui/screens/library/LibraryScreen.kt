@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -217,7 +218,17 @@ fun LibraryScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                IconButton(
+                val searchContainer = if (librarySearchOpen) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                }
+                val searchContent = if (librarySearchOpen) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                }
+                Surface(
                     onClick = {
                         if (librarySearchOpen) {
                             librarySearchOpen = false
@@ -226,21 +237,38 @@ fun LibraryScreen(
                             librarySearchOpen = true
                         }
                     },
+                    shape = CircleShape,
+                    color = searchContainer,
+                    modifier = Modifier.size(44.dp),
                 ) {
-                    Icon(
-                        imageVector = if (librarySearchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                        contentDescription = if (librarySearchOpen) "Close library search" else "Search in library",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (librarySearchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = if (librarySearchOpen) {
+                                "Close library search"
+                            } else {
+                                "Search in library"
+                            },
+                            tint = searchContent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
-                IconButton(onClick = { showCreateMenu = true }) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = "Create or import playlist",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = { showCreateMenu = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "Create or import playlist",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
         }

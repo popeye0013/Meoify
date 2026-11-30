@@ -31,15 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.meoify.music.data.model.AudioQuality
 
-/**
- * Audio quality picker shared by Settings and the Now Playing pill, so both
- * surfaces always show the same options and wording.
- */
+/** Audio quality picker shown from Settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioQualitySheet(
     quality: AudioQuality,
-    serverConnected: Boolean,
     onSelect: (AudioQuality) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -84,17 +80,7 @@ fun AudioQualitySheet(
 
             Spacer(Modifier.height(14.dp))
 
-            val serverTiers = setOf(
-                AudioQuality.HI_RES,
-                AudioQuality.CD_LOSSLESS,
-                AudioQuality.STANDARD_320,
-            )
-            val options = if (serverConnected) {
-                AudioQuality.entries
-            } else {
-                AudioQuality.entries.filterNot { it in serverTiers }
-            }
-            options.forEach { option ->
+            AudioQuality.entries.forEach { option ->
                 AudioQualityOptionRow(
                     quality = option,
                     selected = option == quality,
@@ -104,11 +90,7 @@ fun AudioQualitySheet(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = if (serverConnected) {
-                    "Hi-Res, CD Lossless and Standard Quality use your connected server. Without one, those tiers fall back to YouTube Music's best stream."
-                } else {
-                    "Add a hifi-api [Tidal] server for Hi-Res FLAC, or a 320 kbps server for AAC streaming, in Settings → Playback → Lossless server. Without one, those tiers fall back to YouTube Music's best stream."
-                },
+                text = "All tiers stream from YouTube Music. High adapts to your connection; Always High keeps the 256 kbps target even on weak networks.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 6.dp),

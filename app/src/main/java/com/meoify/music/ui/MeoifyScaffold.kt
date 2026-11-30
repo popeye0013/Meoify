@@ -50,9 +50,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -79,6 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -112,7 +116,9 @@ import com.meoify.music.ui.screens.login.YouTubeLoginScreen
 import com.meoify.music.ui.screens.onboarding.WelcomeScreen
 import com.meoify.music.ui.screens.player.PlayerScreen
 import com.meoify.music.ui.screens.search.SearchScreen
+import com.meoify.music.ui.screens.stats.LastFmStatsScreen
 import com.meoify.music.ui.screens.settings.SettingsScreen
+import com.meoify.music.ui.theme.SmoothCornerShape
 import com.meoify.music.util.openUrl
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -164,6 +170,23 @@ fun MeoifyScaffold(
     val settings by app.container.settings.settings.collectAsStateWithLifecycle()
     val playerState = LocalPlayerState.current
     val library = LocalLibrary.current
+
+    val lastFmConnected = settings.lastfmSessionKey != null
+    val ytSignedIn = settings.ytCookies != null
+    val statsVisible = lastFmConnected || ytSignedIn
+    // Search stays in the pager for swipe gestures, but gets its own floating
+    // bar. Stats is shown for Last.fm or signed-in YouTube users, hidden for local profile only.
+    val pagerTabs = remember(statsVisible) {
+        buildList {
+            add(Tab.Home)
+            if (statsVisible) add(Tab.Stats)
+            add(Tab.Library)
+            add(Tab.Search)
+        }
+    }
+    LaunchedEffect(statsVisible, tab) {
+        if (!statsVisible && tab == Tab.Stats) onTabChange(Tab.Home)
+    }
 
     val hasBack = showPlayer || trackMenuTrack != null || detailStack.isNotEmpty() || tab != Tab.Home || settingsOpen || loginOpen
     BackHandler(enabled = hasBack) {
@@ -262,7 +285,9 @@ fun MeoifyScaffold(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        val blurExpansion = showPlayer && settings.blurPlayerExpansion
         Scaffold(
+            modifier = Modifier.then(if (blurExpansion) Modifier.blur(18.dp) else Modifier),
             containerColor = MaterialTheme.colorScheme.background,
             // Detail pages draw their own header behind the status bar so the
             // artwork colour reaches the top edge instead of leaving a strip.
@@ -365,12 +390,12 @@ fun MeoifyScaffold(
                             )
 
                             ShellScreen.Tabs -> {
-                                val tabs = Tab.values()
+                                val tabs = pagerTabs
                                 val pagerState = rememberPagerState(
-                                    initialPage = tab.ordinal,
+                                    initialPage = tabs.indexOf(tab).coerceAtLeast(0),
                                 ) { tabs.size }
-                                LaunchedEffect(tab) {
-                                    val page = tab.ordinal
+                                LaunchedEffect(tab, tabs) {
+                                    val page = tabs.indexOf(tab).coerceAtLeast(0)
                                     if (pagerState.currentPage != page) {
                                         pagerState.animateScrollToPage(
                                             page = page,
@@ -409,6 +434,7 @@ fun MeoifyScaffold(
                                             onShowCreatePlaylist = onShowCreatePlaylist,
                                             onAddToPlaylist = onAddToPlaylist,
                                         )
+                                        Tab.Stats -> LastFmStatsScreen()
                                     }
                                 }
                             }
@@ -456,14 +482,33 @@ fun MeoifyScaffold(
                             scaleIn(tween(240), initialScale = 0.94f),
                         exit = fadeOut(tween(120)),
                     ) {
-                        MeoifyNavigationBar(
-                            tab = tab,
-                            hasDetail = detailStack.isNotEmpty(),
-                            onSelect = {
-                                if (detailStack.isNotEmpty()) detailStack.clear()
-                                onTabChange(it)
-                            },
-                        )
+                        val selectTab: (Tab) -> Unit = { selected ->
+                            if (detailStack.isNotEmpty()) detailStack.clear()
+                            onTabChange(selected)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MeoifyNavigationBar(
+                                tab = tab,
+                                statsVisible = lastFmConnected || settings.ytCookies != null,
+                                hasDetail = detailStack.isNotEmpty(),
+                                smoothCorners = settings.smoothCorners,
+                                onSelect = selectTab,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            SearchNavigationButton(
+                                selected = tab == Tab.Search && detailStack.isEmpty(),
+                                smoothCorners = settings.smoothCorners,
+                                onClick = { selectTab(Tab.Search) },
+                            )
+                        }
                     }
                 }
             }
@@ -578,10 +623,20 @@ fun MeoifyScaffold(
 @Composable
 private fun MeoifyNavigationBar(
     tab: Tab,
+    statsVisible: Boolean,
     hasDetail: Boolean,
+    smoothCorners: Boolean,
     onSelect: (Tab) -> Unit,
 ) {
-    val selectedIndex = if (hasDetail) -1 else tab.ordinal
+    val tabs = remember(statsVisible) {
+        buildList {
+            add(Tab.Home)
+            if (statsVisible) add(Tab.Stats)
+            add(Tab.Library)
+        }
+    }
+    // Search lives in its own bar, so it never selects an item here.
+    val selectedIndex = if (hasDetail) -1 else tabs.indexOf(tab)
     val density = LocalDensity.current
     // Bounds are captured in the row's own coordinate space so the selection
     // pill can follow the item while its label grows or shrinks.
@@ -607,121 +662,119 @@ private fun MeoifyNavigationBar(
         label = "navPillAlpha",
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 28.dp)
-            .padding(bottom = 12.dp),
-        contentAlignment = Alignment.Center,
+    val colors = MaterialTheme.colorScheme
+    val capsuleShape = remember(smoothCorners) {
+        if (smoothCorners) SmoothCornerShape(28.dp) else CircleShape
+    }
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
+    val transparent = settings.transparentNavBar
+    val navAlpha = (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    Surface(
+        color = if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
+        shape = capsuleShape,
+        tonalElevation = if (transparent) 0.dp else 3.dp,
+        shadowElevation = if (transparent) 0.dp else 6.dp,
+        modifier = Modifier,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
-            shape = RoundedCornerShape(34.dp),
-            tonalElevation = 8.dp,
-            shadowElevation = 14.dp,
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
+            // Sliding selection pill: it glides between items instead of
+            // fading in place, and resizes with the selected item.
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .offset { pillOffset }
+                    .size(
+                        width = with(density) { pillWidth.toDp() },
+                        height = with(density) { pillHeight.toDp() },
+                    )
+                    .graphicsLayer { alpha = pillAlpha }
+                    .clip(CircleShape)
+                    .background(colors.primary),
+            )
+            Row(
+                modifier = Modifier,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Sliding selection pill: it glides between items instead of
-                // fading in place, and resizes with the selected item.
-                Box(
-                    modifier = Modifier
-                        .offset { pillOffset }
-                        .size(
-                            width = with(density) { pillWidth.toDp() },
-                            height = with(density) { pillHeight.toDp() },
-                        )
-                        .graphicsLayer { alpha = pillAlpha }
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Tab.entries.forEach { item ->
-                        val selected = tab == item && !hasDetail
-                        val contentColor by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = tween(240),
-                            label = "navContentColor",
-                        )
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected) 1.12f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.45f,
-                                stiffness = 600f,
-                            ),
-                            label = "navIconScale",
-                        )
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pressed by interactionSource.collectIsPressedAsState()
-                        val pressScale by animateFloatAsState(
-                            targetValue = if (pressed) 0.93f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.5f,
-                                stiffness = 900f,
-                            ),
-                            label = "navPressScale",
-                        )
-                        Row(
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    scaleX = pressScale
-                                    scaleY = pressScale
-                                }
-                                .onGloballyPositioned { coords ->
-                                    itemBounds[item.ordinal] = coords.boundsInParent()
-                                }
-                                .clip(RoundedCornerShape(28.dp))
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    onClick = { onSelect(item) },
-                                )
-                                .padding(horizontal = 18.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = when (item) {
-                                    Tab.Home -> Icons.Filled.Home
-                                    Tab.Search -> Icons.Filled.Search
-                                    Tab.Library -> Icons.AutoMirrored.Filled.QueueMusic
-                                },
-                                contentDescription = navLabel(item),
-                                tint = contentColor,
-                                modifier = Modifier
-                                    .size(23.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
+                tabs.forEach { item ->
+                    val index = tabs.indexOf(item)
+                    val selected = tab == item && !hasDetail
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            colors.onPrimary
+                        } else {
+                            colors.onSurfaceVariant
+                        },
+                        animationSpec = tween(240),
+                        label = "navContentColor",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.12f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.45f,
+                            stiffness = 600f,
+                        ),
+                        label = "navIconScale",
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.93f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.5f,
+                            stiffness = 900f,
+                        ),
+                        label = "navPressScale",
+                    )
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
+                            .onGloballyPositioned { coords ->
+                                itemBounds[index] = coords.boundsInParent()
+                            }
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                onClick = { onSelect(item) },
                             )
-                            AnimatedVisibility(
-                                visible = selected,
-                                enter = fadeIn(tween(160)) + expandHorizontally(tween(200)),
-                                exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160)),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = navLabel(item),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = contentColor,
-                                        maxLines = 1,
-                                    )
-                                }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = when (item) {
+                                Tab.Home -> Icons.Filled.Home
+                                Tab.Stats -> Icons.Filled.BarChart
+                                Tab.Library -> Icons.Filled.LibraryMusic
+                                Tab.Search -> Icons.Filled.Search
+                            },
+                            contentDescription = navLabel(item),
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(23.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                        )
+                        AnimatedVisibility(
+                            visible = selected,
+                            enter = fadeIn(tween(160)) + expandHorizontally(tween(200)),
+                            exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160)),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = navLabel(item),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -731,8 +784,52 @@ private fun MeoifyNavigationBar(
     }
 }
 
+/** Search stays in the pager, but its own button floats beside the capsule. */
+@Composable
+private fun SearchNavigationButton(
+    selected: Boolean,
+    smoothCorners: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
+    val transparent = settings.transparentNavBar
+    val navAlpha = (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
+        animationSpec = tween(200),
+        label = "searchNavColor",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        animationSpec = tween(200),
+        label = "searchNavContentColor",
+    )
+    val buttonShape = remember(smoothCorners) {
+        if (smoothCorners) SmoothCornerShape(28.dp) else CircleShape
+    }
+    Surface(
+        onClick = onClick,
+        color = containerColor,
+        shape = buttonShape,
+        tonalElevation = if (transparent) 0.dp else 3.dp,
+        shadowElevation = if (transparent) 0.dp else 6.dp,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = "Search",
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
 private fun navLabel(tab: Tab): String = when (tab) {
     Tab.Home -> "Feed"
     Tab.Search -> "Search"
     Tab.Library -> "Library"
+    Tab.Stats -> "Stats"
 }

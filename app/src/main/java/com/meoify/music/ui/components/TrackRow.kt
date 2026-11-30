@@ -139,11 +139,7 @@ fun TrackRow(
                             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Filled.GraphicEq,
-                            contentDescription = "Now playing",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                        NowPlayingBars(tint = MaterialTheme.colorScheme.primary)
                     }
                     DownloadedBadge(
                         trackId = track.id,

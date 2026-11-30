@@ -5,10 +5,15 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,22 +45,33 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.ViewDay
+import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.BarChart
 import com.meoify.music.ui.screens.stats.WrappedSheet
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BatterySaver
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CurrencyRupee
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
@@ -64,7 +80,11 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,6 +96,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Slider
@@ -83,6 +104,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -103,6 +125,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
@@ -117,12 +140,11 @@ import com.meoify.music.MeoifyApplication
 import com.meoify.music.R
 import com.meoify.music.data.UpdateChecker
 import com.meoify.music.data.backup.BackupManager
-import com.meoify.music.data.local.SplashPreferences
 import com.meoify.music.data.model.AccountInfo
-import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.DeveloperInfo
 import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.ThemeMode
+import com.meoify.music.data.model.ThemePreset
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.AudioQualitySheet
 import com.meoify.music.ui.components.ChangelogSheet
@@ -141,6 +163,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,6 +195,9 @@ fun SettingsScreen(
     var offlineLimitDraft by remember(downloadPrefs.maxOfflineMiB) {
         mutableFloatStateOf(downloadPrefs.maxOfflineMiB.toFloat())
     }
+    var crossfadeDraft by remember(settings.crossfadeSeconds) {
+        mutableFloatStateOf(settings.crossfadeSeconds.toFloat())
+    }
 
     // The Played count only changes when the account history does, so read it
     // again when Settings opens instead of showing the number from startup.
@@ -202,22 +228,19 @@ fun SettingsScreen(
     var connectingLastFm by remember { mutableStateOf(false) }
     var lastfmError by remember { mutableStateOf<String?>(null) }
     var showQualitySheet by remember { mutableStateOf(false) }
-    var showServerDialog by remember { mutableStateOf(false) }
-    var serverDraft by remember { mutableStateOf("") }
-    var serverNameDraft by remember { mutableStateOf("") }
-    var serverError by remember { mutableStateOf<String?>(null) }
-    var checkingServer by remember { mutableStateOf(false) }
-    var serverWorking by remember { mutableStateOf<Boolean?>(null) }
+    var showThemePresetDialog by remember { mutableStateOf(false) }
+    var showBlurSettingsDialog by remember { mutableStateOf(false) }
+    var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
+    var playbackExpanded by rememberSaveable { mutableStateOf(false) }
+    var offlineExpanded by rememberSaveable { mutableStateOf(false) }
+    var syncExpanded by rememberSaveable { mutableStateOf(false) }
+    var scrobblingExpanded by rememberSaveable { mutableStateOf(false) }
+    var libraryExpanded by rememberSaveable { mutableStateOf(false) }
+    var backupExpanded by rememberSaveable { mutableStateOf(false) }
+    var supportExpanded by rememberSaveable { mutableStateOf(false) }
+    var aboutExpanded by rememberSaveable { mutableStateOf(false) }
     var nameDraft by remember { mutableStateOf("") }
 
-    val configuredServer = settings.losslessServer
-    LaunchedEffect(configuredServer) {
-        serverWorking = if (configuredServer == null) {
-            null
-        } else {
-            app.container.streamResolver.checkServer(configuredServer) == null
-        }
-    }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateRelease by remember { mutableStateOf<UpdateChecker.Release?>(null) }
@@ -300,16 +323,23 @@ fun SettingsScreen(
         "YouTube Music", "local", "liked", "playlists", "played", "stats",
     )
     val appearanceKeys = arrayOf(
-        "Appearance", "theme", "dark", "light", "system", "dynamic color",
+        "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
+        "smooth corners", "blur settings", "blur", "high refresh rate",
+        "refresh", "show collage", "collage", "haptic feedback", "haptics",
     )
     val playbackKeys = arrayOf(
-        "Playback", "audio", "quality", "auto", "lossless", "hi-res", "hires",
-        "320", "youtube", "saver", "data",
-        "kbps", "history", "sync", "scrobbl", "last.fm", "lastfm", "mixes",
+        "Playback", "audio", "quality", "low", "normal", "high", "always high",
+        "youtube", "bitrate", "kbps", "data",
+        "crossfade", "gapless", "normaliz", "replaygain", "volume", "fade",
+        "battery optimization", "battery",
+    )
+    val offlineKeys = arrayOf("Offline", "download", "downloads", "storage", "queue", "like")
+    val syncKeys = arrayOf("Sync", "YouTube Music history", "mirror", "history sync")
+    val scrobblingKeys = arrayOf(
+        "Scrobbling", "scrobbl", "last.fm", "lastfm", "submit tracks",
     )
     val libraryKeys = arrayOf("Library", "clear", "recent", "searches", "listening", "history")
-    val offlineKeys = arrayOf("Offline", "download", "downloads", "storage", "queue", "like")
     val backupKeys = arrayOf("Backup", "restore", "export", "import", "json", "file")
     val supportKeys = arrayOf("Support", "donate", "UPI", "Google Pay", "contribution", "money")
     val developerKeys = arrayOf("Developer", "telegram", "contact", "github", "source")
@@ -317,10 +347,53 @@ fun SettingsScreen(
         "About", "version", "update", "release", "app", "Meoify",
         "changelog", "recent", "what's new", "notes",
     )
+    val syncMatches = settings.ytCookies != null && matches(*syncKeys)
     val anyMatch = listOf(
-        accountKeys, appearanceKeys, playbackKeys, libraryKeys,
-        backupKeys, supportKeys, developerKeys, aboutKeys,
-    ).any { matches(*it) }
+        accountKeys, appearanceKeys, playbackKeys, offlineKeys, scrobblingKeys,
+        libraryKeys, backupKeys, supportKeys, developerKeys, aboutKeys,
+    ).any { matches(*it) } || syncMatches
+
+    val appearanceSummary = buildList {
+        add(
+            when (settings.themeMode) {
+                ThemeMode.SYSTEM -> "System theme"
+                ThemeMode.DARK -> "Dark theme"
+                ThemeMode.LIGHT -> "Light theme"
+            },
+        )
+        add(settings.themePreset.label)
+        add(if (settings.smoothCorners) "Smooth corners" else "Standard corners")
+        add(if (settings.pureBlack) "Pure black" else "Standard dark")
+    }.joinToString(" · ")
+    val crossfadeSeconds = crossfadeDraft.roundToInt().coerceIn(0, 12)
+    val playbackSummary = buildList {
+        add(settings.quality.title)
+        add(if (crossfadeSeconds == 0) "No crossfade" else "Crossfade ${crossfadeSeconds}s")
+        add(if (settings.volumeNormalization) "ReplayGain on" else "Original loudness")
+    }.joinToString(" · ")
+    val offlineSummary = buildList {
+        add(if (downloadPrefs.autoDownloadOnLike) "Auto-download likes" else "Manual downloads")
+        add(if (downloadPrefs.maxOfflineMiB == 0) "Unlimited" else "${downloadPrefs.maxOfflineMiB} MiB limit")
+        add("${formatDownloadBytes(offlineBytes)} saved")
+    }.joinToString(" · ")
+    val syncSummary = when {
+        settings.ytCookies == null -> "Sign in to YouTube Music first"
+        historyStatus != null -> historyStatus.orEmpty()
+        settings.historySync -> "History sync on"
+        else -> "History sync off"
+    }
+    val scrobblingSummary = buildList {
+        add(if (settings.lastfmSessionKey == null) "Not connected" else "Last.fm connected")
+        add(if (settings.scrobblingEnabled) "Scrobbling on" else "Scrobbling off")
+    }.joinToString(" · ")
+    val librarySummary = "Clear searches and listening history"
+    val backupSummary = "Export or import playlists and profile"
+    val supportSummary = "Donate with UPI · no ads or tracking"
+    val aboutSummary = buildList {
+        add("Version $versionName")
+        add("Updates and changelog")
+        add("Developer links")
+    }.joinToString(" · ")
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -439,357 +512,472 @@ fun SettingsScreen(
                 }
             }
             if (matches(*accountKeys)) {
-            item { SectionLabel("Account") }
-            item {
-                val displayName = account?.displayName
-                    ?: settings.localProfileName
-                    ?: AccountInfo.realName(settings.accountName)
-                    ?: "Your profile"
-                val signedIn = settings.ytCookies != null
-                val accountDetails = buildList {
-                    if (signedIn) {
-                        account?.handle
-                            ?.removePrefix("@")
-                            ?.trim()
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { add("@$it") }
-                        account?.email
-                            ?.trim()
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { add(it) }
-                        if (isEmpty()) add("Signed in to YouTube Music")
-                    } else {
-                        add(
-                            if (settings.localProfileName != null) {
-                                "Local profile · not signed in"
-                            } else {
-                                "No account connected"
-                            },
+                item {
+                    val displayName = account?.displayName
+                        ?: settings.localProfileName
+                        ?: AccountInfo.realName(settings.accountName)
+                        ?: "Your profile"
+                    val signedIn = settings.ytCookies != null
+                    val accountDetails = buildList {
+                        if (signedIn) {
+                            account?.handle
+                                ?.removePrefix("@")
+                                ?.trim()
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { add("@$it") }
+                            account?.email
+                                ?.trim()
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { add(it) }
+                            if (isEmpty()) add("Signed in to YouTube Music")
+                        } else {
+                            add(
+                                if (settings.localProfileName != null) {
+                                    "Local profile · not signed in"
+                                } else {
+                                    "No account connected"
+                                },
+                            )
+                        }
+                    }
+                    ProfileCard(
+                        name = displayName,
+                        details = accountDetails,
+                        avatarUrl = account?.avatarUrl
+                            ?: settings.localAvatarPath?.let { File(it) },
+                        initials = account?.initials
+                            ?: settings.localProfileName?.trim()?.take(1)?.uppercase(),
+                        signedIn = settings.ytCookies != null,
+                        loading = profileLoading,
+                        historyStatus = historyStatus,
+                        onRefresh = { profileViewModel.refresh(force = true) },
+                        onEditLocal = {
+                            nameDraft = settings.localProfileName.orEmpty()
+                            editProfile = true
+                        },
+                        onSignIn = onOpenLogin,
+                        onSignOut = { showSignOutDialog = true },
+                    )
+                }
+                item {
+                    SettingsCard {
+                        ActionRow(
+                            icon = Icons.Filled.AutoGraph,
+                            title = "Meoify Wrapped",
+                            subtitle = "View top songs, artists & on-device listening stats",
+                            onClick = { showWrappedSheet = true },
+                            trailingRound = true,
                         )
                     }
-                }
-                ProfileCard(
-                    name = displayName,
-                    details = accountDetails,
-                    avatarUrl = account?.avatarUrl
-                        ?: settings.localAvatarPath?.let { File(it) },
-                    initials = account?.initials
-                        ?: settings.localProfileName?.trim()?.take(1)?.uppercase(),
-                    signedIn = settings.ytCookies != null,
-                    loading = profileLoading,
-                    historyStatus = historyStatus,
-                    onRefresh = { profileViewModel.refresh(force = true) },
-                    onEditLocal = {
-                        nameDraft = settings.localProfileName.orEmpty()
-                        editProfile = true
-                    },
-                    onSignIn = onOpenLogin,
-                    onSignOut = { showSignOutDialog = true },
-                )
-            }
-            }
-
-            item { SectionLabel("Wrapped") }
-            item {
-                // Use the same padded card as every other section. A bare
-                // Surface let the icon tile touch the rounded corner, which
-                // clipped the tile and left the row misaligned with the rest.
-                SettingsCard {
-                    ActionRow(
-                        icon = Icons.Filled.BarChart,
-                        title = "Meoify Wrapped",
-                        subtitle = "View top songs, artists & on-device listening stats",
-                        onClick = { showWrappedSheet = true },
-                    )
                 }
             }
 
             if (matches(*appearanceKeys)) {
-            item { SectionLabel("Appearance") }
             item {
-                SettingsCard {
-                    Text(
-                        text = "Theme",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                SettingsAccordionCard(
+                    icon = Icons.Filled.ColorLens,
+                    title = "Appearance",
+                    subtitle = appearanceSummary,
+                    expanded = appearanceExpanded || searchQuery.isNotBlank(),
+                    onToggle = { appearanceExpanded = !appearanceExpanded },
+                ) {
+                    SettingsInnerCard {
+                        Text(
+                            text = "Theme",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                        ) {
+                            ThemeMode.entries.forEachIndexed { index, mode ->
+                                SegmentedButton(
+                                    selected = settings.themeMode == mode,
+                                    onClick = { app.container.settings.setThemeMode(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                                ) {
+                                    Text(
+                                        when (mode) {
+                                            ThemeMode.SYSTEM -> "System"
+                                            ThemeMode.DARK -> "Dark"
+                                            ThemeMode.LIGHT -> "Light"
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        ActionRow(
+                            icon = Icons.Filled.ColorLens,
+                            title = "Theme Preset",
+                            subtitle = "${settings.themePreset.label} · ${settings.themePreset.description}",
+                            onClick = { showThemePresetDialog = true },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.Album,
+                            title = "Dynamic player colors",
+                            subtitle = "Adapt app colors to the current album artwork",
+                            checked = settings.useAlbumArtTheme,
+                            onCheckedChange = { app.container.settings.setUseAlbumArtTheme(it) },
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        ThemeMode.entries.forEachIndexed { index, mode ->
-                            SegmentedButton(
-                                selected = settings.themeMode == mode,
-                                onClick = { app.container.settings.setThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                            ) {
-                                Text(
-                                    when (mode) {
-                                        ThemeMode.SYSTEM -> "System"
-                                        ThemeMode.DARK -> "Dark"
-                                        ThemeMode.LIGHT -> "Light"
-                                    },
+                    SettingsInnerCard {
+                        ToggleRow(
+                            icon = Icons.Filled.AutoAwesome,
+                            title = "Use Smooth Corners",
+                            subtitle = "Continuous corner curvature. May affect performance on low-end devices.",
+                            checked = settings.smoothCorners,
+                            onCheckedChange = { app.container.settings.setSmoothCorners(it) },
+                        )
+                        ActionRow(
+                            icon = Icons.Filled.BlurOn,
+                            title = "Blur Settings",
+                            subtitle = "Configure blur effects for player, sheets, cards, and lyrics",
+                            onClick = { showBlurSettingsDialog = true },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.Speed,
+                            title = "High refresh rate",
+                            subtitle = "Request the fastest refresh rate your display supports",
+                            checked = settings.highRefreshRate,
+                            onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.GridView,
+                            title = "Show Collage",
+                            subtitle = "Display the shape collage in Your Mix on Home",
+                            checked = settings.showCollage,
+                            onCheckedChange = { app.container.settings.setShowCollage(it) },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.Vibration,
+                            title = "Haptic feedback",
+                            subtitle = "Play light feedback for gestures and controls",
+                            checked = settings.hapticsEnabled,
+                            onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.DarkMode,
+                            title = "Pure black",
+                            subtitle = "True black surfaces for OLED screens",
+                            checked = settings.pureBlack,
+                            onCheckedChange = { app.container.settings.setPureBlack(it) },
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.VisibilityOff,
+                            title = "Transparent navigation bar",
+                            subtitle = "Make the navigation bar and mini player translucent",
+                            checked = settings.transparentNavBar,
+                            onCheckedChange = { app.container.settings.setTransparentNavBar(it) },
+                        )
+                        if (settings.transparentNavBar) {
+                            Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                                Text("Navigation bar transparency", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("${settings.navBarTransparency}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Slider(
+                                    value = settings.navBarTransparency.toFloat(),
+                                    onValueChange = { app.container.settings.setNavBarTransparency(it.roundToInt()) },
+                                    valueRange = 20f..100f,
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    ToggleRow(
-                        icon = Icons.Filled.AutoAwesome,
-                        title = "Dynamic color",
-                        subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            "Use colors from your wallpaper"
-                        } else {
-                            "Requires Android 12 or newer"
-                        },
-                        checked = settings.dynamicColor,
-                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                        onCheckedChange = {
-                            app.container.settings.setDynamicColor(it)
-                            // Persist the splash theme now so the very next
-                            // launch already uses the matching colors.
-                            SplashPreferences.syncPlatformSplashTheme(context, it)
-                        },
-                    )
-                    ToggleRow(
-                        icon = Icons.Filled.ColorLens,
-                        title = "Pure black",
-                        subtitle = "True black surfaces for OLED screens",
-                        checked = settings.pureBlack,
-                        onCheckedChange = { app.container.settings.setPureBlack(it) },
-                    )
                 }
             }
             }
 
             if (matches(*playbackKeys)) {
-            item { SectionLabel("Playback") }
             item {
-                Surface(
-                    onClick = { showQualitySheet = true },
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
+                SettingsAccordionCard(
+                    icon = Icons.Filled.GraphicEq,
+                    title = "Playback",
+                    subtitle = playbackSummary,
+                    expanded = playbackExpanded || searchQuery.isNotBlank(),
+                    onToggle = { playbackExpanded = !playbackExpanded },
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SettingsIconTile(icon = Icons.Filled.HighQuality)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Audio quality",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = settings.quality.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = settings.quality.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    SettingsInnerCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { showQualitySheet = true }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconTile(icon = Icons.Filled.HighQuality)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Audio quality",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = settings.quality.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = settings.quality.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Change audio quality",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Change audio quality",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsInnerCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconTile(icon = Icons.Filled.GraphicEq)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Crossfade",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Overlap the end of a song with the start of the next",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Slider(
+                                        value = crossfadeDraft,
+                                        onValueChange = { crossfadeDraft = it },
+                                        onValueChangeFinished = {
+                                            val seconds = crossfadeDraft.roundToInt().coerceIn(0, 12)
+                                            crossfadeDraft = seconds.toFloat()
+                                            app.container.settings.setCrossfadeSeconds(seconds)
+                                        },
+                                        valueRange = 0f..12f,
+                                        steps = 11,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (crossfadeSeconds == 0) "Off" else "$crossfadeSeconds s",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        }
+                        ToggleRow(
+                            icon = Icons.Filled.Timeline,
+                            title = "Gapless playback",
+                            subtitle = if (crossfadeSeconds == 0) {
+                                "Seamless transitions when the codec and device support them"
+                            } else {
+                                "Disabled while crossfade is on"
+                            },
+                            checked = settings.gaplessEnabled,
+                            onCheckedChange = { app.container.settings.setGaplessEnabled(it) },
+                            enabled = crossfadeSeconds == 0,
+                        )
+                        ToggleRow(
+                            icon = Icons.Filled.VolumeUp,
+                            title = "Enable ReplayGain",
+                            subtitle = "Normalize volume levels using ReplayGain metadata and loudness analysis",
+                            checked = settings.volumeNormalization,
+                            onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
+                        )
+                        val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                        ActionRow(
+                            icon = Icons.Filled.BatterySaver,
+                            title = "Battery Optimization",
+                            subtitle = if (batteryOptimized) {
+                                "Restricted — tap to allow uninterrupted background playback"
+                            } else {
+                                "Disabled for Meoify"
+                            },
+                            onClick = {
+                                if (!batteryOptimized) {
+                                    actions.showSnackbar("Battery optimization is already disabled")
+                                    return@ActionRow
+                                }
+                                val packageUri = Uri.parse("package:${context.packageName}")
+                                val requestIntent = android.content.Intent(
+                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    packageUri,
+                                )
+                                val detailsIntent = android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    packageUri,
+                                )
+                                val settingsIntent = android.content.Intent(
+                                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                )
+                                val opened = runCatching { context.startActivity(requestIntent) }.isSuccess ||
+                                    runCatching { context.startActivity(detailsIntent) }.isSuccess ||
+                                    runCatching { context.startActivity(settingsIntent) }.isSuccess
+                                if (!opened) {
+                                    actions.showSnackbar("Couldn't open battery settings")
+                                }
+                            },
                         )
                     }
                 }
-            }
-            item {
-                Surface(
-                    onClick = {
-                        serverDraft = settings.losslessServer.orEmpty()
-                        serverNameDraft = settings.losslessServerName.orEmpty()
-                        serverError = null
-                        showServerDialog = true
-                    },
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SettingsIconTile(icon = Icons.Filled.Cloud)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Lossless server",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = settings.losslessServerName
-                                    ?: settings.losslessServer
-                                    ?: "Not set — use YouTube Music",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = when (serverWorking) {
-                                    true -> "Connected${settings.losslessServer?.let { " • $it" }.orEmpty()}"
-                                    false -> "Not responding — check the URL or server"
-                                    null -> settings.losslessServer
-                                        ?.let { "hifi-api or 320 kbps server • $it" }
-                                        ?: "Add a hifi-api (Tidal) server for Hi-Res FLAC or a 320 kbps server for AAC streaming"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (serverWorking == false) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Set lossless server",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
                 }
             }
             if (matches(*offlineKeys)) {
-                item { SectionLabel("Offline") }
                 item {
-                    SettingsCard {
-                        ToggleRow(
-                            icon = Icons.Filled.Favorite,
-                            title = "Download liked songs",
-                            subtitle = "Save a song automatically when you like it",
-                            checked = downloadPrefs.autoDownloadOnLike,
-                            onCheckedChange = { app.container.downloadManager.setAutoDownloadOnLike(it) },
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Offline storage limit",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            if (downloadPrefs.maxOfflineMiB == 0) {
-                                "Unlimited • ${formatDownloadBytes(downloads.sumOf { it.fileSize })} saved"
-                            } else {
-                                "${downloadPrefs.maxOfflineMiB} MiB • ${formatDownloadBytes(downloads.sumOf { it.fileSize })} saved"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Slider(
-                            value = offlineLimitDraft,
-                            onValueChange = { offlineLimitDraft = it },
-                            onValueChangeFinished = {
-                                app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
-                            },
-                            valueRange = 0f..4096f,
-                            steps = 15,
-                        )
-                        ActionRow(
-                            icon = Icons.Filled.Download,
-                            title = "Manage downloads",
-                            subtitle = "${downloads.size} saved ${formatDownloadBytes(offlineBytes)}",
-                            onClick = actions.openDownloads,
-                        )
-                        ActionRow(
-                            icon = Icons.AutoMirrored.Filled.QueueMusic,
-                            title = "Download queue",
-                            subtitle = if (activeDownloadCount > 0) {
-                                "$activeDownloadCount in progress"
-                            } else {
-                                "No downloads in progress"
-                            },
-                            onClick = actions.openDownloadQueue,
-                        )
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.Download,
+                        title = "Offline",
+                        subtitle = offlineSummary,
+                        expanded = offlineExpanded || searchQuery.isNotBlank(),
+                        onToggle = { offlineExpanded = !offlineExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            ToggleRow(
+                                icon = Icons.Filled.Favorite,
+                                title = "Download liked songs",
+                                subtitle = "Save a song automatically when you like it",
+                                checked = downloadPrefs.autoDownloadOnLike,
+                                onCheckedChange = { app.container.downloadManager.setAutoDownloadOnLike(it) },
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SettingsInnerCard {
+                            Text(
+                                "Offline storage limit",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+                            )
+                            Text(
+                                if (downloadPrefs.maxOfflineMiB == 0) {
+                                    "Unlimited • ${formatDownloadBytes(offlineBytes)} saved"
+                                } else {
+                                    "${downloadPrefs.maxOfflineMiB} MiB • ${formatDownloadBytes(offlineBytes)} saved"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                            Slider(
+                                value = offlineLimitDraft,
+                                onValueChange = { offlineLimitDraft = it },
+                                onValueChangeFinished = {
+                                    app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
+                                },
+                                valueRange = 0f..4096f,
+                                steps = 15,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SettingsInnerCard {
+                            ActionRow(
+                                icon = Icons.Filled.Download,
+                                title = "Manage downloads",
+                                subtitle = "${downloads.size} saved ${formatDownloadBytes(offlineBytes)}",
+                                onClick = actions.openDownloads,
+                            )
+                            ActionRow(
+                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                title = "Download queue",
+                                subtitle = if (activeDownloadCount > 0) {
+                                    "$activeDownloadCount in progress"
+                                } else {
+                                    "No downloads in progress"
+                                },
+                                onClick = actions.openDownloadQueue,
+                            )
+                        }
                     }
                 }
             }
 
-            if (settings.ytCookies != null) {
-                item { SectionLabel("Sync") }
+            if (syncMatches) {
                 item {
-                    SettingsCard {
-                        ToggleRow(
-                            icon = Icons.Filled.CloudSync,
-                            title = "YouTube Music history",
-                            subtitle = when {
-                                historyStatus != null -> historyStatus.orEmpty()
-                                else -> "Mirror your listening to YouTube Music history"
-                            },
-                            checked = settings.historySync,
-                            onCheckedChange = { app.container.settings.setHistorySync(it) },
-                        )
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.CloudSync,
+                        title = "Sync",
+                        subtitle = syncSummary,
+                        expanded = syncExpanded || searchQuery.isNotBlank(),
+                        onToggle = { syncExpanded = !syncExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            ToggleRow(
+                                icon = Icons.Filled.CloudSync,
+                                title = "YouTube Music history",
+                                subtitle = when {
+                                    historyStatus != null -> historyStatus.orEmpty()
+                                    else -> "Mirror your listening to YouTube Music history"
+                                },
+                                checked = settings.historySync,
+                                onCheckedChange = { app.container.settings.setHistorySync(it) },
+                            )
+                        }
                     }
                 }
             }
-            item { SectionLabel("Scrobbling") }
-            item {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                            MaterialTheme.colorScheme.surfaceContainerLow,
-                                        ),
-                                    ),
-                                )
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.CloudSync)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Last.fm scrobbling",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                Text(
-                                    text = when {
-                                        settings.lastfmSessionKey == null -> "Connect a Last.fm account first"
-                                        scrobbleStatus != null -> scrobbleStatus.orEmpty()
-                                        else -> "Submit tracks as you listen"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
+            if (matches(*scrobblingKeys)) {
+                item {
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.History,
+                        title = "Scrobbling",
+                        subtitle = scrobblingSummary,
+                        expanded = scrobblingExpanded || searchQuery.isNotBlank(),
+                        onToggle = { scrobblingExpanded = !scrobblingExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconTile(icon = Icons.Filled.History)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Last.fm scrobbling",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = when {
+                                            settings.lastfmSessionKey == null -> "Connect a Last.fm account first"
+                                            scrobbleStatus != null -> scrobbleStatus.orEmpty()
+                                            else -> "Submit tracks as you listen"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.scrobblingEnabled,
+                                    enabled = settings.lastfmSessionKey != null,
+                                    onCheckedChange = { app.container.settings.setScrobblingEnabled(it) },
+                                    colors = expressiveSwitchColors(),
                                 )
                             }
-                            Switch(
-                                checked = settings.scrobblingEnabled,
-                                enabled = settings.lastfmSessionKey != null,
-                                onCheckedChange = { app.container.settings.setScrobblingEnabled(it) },
-                            )
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        )
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                        Spacer(Modifier.height(10.dp))
+                        SettingsInnerCard {
                             ActionRow(
                                 icon = Icons.Filled.Person,
                                 title = settings.lastfmUsername ?: "Last.fm account",
@@ -819,7 +1007,9 @@ fun SettingsScreen(
                                         containerColor = MaterialTheme.colorScheme.errorContainer,
                                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                     ),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Logout,
@@ -834,211 +1024,211 @@ fun SettingsScreen(
                     }
                 }
             }
-            }
 
             if (matches(*libraryKeys)) {
-            item { SectionLabel("Library") }
-            item {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.AutoAwesome)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Library tools",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                Text(
-                                    text = "Manage the data Meoify keeps on this device",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        )
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                item {
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.AutoAwesome,
+                        title = "Library",
+                        subtitle = librarySummary,
+                        expanded = libraryExpanded || searchQuery.isNotBlank(),
+                        onToggle = { libraryExpanded = !libraryExpanded },
+                    ) {
+                        SettingsInnerCard {
                             ActionRow(
                                 icon = Icons.Filled.SearchOff,
                                 title = "Clear recent searches",
+                                subtitle = "Remove saved search terms from your device",
                                 onClick = actions.clearRecentSearches,
                             )
                             ActionRow(
                                 icon = Icons.Filled.DeleteSweep,
                                 title = "Clear listening history",
+                                subtitle = "Remove on-device play history used for recents and stats",
                                 onClick = actions.clearRecent,
                             )
                         }
                     }
                 }
             }
-            }
 
             if (matches(*backupKeys)) {
-            item { SectionLabel("Backup & restore") }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    BackupTile(
+                item {
+                    SettingsAccordionCard(
                         icon = Icons.Filled.Backup,
-                        title = "Backup",
-                        subtitle = "Save playlists and profile",
-                        modifier = Modifier.weight(1f),
-                        onClick = { backupLauncher.launch(backupManager.suggestedFileName()) },
-                    )
-                    BackupTile(
-                        icon = Icons.Filled.Restore,
-                        title = "Restore",
-                        subtitle = "Replace from a file",
-                        modifier = Modifier.weight(1f),
-                        onClick = { restoreLauncher.launch("application/json") },
-                    )
+                        title = "Backup & restore",
+                        subtitle = backupSummary,
+                        expanded = backupExpanded || searchQuery.isNotBlank(),
+                        onToggle = { backupExpanded = !backupExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            BackupTile(
+                                icon = Icons.Filled.Backup,
+                                title = "Backup",
+                                subtitle = "Save playlists and profile to a JSON file",
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { backupLauncher.launch(backupManager.suggestedFileName()) },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            BackupTile(
+                                icon = Icons.Filled.Restore,
+                                title = "Restore",
+                                subtitle = "Replace library data from a backup file",
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { restoreLauncher.launch("application/json") },
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                    }
                 }
-            }
             }
 
             if (matches(*supportKeys)) {
-            item { SectionLabel("Support") }
-            item {
-                DonateCard(
-                    onDonate = {
-                        val started = context.openUpiPayment(
-                            upiId = DeveloperInfo.UPI_ID,
-                            payeeName = DeveloperInfo.PAYEE_NAME,
-                            note = DeveloperInfo.UPI_NOTE,
-                        )
-                        if (!started) {
-                            context.copyText("UPI ID", DeveloperInfo.UPI_ID)
-                            actions.showSnackbar("No UPI app found — UPI ID copied instead")
-                        }
-                    },
-                    onCopy = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", DeveloperInfo.UPI_ID))
-                        Toast.makeText(context, DeveloperInfo.UPI_ID, Toast.LENGTH_LONG).show()
-                    },
-                )
-            }
-            }
-
-            if (matches(*developerKeys)) {
-            item { SectionLabel("Developer") }
-            item {
-                DeveloperCard(
-                    onOpen = { url -> context.openUrl(url) },
-                )
-            }
-            }
-
-            if (matches(*aboutKeys)) {
-            item { SectionLabel("About") }
-            item {
-                SettingsCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val appIcon = remember {
-                            runCatching {
-                                context.packageManager
-                                    .getApplicationIcon(context.packageName)
-                                    .toBitmap(144, 144)
-                                    .asImageBitmap()
-                            }.getOrNull()
-                        }
-                        if (appIcon != null) {
-                            Image(
-                                bitmap = appIcon,
-                                contentDescription = "Meoify icon",
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp)),
-                            )
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Badge,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Meoify",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = "Version $versionName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item {
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.CurrencyRupee,
+                        title = "Support",
+                        subtitle = supportSummary,
+                        expanded = supportExpanded || searchQuery.isNotBlank(),
+                        onToggle = { supportExpanded = !supportExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            DonateCard(
+                                onDonate = {
+                                    val started = context.openUpiPayment(
+                                        upiId = DeveloperInfo.UPI_ID,
+                                        payeeName = DeveloperInfo.PAYEE_NAME,
+                                        note = DeveloperInfo.UPI_NOTE,
+                                    )
+                                    if (!started) {
+                                        context.copyText("UPI ID", DeveloperInfo.UPI_ID)
+                                        actions.showSnackbar("No UPI app found — UPI ID copied instead")
+                                    }
+                                },
+                                onCopy = {
+                                    val clipboard =
+                                        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", DeveloperInfo.UPI_ID))
+                                    Toast.makeText(context, DeveloperInfo.UPI_ID, Toast.LENGTH_LONG).show()
+                                },
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    ActionRow(
-                        icon = Icons.Filled.Refresh,
-                        title = "Check for updates",
-                        subtitle = if (checkingUpdate) {
-                            "Checking GitHub for a newer release…"
-                        } else {
-                            "Installed version $versionName"
-                        },
-                        onClick = {
-                            if (checkingUpdate) return@ActionRow
-                            checkingUpdate = true
-                            scope.launch {
-                                val latest = UpdateChecker.latest()
-                                checkingUpdate = false
-                                when {
-                                    latest == null -> actions.showSnackbar(
-                                        "Couldn't check for updates — try again later",
-                                    )
-                                    UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
-                                    else -> actions.showSnackbar("Meoify is up to date ($versionName)")
-                                }
-                            }
-                        },
-                    )
-                    ActionRow(
-                        icon = Icons.Filled.History,
-                        title = "Recent updates",
-                        subtitle = "Changelogs for the last 10 releases",
-                        onClick = { showChangelog = true },
-                    )
-                    ActionRow(
-                        icon = Icons.Filled.Code,
-                        title = "Source Code",
-                        subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
-                        onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
-                    )
                 }
             }
+
+            if (matches(*aboutKeys, *developerKeys)) {
+                item {
+                    SettingsAccordionCard(
+                        icon = Icons.Filled.Badge,
+                        title = "About",
+                        subtitle = aboutSummary,
+                        expanded = aboutExpanded || searchQuery.isNotBlank(),
+                        onToggle = { aboutExpanded = !aboutExpanded },
+                    ) {
+                        SettingsInnerCard {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val appIcon = remember {
+                                    runCatching {
+                                        context.packageManager
+                                            .getApplicationIcon(context.packageName)
+                                            .toBitmap(144, 144)
+                                            .asImageBitmap()
+                                    }.getOrNull()
+                                }
+                                if (appIcon != null) {
+                                    Image(
+                                        bitmap = appIcon,
+                                        contentDescription = "Meoify icon",
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(14.dp)),
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(48.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Badge,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(12.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "Meoify",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "Version $versionName",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SettingsInnerCard {
+                            ActionRow(
+                                icon = Icons.Filled.Refresh,
+                                title = "Check for updates",
+                                subtitle = if (checkingUpdate) {
+                                    "Checking GitHub for a newer release…"
+                                } else {
+                                    "Installed version $versionName"
+                                },
+                                onClick = {
+                                    if (checkingUpdate) return@ActionRow
+                                    checkingUpdate = true
+                                    scope.launch {
+                                        val latest = UpdateChecker.latest()
+                                        checkingUpdate = false
+                                        when {
+                                            latest == null -> actions.showSnackbar(
+                                                "Couldn't check for updates — try again later",
+                                            )
+                                            UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
+                                            else -> actions.showSnackbar("Meoify is up to date ($versionName)")
+                                        }
+                                    }
+                                },
+                            )
+                            ActionRow(
+                                icon = Icons.Filled.History,
+                                title = "Recent updates",
+                                subtitle = "Changelogs for the last 10 releases",
+                                onClick = { showChangelog = true },
+                            )
+                            ActionRow(
+                                icon = Icons.Filled.Code,
+                                title = "Source Code",
+                                subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
+                                onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SettingsInnerCard {
+                            DeveloperCard(onOpen = { url -> context.openUrl(url) })
+                            Spacer(Modifier.height(4.dp))
+                        }
+                    }
+                }
             }
         }
     }
@@ -1093,7 +1283,6 @@ fun SettingsScreen(
     if (showQualitySheet) {
         AudioQualitySheet(
             quality = settings.quality,
-            serverConnected = settings.losslessServer != null && serverWorking != false,
             onSelect = { quality ->
                 scope.launch {
                     // Wait for DataStore before re-resolving so the new quality
@@ -1105,155 +1294,6 @@ fun SettingsScreen(
                 showQualitySheet = false
             },
             onDismiss = { showQualitySheet = false },
-        )
-    }
-
-    if (showServerDialog) {
-        AlertDialog(
-            onDismissRequest = { showServerDialog = false },
-            icon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
-            title = { Text("Lossless server") },
-            text = {
-                Column {
-                    Text(
-                        "Stream Hi-Res FLAC via Tidal or up to 320 kbps AAC via " +
-                            "JioSaavn. Enter your Tidal API or JioSaavn Worker URL " +
-                            "for automatic server detection. Other quality modes use " +
-                            "YouTube Music.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = serverNameDraft,
-                        onValueChange = { serverNameDraft = it },
-                        label = { Text("Server name") },
-                        placeholder = { Text("FLAC / AAC Server") },
-                        leadingIcon = { Icon(Icons.Filled.Badge, contentDescription = null) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = serverDraft,
-                        onValueChange = { serverDraft = it },
-                        label = { Text("Server URL") },
-                        placeholder = { Text("https://…workers.dev or hifi-api URL") },
-                        leadingIcon = { Icon(Icons.Filled.Cloud, contentDescription = null) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = {
-                                val value = serverDraft.trim()
-                                if (value.isBlank()) {
-                                    serverError = "Enter a server URL first"
-                                    return@TextButton
-                                }
-                                checkingServer = true
-                                scope.launch {
-                                    val error = app.container.streamResolver.checkServer(value)
-                                    checkingServer = false
-                                    serverError = error?.let { "Not working: $it" } ?: "Working"
-                                }
-                            },
-                            enabled = !checkingServer,
-                        ) { Text(if (checkingServer) "Testing…" else "Test connection") }
-                        if (serverError != null) {
-                            Text(
-                                text = serverError.orEmpty(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (serverError == "Working") {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
-                            )
-                        }
-                    }
-                    Text(
-                        "Leave empty to turn it off and fall back to YouTube Music.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    TextButton(
-                        onClick = {
-                            context.openUrl(
-                                "https://github.com/EchoMusicApp/320kbs-extension",
-                            )
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Cloud,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Deploy your own server on Cloudflare")
-                    }
-                    Text(
-                        "The 320 kbps Worker is based on EchoMusicApp/320kbs-extension " +
-                            "(MIT). hifi-api/Tidal is required for true Hi-Res.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val value = serverDraft.trim()
-                        if (value.isNotEmpty() &&
-                            !value.startsWith("http://", true) &&
-                            !value.startsWith("https://", true)
-                        ) {
-                            actions.showSnackbar("Enter a URL starting with http:// or https://")
-                            return@TextButton
-                        }
-                        scope.launch {
-                            val nameToSave = if (value.isBlank()) {
-                                null
-                            } else {
-                                serverNameDraft.trim().ifBlank { "FLAC / AAC Server" }
-                            }
-                            app.container.settings.setLosslessServer(value, nameToSave).join()
-                            val clean = value.trim().trimEnd('/').takeIf { it.isNotBlank() }
-                            val current = app.container.settings.settings.first { it.losslessServer == clean }
-                            // Server-only tiers must not stay selected once the
-                            // server is removed; fall back to the best stream.
-                            if (value.isBlank() &&
-                                (current.quality == AudioQuality.HI_RES ||
-                                    current.quality == AudioQuality.CD_LOSSLESS ||
-                                    current.quality == AudioQuality.STANDARD_320)
-                            ) {
-                                app.container.settings.setQuality(AudioQuality.YOUTUBE).join()
-                                app.container.settings.settings.first {
-                                    it.quality == AudioQuality.YOUTUBE
-                                }
-                            }
-                            actions.reloadCurrent()
-                            serverWorking = if (value.isEmpty()) {
-                                null
-                            } else {
-                                app.container.streamResolver.checkServer(value) == null
-                            }
-                        }
-                        showServerDialog = false
-                        actions.showSnackbar(
-                            if (value.isEmpty()) "Lossless server disabled" else "Lossless server saved",
-                        )
-                    },
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showServerDialog = false }) { Text("Cancel") }
-            },
         )
     }
 
@@ -1558,6 +1598,90 @@ fun SettingsScreen(
         )
     }
 
+    if (showBlurSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showBlurSettingsDialog = false },
+            title = { Text("Blur Settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ToggleRow(
+                        icon = Icons.Filled.Album,
+                        title = "Now Playing Background Blur",
+                        subtitle = "Use a blurred representation of album art behind the player controls.",
+                        checked = settings.blurPlayerBackground,
+                        onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
+                    )
+                    ToggleRow(
+                        icon = Icons.Filled.OpenInFull,
+                        title = "Player Expansion Blur",
+                        subtitle = "Apply a progressive blur to the app content when opening the player.",
+                        checked = settings.blurPlayerExpansion,
+                        onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
+                    )
+                    ToggleRow(
+                        icon = Icons.Filled.Lyrics,
+                        title = "Lyrics Screen Blur",
+                        subtitle = "Apply album art blur background to the lyrics screen.",
+                        checked = settings.blurLyricsScreen,
+                        onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showBlurSettingsDialog = false }) { Text("Done") } },
+        )
+    }
+
+    if (showThemePresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemePresetDialog = false },
+            title = { Text("Theme Preset") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    ThemePreset.entries.forEach { preset ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    app.container.settings.setThemePreset(preset)
+                                    showThemePresetDialog = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = settings.themePreset == preset,
+                                onClick = {
+                                    app.container.settings.setThemePreset(preset)
+                                    showThemePresetDialog = false
+                                },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = preset.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemePresetDialog = false }) { Text("Close") }
+            },
+        )
+    }
+
     if (showWrappedSheet) {
         WrappedSheet(onDismiss = { showWrappedSheet = false })
     }
@@ -1577,7 +1701,6 @@ private fun ProfileCard(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val accent = ArtworkColorCache.gradientPair(name)
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1587,14 +1710,6 @@ private fun ProfileCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                accent.first.copy(alpha = 0.30f),
-                                MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                        ),
-                    )
                     .padding(start = 18.dp, end = 10.dp, top = 20.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1803,68 +1918,62 @@ private fun StatDivider() {
 
 @Composable
 private fun DeveloperCard(onOpen: (String) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val context = LocalContext.current
-                val developerPhoto = remember {
-                    BitmapFactory.decodeResource(context.resources, R.drawable.meoify_developer)
-                        ?.asImageBitmap()
-                }
-                ProfileAvatar(
-                    name = DeveloperInfo.NAME,
-                    url = null,
-                    image = developerPhoto,
-                    size = 54.dp,
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = DeveloperInfo.NAME,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = "@${DeveloperInfo.HANDLE}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = "Developer",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val context = LocalContext.current
+            val developerPhoto = remember {
+                BitmapFactory.decodeResource(context.resources, R.drawable.meoify_developer)
+                    ?.asImageBitmap()
             }
-
-            Spacer(Modifier.height(14.dp))
-
-            SocialRow(
-                label = "GitHub",
-                value = "github.com/${DeveloperInfo.HANDLE}",
-                icon = ImageVector.vectorResource(R.drawable.ic_github),
-                brandColor = Color(0xFF24292F),
-                onClick = { onOpen(DeveloperInfo.GITHUB_URL) },
+            ProfileAvatar(
+                name = DeveloperInfo.NAME,
+                url = null,
+                image = developerPhoto,
+                size = 54.dp,
             )
-            SocialRow(
-                label = "Telegram",
-                value = DeveloperInfo.TELEGRAM_LABEL,
-                icon = ImageVector.vectorResource(R.drawable.ic_telegram),
-                brandColor = Color(0xFF229ED9),
-                onClick = { onOpen(DeveloperInfo.TELEGRAM_URL) },
-            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = DeveloperInfo.NAME,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "@${DeveloperInfo.HANDLE}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    text = "Developer",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
         }
+
+        Spacer(Modifier.height(14.dp))
+
+        SocialRow(
+            label = "GitHub",
+            value = "github.com/${DeveloperInfo.HANDLE}",
+            icon = ImageVector.vectorResource(R.drawable.ic_github),
+            brandColor = Color(0xFF24292F),
+            onClick = { onOpen(DeveloperInfo.GITHUB_URL) },
+        )
+        SocialRow(
+            label = "Telegram",
+            value = DeveloperInfo.TELEGRAM_LABEL,
+            icon = ImageVector.vectorResource(R.drawable.ic_telegram),
+            brandColor = Color(0xFF229ED9),
+            onClick = { onOpen(DeveloperInfo.TELEGRAM_URL) },
+        )
     }
 }
 
@@ -1927,72 +2036,66 @@ private fun DonateCard(
     onDonate: () -> Unit,
     onCopy: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.CurrencyRupee,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Support Meoify",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = "Free, no ads, no tracking",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Icon(
+                    Icons.Filled.CurrencyRupee,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(10.dp),
+                )
             }
-
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = "A donation helps cover the time spent building features and fixing bugs. Any amount is appreciated.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = onDonate,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Icon(Icons.Filled.CurrencyRupee, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Donate with UPI")
-                }
-                FilledTonalButton(
-                    onClick = onCopy,
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Text("Copy")
-                }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "Support Meoify",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Free, no ads, no tracking",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Works with Google Pay, PhonePe, Paytm and any other UPI app.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "A donation helps cover the time spent building features and fixing bugs. Any amount is appreciated.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = onDonate,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Icon(Icons.Filled.CurrencyRupee, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Donate with UPI")
+            }
+            FilledTonalButton(
+                onClick = onCopy,
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Text("Copy")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Works with Google Pay, PhonePe, Paytm and any other UPI app.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -2006,38 +2109,32 @@ private fun BackupTile(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
+            SettingsIconTile(icon = icon)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                minLines = 2,
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
-
 }
 
 
@@ -2055,11 +2152,81 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) { content() }
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SettingsInnerCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
+    }
+}
+
+/** A Wrapped-style card whose header expands into its controls. */
+@Composable
+private fun SettingsAccordionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SettingsCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIconTile(icon = icon, prominent = true)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(32.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        label = "settingsAccordionChevron",
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+                Spacer(Modifier.height(8.dp))
+                content()
+            }
+        }
     }
 }
 
@@ -2075,8 +2242,9 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIconTile(icon = icon, enabled = enabled)
@@ -2098,35 +2266,31 @@ private fun ToggleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = expressiveSwitchColors(),
+        )
     }
 }
 
 @Composable
-private fun SettingsIconTile(icon: ImageVector, enabled: Boolean = true) {
+private fun expressiveSwitchColors() = SwitchDefaults.colors()
+
+@Composable
+private fun SettingsIconTile(icon: ImageVector, enabled: Boolean = true, prominent: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh
+    val tint = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant.copy(alpha = 0.4f)
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(
-                if (enabled) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-            ),
+            .size(44.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-            },
-            modifier = Modifier.size(21.dp),
-        )
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -2136,12 +2300,14 @@ private fun ActionRow(
     title: String,
     subtitle: String? = null,
     onClick: () -> Unit,
+    trailingRound: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIconTile(icon = icon)
@@ -2160,12 +2326,29 @@ private fun ActionRow(
                 )
             }
         }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        if (trailingRound) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        } else {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

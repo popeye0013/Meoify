@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meoify.music.data.remote.Artwork
+import com.meoify.music.data.model.StreamDetails
 import com.meoify.music.data.model.Track
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.rememberTrackCover
@@ -76,6 +77,7 @@ import com.meoify.music.util.formatDuration
 internal fun NowPlayingSheet(
     track: Track,
     source: String,
+    streamDetails: StreamDetails?,
     sleepLeftMinutes: Int?,
     lyricsPreviewEnabled: Boolean,
     onDismiss: () -> Unit,
@@ -302,6 +304,12 @@ internal fun NowPlayingSheet(
                     DetailRow(label = "Explicit", value = if (track.explicit) "Yes" else "No")
                     DetailRow(label = "Video ID", value = track.id)
                     DetailRow(label = "Source", value = source.ifBlank { "—" })
+                    if (streamDetails != null) {
+                        DetailRow(label = "Stream", value = streamDetails.summary)
+                        if (streamDetails.note != null) {
+                            DetailRow(label = "Note", value = streamDetails.note!!)
+                        }
+                    }
                 }
             },
             confirmButton = {

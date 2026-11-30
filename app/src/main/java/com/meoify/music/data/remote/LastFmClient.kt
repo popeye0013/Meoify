@@ -4,6 +4,10 @@ import com.meoify.music.data.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.FormBody
@@ -23,6 +27,35 @@ import java.security.MessageDigest
 class LastFmClient(private val client: OkHttpClient) {
 
     data class Session(val key: String, val username: String)
+
+    data class RecentScrobble(
+        val title: String,
+        val artist: String,
+        val album: String?,
+        val imageUrl: String?,
+        val playedAt: String?,
+        val nowPlaying: Boolean,
+    )
+
+    data class TopStat(
+        val name: String,
+        val artist: String?,
+        val playCount: Int,
+        val imageUrl: String?,
+    )
+
+    data class UserStats(
+        val username: String,
+        val avatarUrl: String?,
+        val scrobbles: Int,
+        val trackCount: Int,
+        val artistCount: Int,
+        val albumCount: Int,
+        val recent: List<RecentScrobble>,
+        val tracks: List<TopStat>,
+        val artists: List<TopStat>,
+        val albums: List<TopStat>,
+    )
 
     suspend fun mobileSession(
         apiKey: String,
@@ -83,8 +116,147 @@ class LastFmClient(private val client: OkHttpClient) {
         runCatching { call(params, apiSecret); true }.getOrDefault(false)
     }
 
+    /** Reads the four public profile sections shown on the Stats tab. */
+    suspend fun userStats(
+        apiKey: String,
+        apiSecret: String,
+        username: String,
+    ): UserStats = withContext(Dispatchers.IO) {
+        val infoRoot = call(
+            mapOf(
+                "method" to "user.getInfo",
+                "api_key" to apiKey,
+                "user" to username,
+            ),
+            apiSecret,
+        )
+        val recentRoot = call(
+            mapOf(
+                "method" to "user.getRecentTracks",
+                "api_key" to apiKey,
+                "user" to username,
+                "limit" to "12",
+                "extended" to "1",
+            ),
+            apiSecret,
+        )
+        val tracksRoot = call(
+            mapOf(
+                "method" to "user.getTopTracks",
+                "api_key" to apiKey,
+                "user" to username,
+                "limit" to "8",
+                "period" to "overall",
+            ),
+            apiSecret,
+        )
+        val artistsRoot = call(
+            mapOf(
+                "method" to "user.getTopArtists",
+                "api_key" to apiKey,
+                "user" to username,
+                "limit" to "8",
+                "period" to "overall",
+            ),
+            apiSecret,
+        )
+        val albumsRoot = call(
+            mapOf(
+                "method" to "user.getTopAlbums",
+                "api_key" to apiKey,
+                "user" to username,
+                "limit" to "8",
+                "period" to "overall",
+            ),
+            apiSecret,
+        )
+        UserStats(
+            username = username,
+            avatarUrl = (infoRoot["user"] as? JsonObject)?.profileImageUrl(),
+            scrobbles = (infoRoot["user"] as? JsonObject)
+                ?.text("playcount")?.toIntOrNull() ?: 0,
+            trackCount = tracksRoot.attrTotal("toptracks"),
+            artistCount = artistsRoot.attrTotal("topartists"),
+            albumCount = albumsRoot.attrTotal("topalbums"),
+            recent = parseRecent(recentRoot),
+            tracks = parseTop(tracksRoot, "toptracks", "track", withArtist = true),
+            artists = parseTop(artistsRoot, "topartists", "artist", withArtist = false),
+            albums = parseTop(albumsRoot, "topalbums", "album", withArtist = true),
+        )
+    }
+
+    private fun parseRecent(root: JsonObject): List<RecentScrobble> =
+        root.children("recenttracks", "track").mapNotNull { item ->
+            val title = item.text("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val artist = item.nestedText("artist", "#text")
+                ?: item.nestedText("artist", "name")
+                ?: "Unknown artist"
+            RecentScrobble(
+                title = title,
+                artist = artist,
+                album = item.nestedText("album", "#text")?.takeIf { it.isNotBlank() },
+                imageUrl = item.imageUrl(),
+                playedAt = item.nestedText("date", "#text")?.takeIf { it.isNotBlank() },
+                nowPlaying = (item["@attr"] as? JsonObject)?.text("nowplaying") == "true",
+            )
+        }
+
+    private fun parseTop(
+        root: JsonObject,
+        parent: String,
+        child: String,
+        withArtist: Boolean,
+    ): List<TopStat> = root.children(parent, child).mapNotNull { item ->
+        val name = item.text("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val artist = if (withArtist) {
+            item.nestedText("artist", "#text") ?: item.nestedText("artist", "name")
+        } else {
+            null
+        }
+        TopStat(
+            name = name,
+            artist = artist?.takeIf { it.isNotBlank() },
+            playCount = item.text("playcount")?.toIntOrNull() ?: 0,
+            imageUrl = item.imageUrl(),
+        )
+    }
+
+    private fun JsonObject.children(parent: String, child: String): List<JsonObject> {
+        val container = this[parent] as? JsonObject ?: return emptyList()
+        return when (val node = container[child]) {
+            is JsonArray -> node.mapNotNull { it as? JsonObject }
+            is JsonObject -> listOf(node)
+            else -> emptyList()
+        }
+    }
+
+    private fun JsonObject.text(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
+    private fun JsonObject.attrTotal(parent: String): Int {
+        val attr = (this[parent] as? JsonObject)?.get("@attr") as? JsonObject ?: return 0
+        return attr.text("total")?.toIntOrNull() ?: 0
+    }
+
+    private fun JsonObject.nestedText(parent: String, key: String): String? =
+        (this[parent] as? JsonObject)?.text(key)
+
+    private fun JsonObject.imageUrl(): String? =
+        (this["image"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonObject)?.text("#text") }
+            ?.filterNot { it.contains("2a96cbd8b46e442fc41c2b86b821562f", ignoreCase = true) }
+            ?.lastOrNull { it.startsWith("http") }
+            ?.replace("http://", "https://")
+
+    private fun JsonObject.profileImageUrl(): String? =
+        (this["image"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonObject)?.text("#text") }
+            ?.filterNot { it.contains("2a96cbd8b46e442fc41c2b86b821562f", ignoreCase = true) }
+            ?.lastOrNull { it.startsWith("http") }
+            ?.replace("http://", "https://")
+
     /** Posts a signed request and returns the parsed JSON response. */
-    private fun call(params: Map<String, String>, apiSecret: String): kotlinx.serialization.json.JsonObject {
+    private fun call(params: Map<String, String>, apiSecret: String): JsonObject {
         val signed = params.toMutableMap()
         signed["api_sig"] = signature(signed, apiSecret)
         signed["format"] = "json"

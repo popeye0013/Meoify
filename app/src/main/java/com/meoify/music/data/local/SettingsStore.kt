@@ -3,11 +3,13 @@ package com.meoify.music.data.local
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.meoify.music.data.model.AppSettings
 import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.ThemeMode
+import com.meoify.music.data.model.ThemePreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +42,13 @@ class SettingsStore(private val context: Context) {
                     }
                 }
                 .collect { prefs ->
-                    val enabled = prefs[Keys.dynamic] ?: false
+                    val presetName = prefs[Keys.themePreset]
+                    val enabled = if (presetName == null) {
+                        prefs[Keys.dynamic] ?: false
+                    } else {
+                        runCatching { ThemePreset.valueOf(presetName) }
+                            .getOrDefault(ThemePreset.DYNAMIC) == ThemePreset.DYNAMIC
+                    }
                     if (SplashPreferences.isDynamicColorEnabled(context) != enabled) {
                         SplashPreferences.setDynamicColorEnabled(context, enabled)
                     }
@@ -51,10 +59,22 @@ class SettingsStore(private val context: Context) {
     private object Keys {
         val theme = stringPreferencesKey("theme")
         val dynamic = booleanPreferencesKey("dynamic_color")
+        val themePreset = stringPreferencesKey("theme_preset")
+        val useAlbumArtTheme = booleanPreferencesKey("use_album_art_theme")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val smoothCorners = booleanPreferencesKey("smooth_corners")
+        val blurPlayerBackground = booleanPreferencesKey("blur_player_background")
+        val blurPlayerExpansion = booleanPreferencesKey("blur_player_expansion")
+        val blurLyricsScreen = booleanPreferencesKey("blur_lyrics_screen")
+        val transparentNavBar = booleanPreferencesKey("transparent_nav_bar")
+        val navBarTransparency = intPreferencesKey("nav_bar_transparency")
+        val highRefreshRate = booleanPreferencesKey("high_refresh_rate")
+        val showCollage = booleanPreferencesKey("show_collage")
+        val hapticsEnabled = booleanPreferencesKey("haptics_enabled")
         val quality = stringPreferencesKey("quality")
-        val losslessServer = stringPreferencesKey("lossless_server")
-        val losslessServerName = stringPreferencesKey("lossless_server_name")
+        val crossfadeSeconds = intPreferencesKey("crossfade_seconds")
+        val gapless = booleanPreferencesKey("gapless_playback")
+        val volumeNormalization = booleanPreferencesKey("volume_normalization")
         val historySync = booleanPreferencesKey("history_sync")
         val scrobblingEnabled = booleanPreferencesKey("scrobbling_enabled")
         val lastfmApiKey = stringPreferencesKey("lastfm_api_key")
@@ -79,19 +99,40 @@ class SettingsStore(private val context: Context) {
             AppSettings(
                 themeMode = runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "") }
                     .getOrDefault(ThemeMode.LIGHT),
-                dynamicColor = prefs[Keys.dynamic] ?: false,
+                themePreset = runCatching {
+                    when (prefs[Keys.themePreset]) {
+                        "SAGE" -> ThemePreset.GREEN
+                        "PURPLE" -> ThemePreset.PURPLE
+                        "BLUE" -> ThemePreset.BLUE
+                        "ORANGE" -> ThemePreset.ORANGE
+                        "YELLOW" -> ThemePreset.YELLOW
+                        "GREY", "GRAY" -> ThemePreset.GRAY
+                        else -> ThemePreset.valueOf(prefs[Keys.themePreset] ?: "")
+                    }
+                }.getOrDefault(ThemePreset.DYNAMIC),
+                useAlbumArtTheme = prefs[Keys.useAlbumArtTheme] ?: false,
                 pureBlack = prefs[Keys.pureBlack] ?: false,
+                smoothCorners = prefs[Keys.smoothCorners] ?: false,
+                blurPlayerBackground = prefs[Keys.blurPlayerBackground] ?: false,
+                blurPlayerExpansion = prefs[Keys.blurPlayerExpansion] ?: false,
+                blurLyricsScreen = prefs[Keys.blurLyricsScreen] ?: false,
+                transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
+                navBarTransparency = (prefs[Keys.navBarTransparency] ?: 95).coerceIn(0, 100),
+                highRefreshRate = prefs[Keys.highRefreshRate] ?: true,
+                showCollage = prefs[Keys.showCollage] ?: true,
+                hapticsEnabled = prefs[Keys.hapticsEnabled] ?: true,
                 quality = when (prefs[Keys.quality]) {
                     // Legacy names from older pickers, mapped to the nearest tier.
-                    "HIGH" -> AudioQuality.HI_RES
-                    "NORMAL", "STANDARD", "HIFI" -> AudioQuality.STANDARD_320
-                    "SAVER", "LOW" -> AudioQuality.DATA_SAVER
-                    "YOUTUBE_MUSIC", "HIGH_YOUTUBE", "MEDIUM" -> AudioQuality.YOUTUBE
+                    "HI_RES", "CD_LOSSLESS", "STANDARD", "STANDARD_320", "YOUTUBE",
+                    "YOUTUBE_MUSIC", "HIGH_YOUTUBE" -> AudioQuality.HIGH
+                    "AUTO", "HIFI", "MEDIUM" -> AudioQuality.NORMAL
+                    "SAVER", "DATA_SAVER", "LOW" -> AudioQuality.LOW
                     else -> runCatching { AudioQuality.valueOf(prefs[Keys.quality] ?: "") }
-                        .getOrDefault(AudioQuality.AUTO)
+                        .getOrDefault(AudioQuality.NORMAL)
                 },
-                losslessServer = prefs[Keys.losslessServer]?.takeIf { it.isNotBlank() },
-                losslessServerName = prefs[Keys.losslessServerName]?.takeIf { it.isNotBlank() },
+                crossfadeSeconds = (prefs[Keys.crossfadeSeconds] ?: 0).coerceIn(0, 12),
+                gaplessEnabled = prefs[Keys.gapless] ?: true,
+                volumeNormalization = prefs[Keys.volumeNormalization] ?: false,
                 historySync = prefs[Keys.historySync] ?: true,
                 scrobblingEnabled = prefs[Keys.scrobblingEnabled] ?: false,
                 lastfmApiKey = prefs[Keys.lastfmApiKey],
@@ -105,7 +146,7 @@ class SettingsStore(private val context: Context) {
                 localProfileName = prefs[Keys.localProfileName],
                 localAvatarPath = prefs[Keys.localAvatarPath],
                 libraryGridView = prefs[Keys.libraryGrid] ?: false,
-                librarySort = prefs[Keys.librarySort] ?: "NAME",
+                librarySort = prefs[Keys.librarySort] ?: "RECENT",
                 lyricsPreview = prefs[Keys.lyricsPreview] ?: true,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
             )
@@ -116,32 +157,76 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit { it[Keys.theme] = mode.name }
     }
 
-    fun setDynamicColor(enabled: Boolean) = scope.launch {
-        SplashPreferences.setDynamicColorEnabled(context, enabled)
-        context.settingsStore.edit { it[Keys.dynamic] = enabled }
+    /** Theme Preset is the only palette control; it also drives the splash theme. */
+    fun setThemePreset(preset: ThemePreset) = scope.launch {
+        val dynamic = preset == ThemePreset.DYNAMIC
+        SplashPreferences.setDynamicColorEnabled(context, dynamic)
+        context.settingsStore.edit {
+            it[Keys.themePreset] = preset.name
+            it[Keys.dynamic] = dynamic
+        }
+    }
+
+    fun setUseAlbumArtTheme(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.useAlbumArtTheme] = enabled }
     }
 
     fun setPureBlack(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.pureBlack] = enabled }
     }
 
+    fun setSmoothCorners(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.smoothCorners] = enabled }
+    }
+
+    fun setBlurPlayerBackground(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurPlayerBackground] = enabled }
+    }
+
+    fun setBlurPlayerExpansion(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurPlayerExpansion] = enabled }
+    }
+
+    fun setBlurLyricsScreen(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurLyricsScreen] = enabled }
+    }
+
+    fun setTransparentNavBar(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.transparentNavBar] = enabled }
+    }
+
+    fun setNavBarTransparency(percent: Int) = scope.launch {
+        context.settingsStore.edit { it[Keys.navBarTransparency] = percent.coerceIn(0, 100) }
+    }
+
+
+    fun setHighRefreshRate(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.highRefreshRate] = enabled }
+    }
+
+    fun setShowCollage(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.showCollage] = enabled }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.hapticsEnabled] = enabled }
+    }
+
     fun setQuality(quality: AudioQuality) = scope.launch {
         context.settingsStore.edit { it[Keys.quality] = quality.name }
     }
 
-    fun setLosslessServer(url: String?, name: String? = null) = scope.launch {
-        context.settingsStore.edit {
-            val clean = url?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() }
-            val cleanName = name?.trim()?.takeIf { it.isNotBlank() }
-            if (clean == null) {
-                it.remove(Keys.losslessServer)
-                it.remove(Keys.losslessServerName)
-            } else {
-                it[Keys.losslessServer] = clean
-                if (cleanName == null) it.remove(Keys.losslessServerName)
-                else it[Keys.losslessServerName] = cleanName
-            }
-        }
+    /** 0 turns crossfade off; larger values overlap two tracks by that many seconds. */
+    fun setCrossfadeSeconds(seconds: Int) = scope.launch {
+        context.settingsStore.edit { it[Keys.crossfadeSeconds] = seconds.coerceIn(0, 12) }
+    }
+
+    fun setGaplessEnabled(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.gapless] = enabled }
+    }
+
+    fun setVolumeNormalization(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.volumeNormalization] = enabled }
     }
 
     fun setHistorySync(enabled: Boolean) = scope.launch {

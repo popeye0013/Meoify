@@ -85,7 +85,7 @@
 - **Background playback** — Media3 / ExoPlayer with lockscreen and notification controls.
 - **Offline downloads** — save songs, albums and playlists for local playback, with a pause/resume queue, retry and artwork kept on device. Tracked playlists pick up newly added songs automatically.
 - **Download settings** — optional auto-download on Like, a configurable offline storage limit, and live saved and in-progress counts in Settings. A single song saves silently; a batch chimes once when it finishes.
-- **Six audio modes** — Auto, Hi-Res Audio, CD Lossless, Standard (320 kbps), YouTube Music and Data Saver. See [Audio quality](#audio-quality).
+- **Four YouTube Music audio tiers** — Low, Normal, High and Always High. See [Audio quality](#audio-quality).
 - **Sleep timer** — stop playback after 5, 10, 15, 30, 45 or 60 minutes.
 - **Synced lyrics** — LRC from LRCLIB with auto-scroll and tap-to-seek, plus a plain-text fallback.
 - **Lyrics preview** — real-time synced lyrics under the album art on Now Playing.
@@ -117,18 +117,16 @@
 
 ## <img src="docs/icons/audio-quality.svg" width="24" height="24" alt="" />&nbsp;Audio quality
 
-Pick a mode in **Settings → Playback**, or tap the quality pill on the Now Playing card.
+Pick a tier in **Settings → Playback**.
 
-| Mode | What it does |
+| Tier | What it does |
 |---|---|
-| **Auto** | Adapts to your connection — Wi-Fi keeps the best stream, mobile data stays balanced. |
-| **Hi-Res Audio** | Up to 24-bit / 192 kHz FLAC from a hifi-api / Tidal-compatible server. |
-| **CD Lossless** | 16-bit / 44.1 kHz bit-exact FLAC from the same server. |
-| **Standard (320 kbps)** | 320 kbps AAC from the same lossless server. |
-| **YouTube Music** | 128–256 kbps AAC / Opus, the native YouTube Music stream. |
-| **Data Saver** | 96 kbps AAC to reduce mobile data use. |
+| **Low** (up to 48 kbps) | Uses the least mobile data and storage space. Best for weak connections or tight data limits, with noticeable compression in sound detail. |
+| **Normal** (up to 128 kbps) | The default setting. Balances everyday sound quality with moderate data and storage usage. |
+| **High** (up to 256 kbps) | Aims for the highest bitrate available on YouTube Music, using more data and storage. It can dynamically lower the bitrate if your connection becomes unstable to keep playback smooth. |
+| **Always High** (256 kbps) | Pushes 256 kbps even when your internet connection is weak or fluctuating. This uses high data (around 115 MB per hour) and can cause buffering or stuttering on poor connections rather than dropping quality. |
 
-> YouTube Music itself tops out at 256 kbps AAC/Opus. To go higher, add a server under **Settings → Playback → Lossless server**. Meoify supports two formats in the same field and detects which one you pasted: a [hifi-api](https://github.com/binimum/hifi-api) / Tidal server for Hi-Res FLAC, or a 320 kbps Cloudflare Worker (JioSaavn) for AAC up to 320 kbps. Meoify searches the server for a matching track and streams the real URL it returns. When no server is set or it fails, those tiers fall back to the best YouTube Music stream. You can give the server a custom name and test it before saving; Settings shows whether the saved server is responding. Meoify never upsamples or fakes lossless audio. The 320 kbps Worker is based on [EchoMusicApp/320kbs-extension](https://github.com/EchoMusicApp/320kbs-extension) (MIT). A new mode applies from the next track.
+> All tiers stream from YouTube Music through NewPipeExtractor. YouTube Music tops out at around 256 kbps AAC/Opus, so Meoify does not offer or claim true lossless playback. A new tier applies from the next track.
 
 ---
 
@@ -217,9 +215,9 @@ No. Meoify works with a local profile and local library. Signing in is optional 
 </details>
 
 <details>
-<summary><strong>Does Lossless really play FLAC?</strong></summary>
+<summary><strong>Does Meoify play lossless audio?</strong></summary>
 
-Yes — if you configure a hifi-api compatible server in **Settings → Playback → Lossless server**. Hi-Res streams FLAC (up to 24-bit) and Standard streams 320 kbps AAC from that server, matched by title, artist and duration. Without a server, YouTube Music is capped at 256 kbps AAC/Opus, so those tiers fall back to its best stream. Meoify never upsamples audio.
+No. All four tiers stream YouTube Music AAC/Opus, with bitrate ceilings of 48, 128 and 256 kbps. Meoify does not host, store or redistribute audio, and it never upsamples or claims a lossless source it does not have.
 
 </details>
 

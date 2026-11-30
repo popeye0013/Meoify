@@ -3,6 +3,7 @@ package com.meoify.music.download
 import android.content.Context
 import android.net.Uri
 import com.meoify.music.data.local.DownloadStore
+import com.meoify.music.data.model.AudioSource
 import com.meoify.music.data.model.DownloadFailure
 import com.meoify.music.data.model.DownloadQueueItem
 import com.meoify.music.data.model.DownloadState
@@ -122,8 +123,10 @@ class DownloadManager(
         scope.launch { runCatching { store.touch(track.id, System.currentTimeMillis()) } }
         return ResolvedAudio(
             url = Uri.fromFile(file).toString(),
-            bitrate = 0,
+            bitrateKbps = null,
             format = "Offline",
+            source = AudioSource.LOCAL_FILE,
+            note = "Playing from your saved copy.",
         )
     }
 

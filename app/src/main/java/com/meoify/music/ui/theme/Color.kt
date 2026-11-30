@@ -19,8 +19,8 @@ val Hairline = Color(0xFF2A2A2E)
 val AccentBlue = Color(0xFF7EB6FF)
 val AccentPink = Color(0xFFFF8AA8)
 val AccentOrange = Color(0xFFFFB27A)
-val AccentPurple = Color(0xFFC3A6FF)
-val AccentTeal = Color(0xFF62D9C6)
+val AccentPurple = Color(0xFF7C3AED)
+val AccentTeal = Color(0xFF00BFA5)
 val AccentRed = Color(0xFFFF6B75)
 
 val GenrePalette = listOf(

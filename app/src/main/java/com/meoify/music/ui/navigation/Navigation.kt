@@ -58,6 +58,7 @@ data class AppActions(
     val openProfile: () -> Unit,
     val openLibrary: () -> Unit,
     val openSettings: () -> Unit,
+    val openWrapped: () -> Unit = {},
     val search: (String) -> Unit,
     val showSnackbar: (String) -> Unit,
     val openPlayer: () -> Unit,
@@ -107,6 +108,7 @@ val LocalYtLoading = compositionLocalOf { false }
 /** Number of songs in the account's Liked Music, while signed in. */
 val LocalYtLikedCount = compositionLocalOf { 0 }
 val LocalSignedIn = compositionLocalOf { false }
+val LocalSettings = compositionLocalOf<com.meoify.music.data.model.AppSettings> { com.meoify.music.data.model.AppSettings() }
 
 @Composable
 fun rememberAppActions(): AppActions = LocalAppActions.current

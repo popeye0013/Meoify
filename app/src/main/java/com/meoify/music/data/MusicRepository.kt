@@ -832,6 +832,14 @@ class MusicRepository(
         return lastFm.scrobble(apiKey, secret, key, track, timestampSeconds)
     }
 
+    suspend fun lastFmStats(): LastFmClient.UserStats {
+        val s = settings?.current() ?: throw MusicApiException("Last.fm isn't connected.")
+        val apiKey = s.lastfmApiKey ?: throw MusicApiException("Last.fm API key is missing.")
+        val secret = s.lastfmApiSecret ?: throw MusicApiException("Last.fm API secret is missing.")
+        val username = s.lastfmUsername ?: throw MusicApiException("Last.fm username is missing.")
+        return lastFm.userStats(apiKey, secret, username)
+    }
+
     // --------------------------------------------------------- smart mixes
 
     /**

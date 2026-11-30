@@ -78,12 +78,7 @@ fun SongCard(
                             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.38f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Filled.GraphicEq,
-                            contentDescription = "Now playing",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(30.dp),
-                        )
+                        NowPlayingBars(tint = MaterialTheme.colorScheme.primary, large = true)
                     }
                 }
                 if (rank != null) {

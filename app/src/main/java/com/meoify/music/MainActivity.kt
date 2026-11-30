@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,7 +23,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.meoify.music.data.local.SplashPreferences
 import com.meoify.music.ui.MeoifyApp
-import com.meoify.music.ui.theme.MeoifyTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -45,9 +45,40 @@ class MainActivity : ComponentActivity() {
         // Android 12+ keeps the splash theme per app; persist it so the next
         // launch uses the same (dynamic or brand) colors.
         SplashPreferences.syncPlatformSplashTheme(this, dynamicSplash)
-        // Prefer the highest refresh rate the display supports for smooth UI.
-        // Setting both the preferred mode and refresh rate keeps 90/120 Hz
-        // screens from falling back to 60 Hz.
+        pendingLink = intent?.dataString
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        setContent {
+            val app = application as MeoifyApplication
+            val settings by app.container.settings.settings.collectAsStateWithLifecycle()
+            LaunchedEffect(settings.highRefreshRate) {
+                applyHighRefreshRate(settings.highRefreshRate)
+            }
+            Surface(modifier = Modifier.fillMaxSize()) {
+                MeoifyApp(
+                    container = app.container,
+                    initialLink = pendingLink,
+                    onLinkConsumed = { pendingLink = null },
+                )
+            }
+        }
+    }
+
+    /** Requests the display's fastest compatible mode, or restores the default. */
+    private fun applyHighRefreshRate(enabled: Boolean) {
+        if (!enabled) {
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = 0
+                preferredRefreshRate = 0f
+            }
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val display = display
             val current = runCatching { display?.mode }.getOrNull()
@@ -64,28 +95,6 @@ class MainActivity : ComponentActivity() {
                 window.attributes = window.attributes.apply {
                     preferredDisplayModeId = bestMode.modeId
                     preferredRefreshRate = bestMode.refreshRate
-                }
-            }
-        }
-        pendingLink = intent?.dataString
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-
-        setContent {
-            val app = application as MeoifyApplication
-            val settings by app.container.settings.settings.collectAsStateWithLifecycle()
-            MeoifyTheme(settings = settings) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    MeoifyApp(
-                        container = app.container,
-                        initialLink = pendingLink,
-                        onLinkConsumed = { pendingLink = null },
-                    )
                 }
             }
         }

@@ -20,9 +20,9 @@ import kotlin.random.Random
  * Mirrors songs genuinely listened to in Meoify into the connected YouTube
  * Music account's history.
  *
- * It is completely independent of where the audio came from: a normal stream,
- * a lossless provider or a downloaded file all register the same video id, so
- * history stays correct regardless of the playback source. Playback is never
+ * It is completely independent of where the audio came from: a stream or a
+ * downloaded file both register the same video id, so history stays correct
+ * regardless of the playback source. Playback is never
  * blocked or altered; matching and submission happen on background coroutines
  * and every failure is swallowed.
  *

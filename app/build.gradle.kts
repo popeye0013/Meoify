@@ -1,22 +1,22 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
     namespace = "com.meoify.music"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.meoify.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 80
-        versionName = "3.7.1"
+        versionCode = 81
+        versionName = "3.7.2"
     }
 
     buildFeatures {
@@ -34,13 +34,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
-            freeCompilerArgs.add("-Xannotation-default-target=param-property")
-        }
-    }
-
     packaging {
         resources {
             excludes += setOf(
@@ -53,16 +46,34 @@ android {
         }
     }
 
+    // Environment variables still take priority (handy on CI); local.properties
+    // is the on-device fallback. Both are gitignored, so no secret is committed.
+    val localSigning = Properties().apply {
+        val props = rootProject.file("local.properties")
+        if (props.exists()) props.inputStream().use { load(it) }
+    }
+    fun signingValue(env: String, property: String, fallback: String = ""): String =
+        System.getenv(env)?.takeIf { it.isNotBlank() }
+            ?: localSigning.getProperty(property)?.takeIf { it.isNotBlank() }
+            ?: fallback
+
+    val hasReleaseKeystore = signingValue("MEOIFY_KEYSTORE", "meoify.keystore").isNotBlank()
+
     signingConfigs {
         // Real release signing is optional so contributions/forks can still
-        // build without the maintainer's private keystore. The secrets come
-        // from the environment; never commit them to the repository.
+        // build without the maintainer's private keystore.
         create("release") {
-            val keystore = System.getenv("MEOIFY_KEYSTORE")
-            storeFile = file(keystore ?: "debug.keystore")
-            storePassword = System.getenv("MEOIFY_STORE_PASSWORD").orEmpty()
-            keyAlias = System.getenv("MEOIFY_KEY_ALIAS") ?: "meoify"
-            keyPassword = System.getenv("MEOIFY_KEY_PASSWORD").orEmpty()
+            val keystorePath = signingValue("MEOIFY_KEYSTORE", "meoify.keystore")
+            storeFile = if (keystorePath.isBlank()) {
+                file("debug.keystore")
+            } else {
+                rootProject.file(keystorePath)
+            }
+            // The restored keystore is PKCS#12 (despite the .jks extension).
+            storeType = "PKCS12"
+            storePassword = signingValue("MEOIFY_STORE_PASSWORD", "meoify.storePassword")
+            keyAlias = signingValue("MEOIFY_KEY_ALIAS", "meoify.keyAlias", "meoify")
+            keyPassword = signingValue("MEOIFY_KEY_PASSWORD", "meoify.keyPassword")
         }
     }
 
@@ -73,13 +84,20 @@ android {
         }
         release {
             isMinifyEnabled = false
-            signingConfig = if (System.getenv("MEOIFY_KEYSTORE").isNullOrBlank()) {
-                signingConfigs.getByName("debug")
-            } else {
+            signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 
@@ -96,7 +114,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:$composeUi")
     implementation("androidx.compose.foundation:foundation:$composeUi")
     implementation("androidx.compose.animation:animation:$composeUi")
-    implementation("androidx.compose.material3:material3:1.4.0")
+    implementation("androidx.compose.material3:material3:1.5.0")
+    // Theme engine builds schemes with Material color utilities.
+    implementation("com.google.android.material:material:1.14.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")

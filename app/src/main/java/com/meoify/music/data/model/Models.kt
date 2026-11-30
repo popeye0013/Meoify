@@ -171,53 +171,112 @@ enum class AudioQuality(
     val shortLabel: String,
     val description: String,
 ) {
-    HI_RES(
-        title = "Hi-Res Audio",
-        tag = "24-BIT /192k",
-        shortLabel = "Hi-Res",
-        description = "Up to 24-bit / 192 kHz. Studio Master FLAC",
+    LOW(
+        title = "Low",
+        tag = "48 kbps",
+        shortLabel = "Low",
+        description = "Uses the least mobile data and storage space. Best for weak connections or tight data limits, with noticeable compression in sound detail.",
     ),
-    CD_LOSSLESS(
-        title = "CD Lossless",
-        tag = "16-BIT / 44.1k",
-        shortLabel = "CD FLAC",
-        description = "16-bit / 44.1 kHz Bit-Exact CD FLAC",
+    NORMAL(
+        title = "Normal",
+        tag = "128 kbps",
+        shortLabel = "Normal",
+        description = "The default setting. Balances everyday sound quality with moderate data and storage usage.",
     ),
-    STANDARD_320(
-        title = "Standard Quality",
-        tag = "320 kbps",
-        shortLabel = "320 kbps",
-        description = "320 kbps High-Bitrate MP3 / AAC",
+    HIGH(
+        title = "High",
+        tag = "256 kbps",
+        shortLabel = "High",
+        description = "Aims for the highest bitrate available on YouTube Music, using more data and storage. It can dynamically lower the bitrate if your connection becomes unstable to keep playback smooth.",
     ),
-    YOUTUBE(
-        title = "YouTube Music",
-        tag = "YOUTUBE",
-        shortLabel = "YT",
-        description = "128-256 kbps YouTube Music AAC / Opus stream",
+    ALWAYS_HIGH(
+        title = "Always High",
+        tag = "256 kbps",
+        shortLabel = "Always High",
+        description = "Pushes 256 kbps even when your internet connection is weak or fluctuating. This uses high data (around 115 MB per hour) and can cause buffering or stuttering on poor connections rather than dropping quality.",
     ),
-    DATA_SAVER(
-        title = "Data Saver",
-        tag = "96 kbps",
-        shortLabel = "96 kbps",
-        description = "96 kbps High Efficiency AAC",
-    ),
-    AUTO(
-        title = "Auto",
-        tag = "WIFI/DATA",
-        shortLabel = "Auto",
-        description = "Adapts to your connection. Wi-Fi uses Hi-Res; mobile data stays balanced.",
-    ),
+}
+
+/** Where the currently playing stream actually came from. */
+enum class AudioSource(val label: String) {
+    YOUTUBE_MUSIC("YouTube Music"),
+    LOCAL_FILE("Downloaded"),
+}
+
+/**
+ * Display-ready description of the stream behind the current MediaItem.
+ *
+ * It is stored in the MediaItem metadata so the details survive a background
+ * service restart and stay in sync with the song the controller is playing.
+ */
+data class StreamDetails(
+    val source: String,
+    val codec: String? = null,
+    val bitrateKbps: Int? = null,
+    val sampleRateHz: Int? = null,
+    val bitDepth: Int? = null,
+    /** Extra context, such as an offline copy, shown in song details. */
+    val note: String? = null,
+) {
+    /** One-line summary used in the details sheet and song info. */
+    val summary: String
+        get() = buildList {
+            add(source)
+            codec?.takeIf { it.isNotBlank() }?.let { add(it) }
+            if (bitDepth != null && sampleRateHz != null) {
+                add("$bitDepth-bit / ${sampleRateHz / 1_000} kHz")
+            }
+            val kbps = bitrateKbps
+            if (kbps != null && kbps > 0) add("$kbps kbps")
+        }.joinToString(" • ")
+}
+
+/** Palette seeds exposed by the Theme Preset setting. */
+enum class ThemePreset(
+    val label: String,
+    val description: String,
+    val seedArgb: Long? = null,
+) {
+    DYNAMIC("Default (Dynamic)", "System wallpaper colors"),
+    GREEN("Green", "Fresh green tones", 0xFF43A047L),
+    PURPLE("Purple", "Violet and lavender tones", 0xFF8E24AAL),
+    BLUE("Blue", "Cool blue tones", 0xFF1E88E5L),
+    PINK("Pink", "Soft pink tones", 0xFFD81B60L),
+    ORANGE("Orange", "Warm orange tones", 0xFFFB8C00L),
+    YELLOW("Yellow", "Bright gold tones", 0xFFFDD835L),
+    GRAY("Gray", "Neutral monochrome tones", 0xFF757575L),
 }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
-    val dynamicColor: Boolean = false,
+    /** Palette source for the app theme engine. */
+    val themePreset: ThemePreset = ThemePreset.DYNAMIC,
+    /** When enabled, the app theme follows the current album artwork colors. */
+    val useAlbumArtTheme: Boolean = false,
     val pureBlack: Boolean = false,
-    val quality: AudioQuality = AudioQuality.AUTO,
-    /** Base URL of a hifi-api or Meoify 320 kbps server. */
-    val losslessServer: String? = null,
-    /** User-defined label shown for the lossless server in Settings. */
-    val losslessServerName: String? = null,
+    /** Continuous corner curvature on the floating navigation capsule. */
+    val smoothCorners: Boolean = false,
+    /** Blur settings for player, sheets, cards, and lyrics. */
+    val blurPlayerBackground: Boolean = false,
+    val blurPlayerExpansion: Boolean = false,
+    val blurLyricsScreen: Boolean = false,
+    /** Makes navigation bar and mini player translucent. */
+    val transparentNavBar: Boolean = true,
+    /** Transparency amount for nav/mini player when enabled (0..100). */
+    val navBarTransparency: Int = 95,
+    /** Requests the display's highest supported refresh rate while the app is open. */
+    val highRefreshRate: Boolean = true,
+    /** Shows the shape collage on Home. */
+    val showCollage: Boolean = true,
+    /** Allows Compose haptics to reach the platform feedback service. */
+    val hapticsEnabled: Boolean = true,
+    val quality: AudioQuality = AudioQuality.NORMAL,
+    /** 0 disables crossfade; otherwise 1-12 seconds of overlap. */
+    val crossfadeSeconds: Int = 0,
+    /** Requests gapless transitions when the device/codec supports them. */
+    val gaplessEnabled: Boolean = true,
+    /** Levels each track to a common loudness target while decoding PCM. */
+    val volumeNormalization: Boolean = false,
     val historySync: Boolean = true,
     /** Submits listens to Last.fm when a track changes and after a qualifying listen. */
     val scrobblingEnabled: Boolean = false,
@@ -232,7 +291,7 @@ data class AppSettings(
     val localAvatarPath: String? = null,
     val libraryGridView: Boolean = false,
     /** Persisted Library sort mode (LibrarySort.name). */
-    val librarySort: String = "NAME",
+    val librarySort: String = "RECENT",
     /** Shows synced lyrics beside the artwork on Now Playing. */
     val lyricsPreview: Boolean = true,
     val onboardingCompleted: Boolean = false,

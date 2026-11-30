@@ -32,11 +32,13 @@ import com.meoify.music.data.local.LibraryStore
 import com.meoify.music.data.model.ListeningEvent
 import com.meoify.music.data.local.PlaybackSnapshot
 import com.meoify.music.data.local.PlaybackStore
+import com.meoify.music.data.model.StreamDetails
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.ResolvedAudio
 import com.meoify.music.data.remote.StreamResolver
 import com.meoify.music.download.DownloadManager
+import com.meoify.music.widget.MusicWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +73,8 @@ data class PlayerUiState(
     val queue: List<Track> = emptyList(),
     val queueIndex: Int = -1,
     val sourceTitle: String = "YouTube Music",
+    /** Actual stream behind the current song, read from its MediaItem metadata. */
+    val streamDetails: StreamDetails? = null,
     val volume: Float = 1f,
     val muted: Boolean = false,
     /** Audio output chosen in the volume sheet, used for the player icon. */
@@ -98,7 +102,13 @@ private const val EXTRA_BLUETOOTH_BATTERY =
     "android.bluetooth.device.extra.BATTERY_LEVEL"
 
 internal fun Int.isBluetoothAudio(): Boolean =
-    this == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || this == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+    this == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+        this == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+        (Build.VERSION.SDK_INT >= 31 && (
+            this == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                this == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                this == AudioDeviceInfo.TYPE_BLE_BROADCAST
+            ))
 
 /**
  * The public SDK does not expose headset battery. The system's protected
@@ -138,25 +148,21 @@ private fun detectAudioOutput(audio: AudioManager?): Pair<Int, Int?> {
         .getOrDefault(emptyArray())
         .toList()
     fun firstOf(vararg types: Int) = devices.firstOrNull { device -> device.type in types }
-    return when {
-        audio.isBluetoothA2dpOn -> {
-            val device = firstOf(
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-            )
-            (device?.type ?: AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) to device?.id
-        }
-        audio.isWiredHeadsetOn -> {
-            val device = firstOf(
-                AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-            )
-            (device?.type ?: AudioDeviceInfo.TYPE_WIRED_HEADSET) to device?.id
-        }
-        else -> AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to null
+    val bt = devices.firstOrNull { it.type.isBluetoothAudio() }
+    if (audio.isBluetoothA2dpOn || audio.isBluetoothScoOn || bt != null) {
+        val device = bt ?: firstOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO)
+        return (device?.type ?: AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) to device?.id
     }
+    if (audio.isWiredHeadsetOn) {
+        val device = firstOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+        )
+        return (device?.type ?: AudioDeviceInfo.TYPE_WIRED_HEADSET) to device?.id
+    }
+    return AudioDeviceInfo.TYPE_BUILTIN_SPEAKER to null
 }
 
 class PlayerConnection(
@@ -208,11 +214,22 @@ class PlayerConnection(
         return name.takeIf { it.isNotBlank() }
     }
 
+    private var preferredOutputDeviceId: Int? = null
+
     private fun refreshAudioOutput() {
         val (type, id) = detectAudioOutput(audioManager)
-        val name = if (type.isBluetoothAudio()) detectBluetoothOutputName() else null
-        _state.update { it.copy(outputType = type, outputDeviceId = id) }
-        if (type.isBluetoothAudio()) {
+        val outputs = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS).orEmpty()
+        val btDevice = outputs.firstOrNull { it.type.isBluetoothAudio() }
+        val preferred = preferredOutputDeviceId?.let { pref -> outputs.firstOrNull { it.id == pref } }
+        val resolved = when {
+            type.isBluetoothAudio() -> type to id
+            btDevice != null -> btDevice.type to btDevice.id
+            preferred != null -> preferred.type to preferred.id
+            else -> type to id
+        }
+        val name = if (resolved.first.isBluetoothAudio()) detectBluetoothOutputName() else null
+        _state.update { it.copy(outputType = resolved.first, outputDeviceId = resolved.second) }
+        if (resolved.first.isBluetoothAudio()) {
             startBatteryPolling(name)
             refreshBluetoothBattery(name)
         } else {
@@ -240,6 +257,19 @@ class PlayerConnection(
 
     private val _events = MutableSharedFlow<PlaybackEvent>(extraBufferCapacity = 12)
     val events: SharedFlow<PlaybackEvent> = _events.asSharedFlow()
+
+    init {
+        scope.launch {
+            var lastKey: Any? = null
+            state.collect { st ->
+                val key = Triple(st.track?.id, st.isPlaying, st.track?.thumbnailUrl)
+                if (key != lastKey) {
+                    lastKey = key
+                    runCatching { MusicWidgetProvider.updateFromState(context, st) }
+                }
+            }
+        }
+    }
 
     private var controller: MediaController? = null
     private var queue: List<Track> = emptyList()
@@ -301,7 +331,9 @@ class PlayerConnection(
                     }
                     completionRecorded = false
                     trackSeeked = false
-                    _state.update { it.copy(track = track) }
+                    _state.update {
+                        it.copy(track = track, streamDetails = mediaItem?.mediaMetadata?.streamDetails())
+                    }
                     downloads?.setPlayingTrack(track.id)
                     library.addRecent(track)
                 }
@@ -767,6 +799,7 @@ class PlayerConnection(
                     positionMs = resumeAt,
                     isPreparing = false,
                     isPlaying = resumePlaying,
+                    streamDetails = audio.asStreamDetails(),
                 )
             }
             library.addRecent(playTrack)
@@ -774,8 +807,8 @@ class PlayerConnection(
             persist(force = true)
 
             // Resolve the next few tracks in parallel, then add them in order.
-            // Doing these lookups together hides server/YouTube latency so the
-            // following songs are already buffered when they're needed.
+            // Doing these lookups together hides YouTube resolution latency so
+            // the following songs are already buffered when they're needed.
             val upcoming = (attempt + 1..queue.lastIndex).toList()
             coroutineScope {
                 upcoming.take(PARALLEL_PREFETCH).map { index ->
@@ -930,6 +963,7 @@ class PlayerConnection(
 
     /** Routes ExoPlayer's audio to the chosen output device. */
     fun selectAudioDevice(device: AudioDeviceInfo) {
+        preferredOutputDeviceId = device.id
         val args = Bundle().apply {
             putInt(PlaybackService.EXTRA_AUDIO_DEVICE_ID, device.id)
         }
@@ -1293,7 +1327,13 @@ class PlayerConnection(
         queueIndex = c.currentMediaItemIndex.coerceIn(0, adopted.lastIndex)
         sourceTitle = "YouTube Music"
         _state.update {
-            it.copy(queue = queue, queueIndex = queueIndex, sourceTitle = sourceTitle, track = queue.getOrNull(queueIndex))
+            it.copy(
+                queue = queue,
+                queueIndex = queueIndex,
+                sourceTitle = sourceTitle,
+                track = queue.getOrNull(queueIndex),
+                streamDetails = c.currentMediaItem?.mediaMetadata?.streamDetails(),
+            )
         }
     }
 
@@ -1344,6 +1384,7 @@ class PlayerConnection(
                 queue = queue.ifEmpty { it.queue },
                 queueIndex = queueIndex,
                 sourceTitle = sourceTitle,
+                streamDetails = item?.mediaMetadata?.streamDetails(),
                 volume = c.volume,
                 muted = c.volume == 0f,
             )
@@ -1379,6 +1420,11 @@ class PlayerConnection(
                 album?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
                 if (durationMs > 0) setDurationMs(durationMs)
                 artwork?.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
+                setExtras(
+                    Bundle().apply {
+                        putStreamDetails(audio.asStreamDetails())
+                    },
+                )
             }
             .build()
         return MediaItem.Builder()
@@ -1389,7 +1435,57 @@ class PlayerConnection(
             .build()
     }
 
+    private fun ResolvedAudio.asStreamDetails(): StreamDetails = StreamDetails(
+        source = source.label,
+        codec = format.takeIf { it.isNotBlank() },
+        bitrateKbps = bitrateKbps,
+        sampleRateHz = sampleRateHz,
+        bitDepth = bitDepth,
+        note = note,
+    )
+
+    private fun Bundle.putStreamDetails(details: StreamDetails) {
+        putString(EXTRA_STREAM_SOURCE, details.source)
+        putString(EXTRA_STREAM_CODEC, details.codec)
+        if (details.bitrateKbps != null) putInt(EXTRA_STREAM_BITRATE_KBPS, details.bitrateKbps!!)
+        if (details.sampleRateHz != null) putInt(EXTRA_STREAM_SAMPLE_RATE, details.sampleRateHz!!)
+        if (details.bitDepth != null) putInt(EXTRA_STREAM_BIT_DEPTH, details.bitDepth!!)
+        putString(EXTRA_STREAM_NOTE, details.note)
+    }
+
+    private fun MediaMetadata.streamDetails(): StreamDetails? {
+        val extras = extras ?: return null
+        val source = extras.getString(EXTRA_STREAM_SOURCE) ?: return null
+        return StreamDetails(
+            source = source,
+            codec = extras.getString(EXTRA_STREAM_CODEC),
+            bitrateKbps = if (extras.containsKey(EXTRA_STREAM_BITRATE_KBPS)) {
+                extras.getInt(EXTRA_STREAM_BITRATE_KBPS)
+            } else {
+                null
+            },
+            sampleRateHz = if (extras.containsKey(EXTRA_STREAM_SAMPLE_RATE)) {
+                extras.getInt(EXTRA_STREAM_SAMPLE_RATE)
+            } else {
+                null
+            },
+            bitDepth = if (extras.containsKey(EXTRA_STREAM_BIT_DEPTH)) {
+                extras.getInt(EXTRA_STREAM_BIT_DEPTH)
+            } else {
+                null
+            },
+            note = extras.getString(EXTRA_STREAM_NOTE),
+        )
+    }
+
     private companion object {
+        const val EXTRA_STREAM_SOURCE = "meoify.stream.source"
+        const val EXTRA_STREAM_CODEC = "meoify.stream.codec"
+        const val EXTRA_STREAM_BITRATE_KBPS = "meoify.stream.bitrate_kbps"
+        const val EXTRA_STREAM_SAMPLE_RATE = "meoify.stream.sample_rate"
+        const val EXTRA_STREAM_BIT_DEPTH = "meoify.stream.bit_depth"
+        const val EXTRA_STREAM_NOTE = "meoify.stream.note"
+
         /** How many following tracks are resolved at the same time. */
         const val PARALLEL_PREFETCH = 3
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -173,13 +175,34 @@ fun HomeScreen() {
                         feed.quickPicks.take(10)
                     }
 
-                    if (quickTracks.isNotEmpty()) {
+                    if (settings.showCollage && quickTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
-                                title = "Jump back in",
+                                title = "Your Mix",
+                                subtitle = "A collage from your recent picks",
+                            )
+                        }
+                        item {
+                            HomeCollage(
+                                tracks = quickTracks,
+                                onPlay = { track ->
+                                    actions.playTracks(
+                                        quickTracks,
+                                        quickTracks.indexOf(track).coerceAtLeast(0),
+                                        "Your Mix",
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    if (quickTracks.isNotEmpty() && !settings.showCollage) {
+                        item {
+                            SectionHeader(
+                                title = "Your Mix",
                                 actionLabel = "Play all",
                                 onAction = {
-                                    actions.playTracks(quickTracks, 0, "Jump back in")
+                                    actions.playTracks(quickTracks, 0, "Your Mix")
                                 },
                             )
                         }
@@ -188,7 +211,7 @@ fun HomeScreen() {
                                 tracks = quickTracks,
                                 currentTrackId = currentTrackId,
                                 onPlay = { track ->
-                                    actions.playTracks(quickTracks, quickTracks.indexOf(track), "Jump back in")
+                                    actions.playTracks(quickTracks, quickTracks.indexOf(track), "Your Mix")
                                 },
                             )
                         }
@@ -318,6 +341,50 @@ private fun openCard(card: MediaCardModel, actions: com.meoify.music.ui.navigati
         MediaKind.PLAYLIST, MediaKind.MIX -> actions.openPlaylist(card.id)
         MediaKind.ARTIST -> actions.openArtist(card.id)
         else -> actions.search(card.title)
+    }
+}
+
+private data class CollageTile(
+    val alignment: Alignment,
+    val x: androidx.compose.ui.unit.Dp,
+    val y: androidx.compose.ui.unit.Dp,
+    val size: androidx.compose.ui.unit.Dp,
+    val shape: Shape,
+)
+
+/** Shape collage built from the songs a person plays most. */
+@Composable
+private fun HomeCollage(
+    tracks: List<Track>,
+    onPlay: (Track) -> Unit,
+) {
+    val tiles = listOf(
+        CollageTile(Alignment.TopStart, 18.dp, 2.dp, 104.dp, CircleShape),
+        CollageTile(Alignment.TopCenter, (-8).dp, 16.dp, 112.dp, RoundedCornerShape(32.dp)),
+        CollageTile(Alignment.TopEnd, (-10).dp, 0.dp, 100.dp, CircleShape),
+        CollageTile(Alignment.BottomStart, (-6).dp, (-2).dp, 112.dp, RoundedCornerShape(30.dp)),
+        CollageTile(Alignment.BottomCenter, 6.dp, (-14).dp, 104.dp, CircleShape),
+        CollageTile(Alignment.BottomEnd, 14.dp, (-6).dp, 116.dp, RoundedCornerShape(28.dp)),
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(224.dp)
+            .padding(horizontal = 16.dp),
+    ) {
+        tiles.forEachIndexed { index, tile ->
+            val track = tracks.getOrNull(index) ?: return@forEachIndexed
+            ArtworkImage(
+                url = track.thumbnailUrl,
+                contentDescription = "Play ${track.title}",
+                modifier = Modifier
+                    .align(tile.alignment)
+                    .offset(tile.x, tile.y)
+                    .size(tile.size)
+                    .clip(tile.shape)
+                    .clickable { onPlay(track) },
+            )
+        }
     }
 }
 
@@ -482,6 +549,7 @@ private fun HomeHeader(
     localAvatar: Any?,
     onProfile: () -> Unit,
     onSearch: (String) -> Unit,
+    actions: com.meoify.music.ui.navigation.AppActions? = null,
 ) {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     Column(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {

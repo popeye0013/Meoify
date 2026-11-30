@@ -54,6 +54,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -104,6 +111,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -136,7 +144,7 @@ import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.TrackLyrics
 import com.meoify.music.playback.PlayerUiState
 import com.meoify.music.playback.isBluetoothAudio
-import com.meoify.music.ui.components.TrackRow
+import com.meoify.music.ui.components.TrackCard
 import com.meoify.music.ui.components.VolumeSheet
 import com.meoify.music.ui.components.batteryColor
 import com.meoify.music.ui.components.batteryIcon
@@ -179,6 +187,9 @@ fun PlayerScreen(
 
     val appSettings by app.container.settings.settings.collectAsStateWithLifecycle()
     val lyricsPreview = appSettings.lyricsPreview
+    val blurPlayerBackground = appSettings.blurPlayerBackground && !cover.isNullOrBlank()
+    val blurPlayerExpansion = appSettings.blurPlayerExpansion
+    val blurLyricsScreen = appSettings.blurLyricsScreen && !cover.isNullOrBlank()
 
     var showLyrics by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
@@ -218,13 +229,14 @@ fun PlayerScreen(
         (((end - nowMs).coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
     }
 
-    DisposableEffect(activity, darkPlayer) {
+    DisposableEffect(activity, darkPlayer, showLyrics, blurLyricsScreen) {
         val view = activity?.window?.decorView ?: return@DisposableEffect onDispose { }
         val controller = WindowCompat.getInsetsController(activity.window, view)
         val oldStatus = controller.isAppearanceLightStatusBars
         val oldNav = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = !darkPlayer
-        controller.isAppearanceLightNavigationBars = !darkPlayer
+        val lightBars = !darkPlayer
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
         onDispose {
             controller.isAppearanceLightStatusBars = oldStatus
             controller.isAppearanceLightNavigationBars = oldNav
@@ -310,25 +322,58 @@ fun PlayerScreen(
             .onFailure { actions.showSnackbar("No app available to share") }
     }
 
+    val showLyricsBlur = showLyrics && blurLyricsScreen
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(scheme.background)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = if (darkPlayer) 0.50f else 0.20f),
-                        scheme.background.copy(alpha = 0.92f),
-                        scheme.background,
+            .then(
+                if (showLyricsBlur) Modifier else Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            accent.copy(alpha = if (darkPlayer) 0.50f else 0.20f),
+                            scheme.background.copy(alpha = 0.92f),
+                            scheme.background,
+                        ),
                     ),
-                ),
+                )
             ),
     ) {
+        if (showLyricsBlur) {
+            ArtworkImage(
+                url = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.55f }
+                    .blur(36.dp),
+            )
+            Box(Modifier.fillMaxSize().background(scheme.background.copy(alpha = if (darkPlayer) 0.45f else 0.30f)))
+        } else if (blurPlayerBackground) {
+            ArtworkImage(
+                url = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.14f
+                        scaleY = 1.14f
+                        alpha = 0.55f
+                    }
+                    .blur(38.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scheme.background.copy(alpha = if (darkPlayer) 0.58f else 0.48f)),
+            )
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .then(if (showLyrics) Modifier.navigationBarsPadding() else Modifier.statusBarsPadding().navigationBarsPadding())
                 .graphicsLayer {
                     val progress = (dismissOffset.value / dismissThreshold).coerceIn(0f, 1f)
                     translationY = dismissOffset.value
@@ -362,6 +407,7 @@ fun PlayerScreen(
                         trackArtist = track?.artist.orEmpty(),
                         artworkUrl = cover,
                         accent = accent,
+                        blurBackground = blurLyricsScreen,
                         onBack = { showLyrics = false },
                         onSeek = actions.seekTo,
                         onTogglePlay = actions.togglePlayPause,
@@ -417,10 +463,7 @@ fun PlayerScreen(
                 showQueue = false
                 actions.playTracks(state.queue, index, state.sourceTitle)
             },
-            onMore = { track ->
-                showQueue = false
-                actions.openTrackMenu(track, null)
-            },
+            onMore = { track -> actions.openTrackMenu(track, null) },
             onMove = { from, to -> actions.moveQueueItem(from, to) },
             onRemove = { index -> actions.removeFromQueue(index) },
             onClearUpcoming = actions.clearUpcoming,
@@ -432,6 +475,7 @@ fun PlayerScreen(
         NowPlayingSheet(
             track = track,
             source = state.sourceTitle,
+            streamDetails = state.streamDetails,
             sleepLeftMinutes = sleepLeftMinutes,
             onDismiss = { menuOpen = false },
             onShare = ::shareTrack,
@@ -447,6 +491,7 @@ fun PlayerScreen(
             onSleepTimer = { showSleepTimer = true },
         )
     }
+
 
 }
 
@@ -924,7 +969,7 @@ private fun PlayerControls(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    Icons.Filled.Shuffle,
+                    Icons.Rounded.Shuffle,
                     contentDescription = null,
                     tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                     modifier = Modifier.size(22.dp),
@@ -944,36 +989,40 @@ private fun PlayerControls(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp),
                     )
-                } else if (state.outputType.isBluetoothAudio()) {
+                } else {
+                    val isBt = state.outputType.isBluetoothAudio()
+                    val icon = if (isBt) Icons.Rounded.BluetoothAudio else when (state.outputType) {
+                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Icons.Rounded.Headphones
+                        android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> Icons.Rounded.Usb
+                        else -> Icons.Rounded.Speaker
+                    }
                     BadgedBox(
                         badge = {
-                            if (state.bluetoothBattery != null) {
+                            if (isBt && state.bluetoothBattery != null) {
                                 Badge(
                                     containerColor = batteryColor(state.bluetoothBattery),
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ) {
-                                    Text(
-                                        text = "${state.bluetoothBattery}%",
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
+                                    Text("${state.bluetoothBattery}%", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         },
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Bluetooth,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                            modifier = Modifier.size(22.dp),
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isBt) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            modifier = if (isBt) Modifier.size(30.dp) else Modifier,
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = if (isBt) Modifier.size(30.dp) else Modifier) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isBt) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
-                } else {
-                    Icon(
-                        imageVector = outputIcon(state.outputType),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                        modifier = Modifier.size(22.dp),
-                    )
                 }
             }
 
@@ -985,9 +1034,9 @@ private fun PlayerControls(
             ) {
                 Icon(
                     imageVector = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
-                        Icons.Filled.RepeatOne
+                        Icons.Rounded.RepeatOne
                     } else {
-                        Icons.Filled.Repeat
+                        Icons.Rounded.Repeat
                     },
                     contentDescription = null,
                     tint = if (state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
@@ -1298,6 +1347,7 @@ private fun LyricsView(
     trackArtist: String,
     artworkUrl: String?,
     accent: Color,
+    blurBackground: Boolean = false,
     onBack: () -> Unit,
     onSeek: (Long) -> Unit,
     onTogglePlay: () -> Unit,
@@ -1326,11 +1376,13 @@ private fun LyricsView(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 22.dp),
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1518,6 +1570,7 @@ private fun LyricsView(
         }
 
         Spacer(Modifier.height(6.dp))
+        }
     }
 }
 
@@ -1553,7 +1606,7 @@ private fun QueueSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 8.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -1573,22 +1626,40 @@ private fun QueueSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.width(8.dp))
                 if (state.queueIndex > 0) {
-                    IconButton(onClick = onPrevious) {
-                        Icon(
-                            imageVector = Icons.Filled.SkipPrevious,
-                            contentDescription = "Previous track",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Surface(
+                        onClick = onPrevious,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.SkipPrevious,
+                                contentDescription = "Previous track",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(8.dp))
                 }
                 if (hasUpcoming) {
-                    IconButton(onClick = onClearUpcoming) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Clear upcoming songs",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Surface(
+                        onClick = onClearUpcoming,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = "Clear upcoming songs",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1597,7 +1668,7 @@ private fun QueueSheet(
                     text = "Hold a song to reorder · Swipe right to remove",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 )
             }
             LazyColumn(
@@ -1612,8 +1683,6 @@ private fun QueueSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onRemove(index)
                             }
-                            // Stay settled: removing the entry is the feedback, so the
-                            // next row must not inherit a half-dismissed state.
                             false
                         },
                     )
@@ -1628,10 +1697,23 @@ private fun QueueSheet(
                         enableDismissFromStartToEnd = true,
                         enableDismissFromEndToStart = false,
                         backgroundContent = {
+                            val dismissing = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd ||
+                                dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                            val dismissFraction = if (dismissing) dismissState.progress.coerceIn(0f, 1f) else 0f
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                    .padding(horizontal = 16.dp, vertical = 3.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(
+                                        if (dismissFraction > 0f) {
+                                            MaterialTheme.colorScheme.errorContainer.copy(
+                                                alpha = (0.2f + dismissFraction * 0.8f).coerceIn(0f, 1f),
+                                            )
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                    ),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 Row(
@@ -1654,16 +1736,13 @@ private fun QueueSheet(
                             }
                         },
                     ) {
-                        TrackRow(
+                        TrackCard(
                             track = track,
-                            index = index,
                             isCurrent = track.id == state.track?.id,
                             onClick = { onPlayAt(index) },
                             onMoreClick = { onMore(track) },
-                            modifier = Modifier
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                .pointerInput(index) {
-                                // Hold the song, then drag up or down to change play order.
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.pointerInput(index) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

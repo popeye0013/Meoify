@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,6 +59,8 @@ fun TrackCard(
     showArtwork: Boolean = true,
     showDuration: Boolean = true,
     onSwipeRight: (() -> Unit)? = null,
+    containerColor: Color? = null,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     if (onSwipeRight == null) {
         TrackCardBody(
@@ -68,6 +71,8 @@ fun TrackCard(
             modifier = modifier,
             showArtwork = showArtwork,
             showDuration = showDuration,
+            containerColor = containerColor,
+            horizontalPadding = horizontalPadding,
         )
         return
     }
@@ -125,6 +130,8 @@ fun TrackCard(
             onMoreClick = onMoreClick,
             showArtwork = showArtwork,
             showDuration = showDuration,
+            containerColor = containerColor,
+            horizontalPadding = horizontalPadding,
         )
     }
 }
@@ -138,15 +145,20 @@ private fun TrackCardBody(
     modifier: Modifier = Modifier,
     showArtwork: Boolean = true,
     showDuration: Boolean = true,
+    containerColor: Color? = null,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     val cover = rememberTrackCover(track)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = null,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp),
+            .padding(horizontal = horizontalPadding, vertical = 3.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -172,11 +184,7 @@ private fun TrackCardBody(
                                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                Icons.Filled.GraphicEq,
-                                contentDescription = "Now playing",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+                            NowPlayingBars(tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                     DownloadedBadge(

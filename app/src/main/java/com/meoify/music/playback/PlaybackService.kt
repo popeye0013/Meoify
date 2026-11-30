@@ -8,13 +8,18 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -30,6 +35,7 @@ import com.meoify.music.MeoifyApplication
 import com.meoify.music.R
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.remote.InnerTube
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +58,16 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val container get() = (application as MeoifyApplication).container
 
+    /**
+     * Shared switch for the PCM leveler. Renderers are built once, so toggling
+     * normalization only flips this flag instead of rebuilding the player.
+     */
+    private val normalizationEnabled = AtomicBoolean(false)
+
+    /** Owns the short-lived second player used for crossfade overlaps. */
+    private var crossfade: CrossfadeController? = null
+    private var settingsJob: Job? = null
+
     /** Track ids currently in Liked Music, mirrored from the library store. */
     private var likedIds: Set<String> = emptySet()
 
@@ -67,6 +83,9 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+
+        val initialSettings = container.settings.settings.value
+        normalizationEnabled.set(initialSettings.volumeNormalization)
 
         // YouTube's CDN rejects some stream URLs when the request carries
         // ExoPlayer's default user agent, and some hosts expect a browser
@@ -84,9 +103,14 @@ class PlaybackService : MediaSessionService() {
                 ),
             )
 
+        val audioAttributes = AudioAttributes.Builder()
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .setUsage(C.USAGE_MEDIA)
+            .build()
+
         // Start playback as soon as a small chunk is ready, but keep a healthy
         // rolling buffer so network hiccups don't turn into visible buffering.
-        val loadControl = DefaultLoadControl.Builder()
+        fun newLoadControl() = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 25_000, // min buffer
                 60_000, // max buffer
@@ -96,27 +120,62 @@ class PlaybackService : MediaSessionService() {
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
-        val player = ExoPlayer.Builder(this)
-            // DefaultDataSource delegates file:// to FileDataSource and http(s)
-            // to the configured YouTube-aware factory, so offline tracks and
-            // network streams share one media source chain.
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, dataSourceFactory)),
-            )
-            .setLoadControl(loadControl)
-            // handleAudioFocus = true: Media3 ducks on transient focus loss
-            // (calls, notifications) and pauses on permanent loss.
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                true,
-            )
-            // Pauses automatically when headphones/headset are disconnected.
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
+        // Audio processors must never be shared between sinks, so every player
+        // gets its own leveler reading the same live on/off flag.
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink? = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(
+                    arrayOf<AudioProcessor>(VolumeNormalizerAudioProcessor(normalizationEnabled)),
+                )
+                .build()
+        }
+
+        fun applyGapless(player: ExoPlayer, enabled: Boolean) {
+            val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
+                .setAudioOffloadMode(
+                    if (enabled) {
+                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                    } else {
+                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                    },
+                )
+                .setIsGaplessSupportRequired(enabled)
+                .build()
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setAudioOffloadPreferences(preferences)
+                .build()
+        }
+
+        fun buildPlayer(handleAudioFocus: Boolean): ExoPlayer {
+            val built = ExoPlayer.Builder(this)
+                // DefaultDataSource delegates file:// to FileDataSource and http(s)
+                // to the configured YouTube-aware factory, so offline tracks and
+                // network streams share one media source chain.
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(DefaultDataSource.Factory(this, dataSourceFactory)),
+                )
+                .setLoadControl(newLoadControl())
+                .setRenderersFactory(renderersFactory)
+                // handleAudioFocus = true: Media3 ducks on transient focus loss
+                // (calls, notifications) and pauses on permanent loss. The
+                // crossfade player shares the stream and must not request focus.
+                .setAudioAttributes(audioAttributes, handleAudioFocus)
+                // Pauses automatically when headphones/headset are disconnected.
+                .setHandleAudioBecomingNoisy(true)
+                .setWakeMode(if (handleAudioFocus) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
+                .build()
+            val current = container.settings.settings.value
+            applyGapless(built, current.gaplessEnabled && current.crossfadeSeconds == 0)
+            return built
+        }
+
+        val player = buildPlayer(handleAudioFocus = true)
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -125,6 +184,9 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // A pause or an error must never leave a hidden second stream
+                // playing over the notification's player.
+                if (!isPlaying) crossfade?.cancel()
                 refreshMediaButtons()
                 if (isPlaying) {
                     idleStopJob?.cancel()
@@ -133,10 +195,44 @@ class PlaybackService : MediaSessionService() {
                 }
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                // Seeks and skips are explicit user actions; drop any overlap.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    crossfade?.cancel()
+                }
+            }
+
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 refreshMediaButtons()
             }
         })
+
+        crossfade = CrossfadeController(
+            primary = player,
+            createSecondary = { buildPlayer(handleAudioFocus = false) },
+            settings = container.settings.settings,
+            scope = scope,
+        )
+
+        // Settings take effect on the next PCM buffer / renderer configuration,
+        // without rebuilding the player or dropping the current queue.
+        var lastGapless: Boolean? = null
+        settingsJob = scope.launch {
+            container.settings.settings.collect { state ->
+                normalizationEnabled.set(state.volumeNormalization)
+                val effective = state.gaplessEnabled && state.crossfadeSeconds == 0
+                if (lastGapless != effective) {
+                    applyGapless(player, effective)
+                    lastGapless = effective
+                }
+            }
+        }
 
         val sessionActivity = PendingIntent.getActivity(
             this,
@@ -255,6 +351,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        crossfade?.dispose()
+        crossfade = null
+        settingsJob?.cancel()
         scope.cancel()
         mediaSession?.run {
             player.release()
