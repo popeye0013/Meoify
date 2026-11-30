@@ -34,7 +34,6 @@
   <a href="#download">Download</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
-  <a href="#audio-quality">Audio quality</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="#tech-stack">Stack</a> ·
   <a href="#faq">FAQ</a>
@@ -85,7 +84,6 @@
 - **Background playback** — Media3 / ExoPlayer with lockscreen and notification controls.
 - **Offline downloads** — save songs, albums and playlists for local playback, with a pause/resume queue, retry and artwork kept on device. Tracked playlists pick up newly added songs automatically.
 - **Download settings** — optional auto-download on Like, a configurable offline storage limit, and live saved and in-progress counts in Settings. A single song saves silently; a batch chimes once when it finishes.
-- **Four YouTube Music audio tiers** — Low, Normal, High and Always High. See [Audio quality](#audio-quality).
 - **Sleep timer** — stop playback after 5, 10, 15, 30, 45 or 60 minutes.
 - **Synced lyrics** — LRC from LRCLIB with auto-scroll and tap-to-seek, plus a plain-text fallback.
 - **Lyrics preview** — real-time synced lyrics under the album art on Now Playing.
@@ -112,21 +110,6 @@
 - **Volume & output popup** — the speaker button on Now Playing opens a media volume slider with a Bluetooth battery badge. Output switching happens via the system. The button shows a speaker or Bluetooth icon to match the active output.
 - **Sharing** — share songs or jump to album and artist pages from the track menu.
 - **In-app updates** — release notes in Settings and an optional home-screen prompt.
-
----
-
-## <img src="docs/icons/audio-quality.svg" width="24" height="24" alt="" />&nbsp;Audio quality
-
-Pick a tier in **Settings → Playback**.
-
-| Tier | What it does |
-|---|---|
-| **Low** (up to 48 kbps) | Uses the least mobile data and storage space. Best for weak connections or tight data limits, with noticeable compression in sound detail. |
-| **Normal** (up to 128 kbps) | The default setting. Balances everyday sound quality with moderate data and storage usage. |
-| **High** (up to 256 kbps) | Aims for the highest bitrate available on YouTube Music, using more data and storage. It can dynamically lower the bitrate if your connection becomes unstable to keep playback smooth. |
-| **Always High** (256 kbps) | Pushes 256 kbps even when your internet connection is weak or fluctuating. This uses high data (around 115 MB per hour) and can cause buffering or stuttering on poor connections rather than dropping quality. |
-
-> All tiers stream from YouTube Music through NewPipeExtractor. YouTube Music tops out at around 256 kbps AAC/Opus, so Meoify does not offer or claim true lossless playback. A new tier applies from the next track.
 
 ---
 
