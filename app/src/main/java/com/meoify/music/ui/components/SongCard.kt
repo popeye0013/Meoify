@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.model.MediaCard
 import com.meoify.music.data.model.Track
+import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.theme.ArtworkColorCache
 
 /**
@@ -51,8 +52,9 @@ fun SongCard(
     rank: Int? = null,
 ) {
     val cover = rememberTrackCover(track)
+    val actions = LocalAppActions.current
     Surface(
-        onClick = onClick,
+        onClick = { if (isCurrent) actions.openPlayer() else onClick() },
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
@@ -78,7 +80,7 @@ fun SongCard(
                             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.38f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NowPlayingBars(tint = MaterialTheme.colorScheme.primary, large = true)
+                        NowPlayingBars(tint = androidx.compose.ui.graphics.Color.White, large = true)
                     }
                 }
                 if (rank != null) {

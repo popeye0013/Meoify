@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.model.Track
+import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.util.formatDuration
 
 /**
@@ -149,8 +150,9 @@ private fun TrackCardBody(
     horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     val cover = rememberTrackCover(track)
+    val actions = LocalAppActions.current
     Surface(
-        onClick = onClick,
+        onClick = { if (isCurrent) actions.openPlayer() else onClick() },
         shape = RoundedCornerShape(18.dp),
         color = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
@@ -184,7 +186,7 @@ private fun TrackCardBody(
                                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            NowPlayingBars(tint = MaterialTheme.colorScheme.primary)
+                            NowPlayingBars(tint = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                     DownloadedBadge(

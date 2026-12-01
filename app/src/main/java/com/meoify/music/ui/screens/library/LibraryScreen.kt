@@ -464,6 +464,7 @@ fun LibraryScreen(
                     items(filteredLiked, key = { it.id }) { track ->
                         TrackRow(
                             track = track,
+                            isCurrent = currentTrackId == track.id,
                             onClick = {
                                 actions.playTracks(filteredLiked, filteredLiked.indexOf(track), "Liked Songs")
                             },

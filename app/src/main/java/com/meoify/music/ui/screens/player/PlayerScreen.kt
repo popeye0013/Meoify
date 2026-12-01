@@ -1064,36 +1064,13 @@ private fun MotionCanvas(
             .clip(RoundedCornerShape(cornerRadius))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
     ) {
-        if (!url.isNullOrBlank()) {
-            ArtworkImage(
-                url = url,
-                fallbackUrl = fallbackUrl,
-                contentDescription = "Album artwork",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                accent.copy(alpha = 0.5f),
-                                MaterialTheme.colorScheme.surfaceContainerHighest,
-                            ),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Filled.GraphicEq,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(72.dp),
-                )
-            }
-        }
+        ArtworkImage(
+            url = url,
+            fallbackUrl = fallbackUrl,
+            contentDescription = "Album artwork",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

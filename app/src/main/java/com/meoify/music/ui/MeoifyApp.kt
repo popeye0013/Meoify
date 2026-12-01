@@ -178,7 +178,6 @@ fun MeoifyApp(
                 if (tracks.isNotEmpty()) {
                     container.library.addRecent(tracks.getOrNull(index) ?: tracks.first())
                 }
-                showPlayer = true
             },
             playFromSearch = { seed, fallback ->
                 // Start the song right away; the genre mix is appended as soon
@@ -186,7 +185,6 @@ fun MeoifyApp(
                 // playback and the next search result never plays by mistake.
                 container.player.playTracks(listOf(seed), 0, "Search")
                 container.library.addRecent(seed)
-                showPlayer = true
                 scope.launch {
                     val mix = withTimeoutOrNull(7_000) {
                         container.repository.radioQueue(seed)
@@ -203,7 +201,6 @@ fun MeoifyApp(
                 if (tracks.isNotEmpty()) {
                     container.player.playTracks(tracks.shuffled(), 0, source)
                     container.library.addRecent(tracks.first())
-                    showPlayer = true
                 }
             },
             playNext = { track -> container.player.playNext(track) },

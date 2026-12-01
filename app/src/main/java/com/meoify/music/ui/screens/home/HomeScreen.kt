@@ -732,6 +732,7 @@ private fun QuickAccessGrid(
     currentTrackId: String?,
     onPlay: (Track) -> Unit,
 ) {
+    val actions = com.meoify.music.ui.navigation.LocalAppActions.current
     Column(
         modifier = Modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -745,7 +746,7 @@ private fun QuickAccessGrid(
                     val cover = rememberTrackCover(track)
                     val current = track.id == currentTrackId
                     Surface(
-                        onClick = { onPlay(track) },
+                        onClick = { if (current) actions.openPlayer() else onPlay(track) },
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier

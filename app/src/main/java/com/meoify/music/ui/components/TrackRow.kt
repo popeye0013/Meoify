@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.model.Track
+import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.theme.ArtworkColorCache
 import com.meoify.music.util.formatDuration
 
@@ -100,10 +101,11 @@ fun TrackRow(
     leadingContent: (@Composable () -> Unit)? = null,
 ) {
     val cover = rememberTrackCover(track)
+    val actions = LocalAppActions.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = { if (isCurrent) actions.openPlayer() else onClick() })
             .padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -139,7 +141,7 @@ fun TrackRow(
                             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NowPlayingBars(tint = MaterialTheme.colorScheme.primary)
+                        NowPlayingBars(tint = androidx.compose.ui.graphics.Color.White)
                     }
                     DownloadedBadge(
                         trackId = track.id,
