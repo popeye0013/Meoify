@@ -43,10 +43,6 @@
 
 ## <img src="docs/icons/screenshots.svg" width="24" height="24" alt="" />&nbsp;Screenshots
 
-<p align="center">
-  <sub>Tap a screenshot to open it full screen, then swipe or use ← → to slide through all five.</sub>
-</p>
-
 <table>
   <tr>
     <td align="center"><sub>01</sub></td>
@@ -54,6 +50,8 @@
     <td align="center"><sub>03</sub></td>
     <td align="center"><sub>04</sub></td>
     <td align="center"><sub>05</sub></td>
+    <td align="center"><sub>06</sub></td>
+    <td align="center"><sub>07</sub></td>
   </tr>
   <tr>
     <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img1.png" width="260" alt="Meoify screenshot 1" /></td>
@@ -61,6 +59,8 @@
     <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img3.png" width="260" alt="Meoify screenshot 3" /></td>
     <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img4.png" width="260" alt="Meoify screenshot 4" /></td>
     <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img5.png" width="260" alt="Meoify screenshot 5" /></td>
+    <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img6.png" width="260" alt="Meoify screenshot 6" /></td>
+    <td><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img7.png" width="260" alt="Meoify screenshot 7" /></td>
   </tr>
 </table>
 
