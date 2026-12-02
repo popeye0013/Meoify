@@ -102,6 +102,7 @@ import com.meoify.music.ui.navigation.LocalLibrary
 import com.meoify.music.ui.navigation.LocalPlayerState
 import com.meoify.music.ui.screens.downloads.DownloadQueueScreen
 import com.meoify.music.ui.screens.downloads.DownloadsScreen
+import com.meoify.music.ui.screens.equalizer.EqualizerScreen
 import com.meoify.music.ui.theme.ArtworkColorCache
 import com.meoify.music.ui.viewmodel.DetailViewModel
 import com.meoify.music.ui.viewmodel.DetailViewModelFactory
@@ -120,6 +121,10 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
         }
         is Destination.DownloadQueue -> {
             DownloadQueueScreen(onBack = onBack)
+            return
+        }
+        is Destination.Equalizer -> {
+            EqualizerScreen(onBack = onBack)
             return
         }
         else -> Unit

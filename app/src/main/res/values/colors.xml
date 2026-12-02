@@ -3,4 +3,38 @@
     <color name="ic_launcher_background">#D62828</color>
     <color name="splash_background">#D62828</color>
     <color name="black">#0D0D0F</color>
+
+    <!-- Classic Pixel Squircle & Pill (Material You pastel fallbacks for API < 31) -->
+    <color name="widget_pixel_surface">#F3EDF7</color>
+    <color name="widget_pixel_on_surface">#1D1B20</color>
+    <color name="widget_pixel_on_surface_var">#49454F</color>
+    <color name="widget_pixel_pill">#6750A4</color>
+    <color name="widget_pixel_on_pill">#FFFFFF</color>
+    <color name="widget_pixel_tonal">#E8DEF8</color>
+    <color name="widget_pixel_on_tonal">#1D192B</color>
+
+    <!-- Material 3 Expressive & Scalloped Shapes -->
+    <color name="widget_expressive_surface">#FFF0F5</color>
+    <color name="widget_expressive_on_surface">#261421</color>
+    <color name="widget_expressive_on_surface_var">#6A4A5E</color>
+    <color name="widget_expressive_primary">#D81B60</color>
+    <color name="widget_expressive_on_primary">#FFFFFF</color>
+    <color name="widget_expressive_secondary">#FFD8E4</color>
+    <color name="widget_expressive_on_secondary">#31111D</color>
+    <color name="widget_expressive_track">#F2D3DF</color>
+
+    <!-- Compact Dark Mode Widget -->
+    <color name="widget_dark_bg">#141414</color>
+    <color name="widget_dark_surface_alt">#242424</color>
+    <color name="widget_dark_text">#FFFFFF</color>
+    <color name="widget_dark_subtext">#B3B3B3</color>
+    <color name="widget_dark_progress_track">#2E2E2E</color>
+    <color name="widget_dark_progress_fill">#FFFFFF</color>
+
+    <!-- Responsive Multi-Size Grid -->
+    <color name="widget_responsive_surface">#EAE6F3</color>
+    <color name="widget_responsive_on_surface">#1C1B1F</color>
+    <color name="widget_responsive_on_surface_var">#49454F</color>
+    <color name="widget_responsive_pill">#D0BCFF</color>
+    <color name="widget_responsive_on_pill">#21005D</color>
 </resources>

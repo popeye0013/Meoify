@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_expressive_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="14dp">
+
+    <ImageView
+        android:id="@+id/widget_art"
+        android:layout_width="104dp"
+        android:layout_height="104dp"
+        android:contentDescription="@string/app_name"
+        android:scaleType="centerCrop"
+        android:src="@drawable/widget_missing_art_red" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/google_sans_flex_800"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="@color/widget_expressive_on_surface"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="6dp"
+                android:alpha="0.75"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/ic_notification"
+                android:tint="@color/widget_expressive_primary" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/google_sans_flex_500"
+            android:maxLines="1"
+            android:text="Play something"
+            android:textColor="@color/widget_expressive_on_surface_var"
+            android:textSize="12sp" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="8dp"
+            android:max="1000"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_expressive_progress" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/widget_prev"
+                android:layout_width="40dp"
+                android:layout_height="38dp"
+                android:background="@drawable/widget_expressive_tonal_pill"
+                android:contentDescription="Previous"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/widget_ic_prev"
+                android:tint="@color/widget_expressive_on_secondary" />
+
+            <ImageButton
+                android:id="@+id/widget_play_pause"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginHorizontal="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_expressive_play_btn"
+                android:contentDescription="Play or Pause"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/widget_ic_play"
+                android:tint="@color/widget_expressive_on_primary" />
+
+            <ImageButton
+                android:id="@+id/widget_next"
+                android:layout_width="40dp"
+                android:layout_height="38dp"
+                android:background="@drawable/widget_expressive_tonal_pill"
+                android:contentDescription="Next"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/widget_ic_next"
+                android:tint="@color/widget_expressive_on_secondary" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

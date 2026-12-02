@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -554,8 +555,12 @@ private fun SearchResultsBody(
                     contentPadding = PaddingValues(bottom = LocalBottomContentInset.current),
                 ) {
                     when (filter) {
-                        SearchFilter.SONGS -> items(data.tracks, key = { it.id }) { track ->
-                            val idx = data.tracks.indexOf(track)
+                        SearchFilter.SONGS -> itemsIndexed(
+                            items = data.tracks,
+                            // Search can return the same video twice; include the
+                            // position so every row keeps its own click target.
+                            key = { index, track -> "${track.id}#$index" },
+                        ) { idx, track ->
                             TrackCard(
                                 track = track,
                                 isCurrent = currentTrackId == track.id,

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dynamic Monet wallpaper-synced palette (dark) -->
+    <color name="widget_pixel_surface">@android:color/system_neutral1_900</color>
+    <color name="widget_pixel_on_surface">@android:color/system_neutral1_50</color>
+    <color name="widget_pixel_on_surface_var">@android:color/system_neutral2_200</color>
+    <color name="widget_pixel_pill">@android:color/system_accent1_200</color>
+    <color name="widget_pixel_on_pill">@android:color/system_accent1_900</color>
+    <color name="widget_pixel_tonal">@android:color/system_accent2_700</color>
+    <color name="widget_pixel_on_tonal">@android:color/system_accent2_50</color>
+
+    <!-- Expressive wallpaper-tinted palette (dark) -->
+    <color name="widget_expressive_surface">@android:color/system_neutral1_900</color>
+    <color name="widget_expressive_on_surface">@android:color/system_neutral1_50</color>
+    <color name="widget_expressive_on_surface_var">@android:color/system_neutral2_200</color>
+    <color name="widget_expressive_primary">@android:color/system_accent1_200</color>
+    <color name="widget_expressive_on_primary">@android:color/system_accent1_900</color>
+    <color name="widget_expressive_secondary">@android:color/system_accent3_700</color>
+    <color name="widget_expressive_on_secondary">@android:color/system_accent3_50</color>
+    <color name="widget_expressive_track">@android:color/system_neutral1_700</color>
+
+    <!-- Responsive Grid tonal container (dark) -->
+    <color name="widget_responsive_surface">@android:color/system_neutral1_900</color>
+    <color name="widget_responsive_on_surface">@android:color/system_neutral1_50</color>
+    <color name="widget_responsive_on_surface_var">@android:color/system_neutral2_200</color>
+    <color name="widget_responsive_pill">@android:color/system_accent1_200</color>
+    <color name="widget_responsive_on_pill">@android:color/system_accent1_900</color>
+</resources>

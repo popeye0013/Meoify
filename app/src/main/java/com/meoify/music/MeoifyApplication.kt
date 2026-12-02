@@ -16,13 +16,17 @@ import com.meoify.music.data.local.SettingsStore
 import com.meoify.music.data.remote.StreamResolver
 import com.meoify.music.download.DownloadManager
 import com.meoify.music.download.DownloadNotifications
+import com.meoify.music.playback.AudioEngineController
 import com.meoify.music.playback.HistorySync
 import com.meoify.music.playback.ListenTogetherManager
-import kotlinx.coroutines.flow.MutableStateFlow
-import com.meoify.music.playback.ScrobbleSync
 import com.meoify.music.playback.PlayerConnection
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 
 class AppContainer(context: Context) {
@@ -56,8 +60,8 @@ class AppContainer(context: Context) {
     // can refresh instead of showing stale rows after an add/remove.
     val playlistChanges = MutableStateFlow<String?>(null)
     val historySync = HistorySync(player, repository, settings) { ytLibrary.notePlayed() }
-    val scrobbleSync = ScrobbleSync(player, repository, settings)
     val listenTogether = ListenTogetherManager(player, settings)
+    val audioEngine = AudioEngineController(appContext)
 }
 
 class MeoifyApplication : Application(), SingletonImageLoader.Factory {
@@ -68,20 +72,52 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         DownloadNotifications.createChannels(this)
+        clearStaleCache()
         container = AppContainer(this)
     }
 
+    /**
+     * Opening the app starts with a clean cache, so stale artwork and leftover
+     * temporary files never build up between sessions. This runs off the main
+     * thread and stays silent: the artwork cache is recreated as covers load.
+     */
+    private fun clearStaleCache() {
+        val root = cacheDir
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                root.listFiles()?.forEach { entry ->
+                    // Coil owns the artwork directory. It is cleared separately
+                    // before the image loader opens its disk cache, which avoids
+                    // deleting files out from under a live cache.
+                    if (entry.name == ARTWORK_CACHE_DIR) return@forEach
+                    runCatching {
+                        if (entry.isDirectory) entry.deleteRecursively() else entry.delete()
+                    }
+                }
+            }
+        }
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val artworkDir = File(context.cacheDir, ARTWORK_CACHE_DIR)
+        // Clear the previous artwork before Coil opens this directory. The app
+        // asks for a fresh cache on every launch, and deleting it here keeps the
+        // image loader from touching files that are already being removed.
+        runCatching { artworkDir.deleteRecursively() }
         // Keep decoded artwork on disk so a cover seen once never has to be
-        // downloaded again on mobile data or Wi-Fi.
+        // downloaded again during this session.
         return ImageLoader.Builder(context)
             .diskCache {
                 DiskCache.Builder()
-                    .directory(File(context.cacheDir, "artwork"))
+                    .directory(artworkDir)
                     .maxSizeBytes(80L * 1024 * 1024)
                     .build()
             }
             .crossfade(true)
             .build()
+    }
+
+    private companion object {
+        const val ARTWORK_CACHE_DIR = "artwork"
     }
 }

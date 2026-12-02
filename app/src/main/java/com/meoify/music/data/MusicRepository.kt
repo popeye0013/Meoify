@@ -12,7 +12,6 @@ import com.meoify.music.data.model.Track
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.ArtworkCandidate
 import com.meoify.music.data.remote.InnerTube
-import com.meoify.music.data.remote.LastFmClient
 import com.meoify.music.data.remote.MusicArtworkMatch
 import com.meoify.music.data.remote.MusicApiException
 import com.meoify.music.data.remote.SpotifyPlaylistClient
@@ -57,7 +56,6 @@ class MusicRepository(
     private val spotifyArtwork = com.meoify.music.data.remote.SpotifyArtwork(http)
     private val appleArtwork = com.meoify.music.data.remote.AppleArtwork(http)
     private val spotifyPlaylists = SpotifyPlaylistClient(http)
-    private val lastFm = LastFmClient(http)
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Network results are cached in memory so reopening a screen, pulling to
@@ -807,37 +805,18 @@ class MusicRepository(
 
     private val lyricsCache = mutableMapOf<String, String>()
 
-    // ------------------------------------------------------------- last.fm
-
-    suspend fun lastFmSession(
-        apiKey: String,
-        apiSecret: String,
-        username: String,
-        password: String,
-    ): LastFmClient.Session = lastFm.mobileSession(apiKey, apiSecret, username, password)
-
-    suspend fun lastFmNowPlaying(track: Track): Boolean {
-        val s = settings?.current() ?: return false
-        val key = s.lastfmSessionKey ?: return false
-        val apiKey = s.lastfmApiKey ?: return false
-        val secret = s.lastfmApiSecret ?: return false
-        return lastFm.updateNowPlaying(apiKey, secret, key, track)
-    }
-
-    suspend fun lastFmScrobble(track: Track, timestampSeconds: Long): Boolean {
-        val s = settings?.current() ?: return false
-        val key = s.lastfmSessionKey ?: return false
-        val apiKey = s.lastfmApiKey ?: return false
-        val secret = s.lastfmApiSecret ?: return false
-        return lastFm.scrobble(apiKey, secret, key, track, timestampSeconds)
-    }
-
-    suspend fun lastFmStats(): LastFmClient.UserStats {
-        val s = settings?.current() ?: throw MusicApiException("Last.fm isn't connected.")
-        val apiKey = s.lastfmApiKey ?: throw MusicApiException("Last.fm API key is missing.")
-        val secret = s.lastfmApiSecret ?: throw MusicApiException("Last.fm API secret is missing.")
-        val username = s.lastfmUsername ?: throw MusicApiException("Last.fm username is missing.")
-        return lastFm.userStats(apiKey, secret, username)
+    /**
+     * Recently played tracks from the signed-in YouTube Music account's
+     * History page, newest first.
+     */
+    suspend fun historyTracks(limit: Int = 30): List<Track> {
+        if (!cookiesPresent) return emptyList()
+        return runCatching {
+            val root = innerTube.browse("FEmusic_history")
+            YTMusicParser.parseTracks(root)
+                .distinctBy { it.id }
+                .take(limit)
+        }.getOrDefault(emptyList())
     }
 
     // --------------------------------------------------------- smart mixes

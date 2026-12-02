@@ -29,7 +29,6 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.meoify.music.data.CoverArtResolver
 import com.meoify.music.data.local.LibraryStore
-import com.meoify.music.data.model.ListeningEvent
 import com.meoify.music.data.local.PlaybackSnapshot
 import com.meoify.music.data.local.PlaybackStore
 import com.meoify.music.data.model.StreamDetails
@@ -38,7 +37,7 @@ import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.ResolvedAudio
 import com.meoify.music.data.remote.StreamResolver
 import com.meoify.music.download.DownloadManager
-import com.meoify.music.widget.MusicWidgetProvider
+import com.meoify.music.widget.MusicWidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -261,11 +260,15 @@ class PlayerConnection(
     init {
         scope.launch {
             var lastKey: Any? = null
+            var lastProgressPushAt = 0L
             state.collect { st ->
                 val key = Triple(st.track?.id, st.isPlaying, st.track?.thumbnailUrl)
-                if (key != lastKey) {
+                val now = SystemClock.elapsedRealtime()
+                val progressTick = st.isPlaying && st.durationMs > 0L && (now - lastProgressPushAt >= 3_000L)
+                if (key != lastKey || progressTick) {
                     lastKey = key
-                    runCatching { MusicWidgetProvider.updateFromState(context, st) }
+                    lastProgressPushAt = now
+                    runCatching { MusicWidgetUpdater.updateAll(context, st) }
                 }
             }
         }
@@ -289,8 +292,11 @@ class PlayerConnection(
     private var lastPersistAt = 0L
     private var persistedTrackId: String? = null
     private var persistedPlaying = false
-    private var trackSeeked = false
-    private var completionRecorded = false
+    private val listenTracker = ListeningSessionTracker(
+        minListenMs = MIN_LISTEN_MS,
+        checkpointIntervalMs = LISTEN_CHECKPOINT_INTERVAL_MS,
+        onRecord = { event -> library.recordListeningEvent(event) },
+    )
     /**
      * Set when the activity detached from the service. A media controller keeps
      * the service bound, so it must be released before a paused service can be
@@ -300,49 +306,84 @@ class PlayerConnection(
 
     private val controllerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            val previousTrack = _state.value.track
+            // The player has already moved to the next item, so read the old
+            // position from the UI state (updated by the progress ticker).
+            val previousPositionMs = _state.value.positionMs
+            val previousDurationMs = _state.value.durationMs
             val autoCompleted = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
             val id = mediaItem?.mediaId
-            if (id != null) {
-                val forward = (queueIndex until queue.size).firstOrNull { queue[it].id == id }
-                val found = forward ?: queue.indexOfFirst { it.id == id }
-                if (found >= 0) queueIndex = found
-                queue.getOrNull(queueIndex)?.let { track ->
-                    // Record the previous track as a full listen only if it played
-                    // to completion without seeking/skipping.
-                    if (autoCompleted && previousTrack != null && previousTrack.id != track.id && !trackSeeked) {
-                        if (!completionRecorded) {
-                            completionRecorded = true
-                            library.recordListeningEvent(
-                                ListeningEvent(
-                                    trackId = previousTrack.id,
-                                    title = previousTrack.title,
-                                    artist = previousTrack.artist,
-                                    album = previousTrack.album,
-                                    albumId = previousTrack.albumId,
-                                    thumbnailUrl = previousTrack.thumbnailUrl,
-                                    durationMs = previousTrack.durationMs,
-                                    listenedMs = if (previousTrack.durationMs > 0) previousTrack.durationMs else 180_000L,
-                                    timestampMs = System.currentTimeMillis(),
-                                )
-                            )
-                        }
-                    }
-                    completionRecorded = false
-                    trackSeeked = false
-                    _state.update {
-                        it.copy(track = track, streamDetails = mediaItem?.mediaMetadata?.streamDetails())
-                    }
-                    downloads?.setPlayingTrack(track.id)
-                    library.addRecent(track)
+            if (id == null) {
+                finishAndRecordListen(
+                    positionOverride = previousPositionMs,
+                    completed = false,
+                    knownDurationOverride = previousDurationMs,
+                )
+                listenTracker.reset()
+                refresh()
+                persist(force = true)
+                return
+            }
+
+            val forward = (queueIndex until queue.size).firstOrNull { queue[it].id == id }
+            val found = forward ?: queue.indexOfFirst { it.id == id }
+            if (found >= 0) queueIndex = found
+            val track = queue.getOrNull(queueIndex) ?: mediaItem.toTrackFallback()
+            if (track != null) {
+                val sameSessionReload =
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
+                        listenTracker.currentTrackId == track.id
+                if (!sameSessionReload) {
+                    finishAndRecordListen(
+                        positionOverride = previousPositionMs,
+                        completed = autoCompleted,
+                        knownDurationOverride = previousDurationMs,
+                    )
+                    val c = controller?.takeIf { it.isConnected }
+                    val newDuration = c?.duration?.takeIf { it > 0L && it != C.TIME_UNSET }
+                        ?: track.durationMs
+                    listenTracker.start(
+                        track = track,
+                        positionMs = c?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+                        isPlaying = c?.isPlaying == true,
+                        nowMs = System.currentTimeMillis(),
+                        elapsedMs = SystemClock.elapsedRealtime(),
+                        knownDurationMs = newDuration,
+                    )
                 }
+                _state.update {
+                    it.copy(track = track, streamDetails = mediaItem.mediaMetadata.streamDetails())
+                }
+                downloads?.setPlayingTrack(track.id)
+                library.addRecent(track)
             }
             refresh()
             persist(force = true)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val c = controller?.takeIf { it.isConnected }
+            val pos = c?.currentPosition?.coerceAtLeast(0L) ?: _state.value.positionMs
+            val dur = c?.let(::safeDuration) ?: _state.value.durationMs
+            if (isPlaying && listenTracker.currentTrackId == null) {
+                _state.value.track?.let { track ->
+                    listenTracker.start(
+                        track = track,
+                        positionMs = pos,
+                        isPlaying = true,
+                        nowMs = System.currentTimeMillis(),
+                        elapsedMs = SystemClock.elapsedRealtime(),
+                        knownDurationMs = dur,
+                    )
+                }
+            } else {
+                listenTracker.onPlayingChanged(
+                    isPlaying = isPlaying,
+                    positionMs = pos,
+                    elapsedMs = SystemClock.elapsedRealtime(),
+                    knownDurationMs = dur,
+                )
+            }
             refresh()
             persist(force = true)
         }
@@ -353,23 +394,9 @@ class PlayerConnection(
                 _state.update { it.copy(isPreparing = false) }
             }
             if (playbackState == Player.STATE_ENDED) {
-                val t = _state.value.track
-                if (t != null && !trackSeeked && !completionRecorded) {
-                    completionRecorded = true
-                    library.recordListeningEvent(
-                        ListeningEvent(
-                            trackId = t.id,
-                            title = t.title,
-                            artist = t.artist,
-                            album = t.album,
-                            albumId = t.albumId,
-                            thumbnailUrl = t.thumbnailUrl,
-                            durationMs = t.durationMs,
-                            listenedMs = if (t.durationMs > 0) t.durationMs else 180_000L,
-                            timestampMs = System.currentTimeMillis(),
-                        )
-                    )
-                }
+                val c = controller?.takeIf { it.isConnected }
+                val pos = c?.currentPosition?.coerceAtLeast(0L) ?: _state.value.positionMs
+                finishAndRecordListen(pos, completed = true)
             }
             refresh()
         }
@@ -379,10 +406,15 @@ class PlayerConnection(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+            val itemChanged = oldPosition.mediaItemIndex != newPosition.mediaItemIndex ||
+                reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+            if (itemChanged) {
+                listenTracker.onItemLeaving(oldPosition.positionMs)
+            } else if (reason == Player.DISCONTINUITY_REASON_SEEK ||
                 reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
             ) {
-                trackSeeked = true
+                // Don't count the skipped stretch as listened time.
+                listenTracker.onSeek(oldPosition.positionMs, newPosition.positionMs)
             }
             super.onPositionDiscontinuity(oldPosition, newPosition, reason)
         }
@@ -504,13 +536,36 @@ class PlayerConnection(
                 var playing = false
                 if (c != null && c.isConnected) {
                     playing = c.isPlaying
-                    if (playing || c.playbackState == Player.STATE_BUFFERING) {
+                    val position = c.currentPosition.coerceAtLeast(0)
+                    val duration = safeDuration(c)
+                    val buffering = c.playbackState == Player.STATE_BUFFERING
+                    if (playing || buffering) {
                         _state.update {
                             it.copy(
                                 isPlaying = playing,
-                                positionMs = c.currentPosition.coerceAtLeast(0),
-                                durationMs = safeDuration(c),
-                                isBuffering = c.playbackState == Player.STATE_BUFFERING,
+                                positionMs = position,
+                                durationMs = duration,
+                                isBuffering = buffering,
+                            )
+                        }
+                    }
+                    if (playing && !buffering && c.playbackState == Player.STATE_READY) {
+                        val activeTrack = _state.value.track
+                        if (activeTrack != null && listenTracker.currentTrackId == null) {
+                            listenTracker.start(
+                                track = activeTrack,
+                                positionMs = position,
+                                isPlaying = true,
+                                nowMs = System.currentTimeMillis(),
+                                elapsedMs = SystemClock.elapsedRealtime(),
+                                knownDurationMs = duration,
+                            )
+                        } else {
+                            listenTracker.onProgressTick(
+                                positionMs = position,
+                                isPlaying = true,
+                                elapsedMs = SystemClock.elapsedRealtime(),
+                                knownDurationMs = duration,
                             )
                         }
                     }
@@ -559,6 +614,18 @@ class PlayerConnection(
             queue = emptyList()
             queueIndex = -1
             adoptControllerQueue(mediaController)
+            val currentTrack = queue.getOrNull(queueIndex)
+                ?: mediaController.currentMediaItem?.toTrackFallback()
+            if (currentTrack != null && listenTracker.currentTrackId != currentTrack.id) {
+                listenTracker.start(
+                    track = currentTrack,
+                    positionMs = mediaController.currentPosition.coerceAtLeast(0L),
+                    isPlaying = mediaController.isPlaying,
+                    nowMs = System.currentTimeMillis(),
+                    elapsedMs = SystemClock.elapsedRealtime(),
+                    knownDurationMs = safeDuration(mediaController),
+                )
+            }
         } else if (queue.isNotEmpty()) {
             // The service was stopped with a queue on screen: keep showing the
             // last song and load it again when the person presses play.
@@ -623,7 +690,15 @@ class PlayerConnection(
     }
 
     /** Saves immediately; the playback service calls this before stopping. */
-    fun saveSnapshotNow() = persist(force = true)
+    fun saveSnapshotNow() {
+        val c = controller?.takeIf { it.isConnected }
+        listenTracker.flushProgress(
+            positionMs = c?.currentPosition?.coerceAtLeast(0L) ?: _state.value.positionMs,
+            elapsedMs = SystemClock.elapsedRealtime(),
+            knownDurationMs = c?.let(::safeDuration) ?: _state.value.durationMs,
+        )
+        persist(force = true)
+    }
 
     /**
      * Called when the activity leaves the screen. Background playback is kept
@@ -664,6 +739,8 @@ class PlayerConnection(
 
     /** Unbinds this process from the service without touching playback. */
     private fun detachController() {
+        finishAndRecordListen(positionOverride = null, completed = false)
+        listenTracker.reset()
         serviceReleased = true
         val current = controller
         controller = null
@@ -706,6 +783,13 @@ class PlayerConnection(
         appendJob?.cancel()
         retriedTrackId = null
         restored = false
+
+        // Close the listening session of the song that is being replaced, so
+        // its real listened time is stored before the state changes.
+        if (!preservePlayback) {
+            finishAndRecordListen(positionOverride = null, completed = false)
+            listenTracker.reset()
+        }
 
         queue = tracks.toList()
         queueIndex = start
@@ -1038,6 +1122,88 @@ class PlayerConnection(
         }
     }
 
+    /**
+     * Adopts a queue received from a Listen Together peer. When the peer is on
+     * the same song, the queue is updated in place so playback never restarts.
+     */
+    fun applySyncedQueue(
+        tracks: List<Track>,
+        startIndex: Int,
+        sourceTitle: String,
+        startPositionMs: Long,
+        isPlaying: Boolean,
+    ) {
+        if (tracks.isEmpty()) return
+        val index = startIndex.coerceIn(0, tracks.lastIndex)
+        val current = _state.value
+        val sameQueue = queue.size == tracks.size &&
+            queue.indices.all { queue[it].id == tracks[it].id }
+
+        if (current.track?.id == tracks[index].id) {
+            if (!sameQueue) resyncQueue(tracks, index)
+            seekTo(startPositionMs)
+            if (isPlaying && !_state.value.isPlaying) {
+                togglePlayPause()
+            } else if (!isPlaying && _state.value.isPlaying) {
+                pause()
+            }
+            return
+        }
+
+        if (sameQueue) {
+            // Same queue, different song: jump without rebuilding/resolving.
+            queueIndex = index
+            val c = controller
+            if (c != null && c.isConnected && c.mediaItemCount == queue.size) {
+                c.seekTo(index, startPositionMs.coerceAtLeast(0))
+                if (isPlaying) c.play() else c.pause()
+            } else {
+                playTracks(
+                    tracks = tracks,
+                    startIndex = index,
+                    sourceTitle = sourceTitle,
+                    startPositionMs = startPositionMs,
+                )
+                if (!isPlaying) {
+                    scope.launch {
+                        val deadline = System.currentTimeMillis() + LOAD_WAIT_MS
+                        while (_state.value.isPreparing && System.currentTimeMillis() < deadline) {
+                            delay(100)
+                        }
+                        pause()
+                    }
+                }
+                return
+            }
+            _state.update {
+                it.copy(
+                    track = tracks[index],
+                    queueIndex = index,
+                    positionMs = startPositionMs.coerceAtLeast(0),
+                    isPlaying = isPlaying,
+                )
+            }
+            persist(force = true)
+            return
+        }
+
+        playTracks(
+            tracks = tracks,
+            startIndex = index,
+            sourceTitle = sourceTitle,
+            startPositionMs = startPositionMs,
+        )
+        if (!isPlaying) {
+            scope.launch {
+                val deadline = System.currentTimeMillis() + LOAD_WAIT_MS
+                while (_state.value.isPreparing && System.currentTimeMillis() < deadline) {
+                    delay(100)
+                }
+                pause()
+            }
+        }
+    }
+
     fun toggleShuffle() {
         val next = !_state.value.shuffle
         _state.update { it.copy(shuffle = next) }
@@ -1066,7 +1232,7 @@ class PlayerConnection(
 
     private fun addTrack(track: Track, playNext: Boolean) {
         val c = controller
-        if (queue.isEmpty() || c == null || !c.isConnected || c.mediaItemCount == 0) {
+        if (queue.isEmpty() || c == null || !c.isConnected) {
             // The player is empty but the last session is still on screen: add
             // to that queue instead of replacing it with a single song.
             if (restored && queue.isNotEmpty()) {
@@ -1086,7 +1252,19 @@ class PlayerConnection(
             playTracks(listOf(track), 0, "Queue")
             return
         }
+        val myGeneration = generation
         scope.launch {
+            // A song may still be resolving when the listener adds another one.
+            // Wait for it to load instead of replacing the session with the
+            // newly added track.
+            if (c.mediaItemCount == 0) {
+                val currentId = _state.value.track?.id
+                val loaded = currentId != null && awaitLoadedMedia(c, currentId, myGeneration)
+                if (!loaded) {
+                    if (_state.value.track == null) playTracks(listOf(track), 0, "Queue")
+                    return@launch
+                }
+            }
             try {
                 val audio = resolveAudio(track)
                 val item = track.toMediaItem(audio)
@@ -1107,6 +1285,26 @@ class PlayerConnection(
                 _events.tryEmit(PlaybackEvent.Failure("Couldn't add “${track.title}” to the queue."))
             }
         }
+    }
+
+    /**
+     * Waits until the current song has finished loading into the player.
+     * Returns false when playback moved on, failed, or took too long.
+     */
+    private suspend fun awaitLoadedMedia(
+        c: MediaController,
+        expectedTrackId: String,
+        generationAtStart: Int,
+    ): Boolean {
+        val deadline = System.currentTimeMillis() + LOAD_WAIT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (generation != generationAtStart) return false
+            if (_state.value.track?.id != expectedTrackId) return false
+            if (c.mediaItemCount > 0) return true
+            if (!_state.value.isPreparing) return false
+            delay(80)
+        }
+        return c.mediaItemCount > 0
     }
 
     /**
@@ -1134,44 +1332,71 @@ class PlayerConnection(
                 return@launch
             }
             if (c.mediaItemCount == 0) {
-                // Nothing is loaded yet: starting the collection is more
-                // useful than silently dropping it into an empty queue.
-                playTracks(candidates, 0, "Queue")
-                return@launch
+                if (expectedTrackId != null) {
+                    // The song the listener picked is still resolving. Wait for
+                    // it so the follow-up mix appends behind it instead of
+                    // replacing it (which played the wrong song).
+                    if (!awaitLoadedMedia(c, expectedTrackId, myGeneration)) return@launch
+                } else {
+                    // Nothing is loaded yet: starting the collection is more
+                    // useful than silently dropping it into an empty queue.
+                    playTracks(candidates, 0, "Queue")
+                    return@launch
+                }
             }
 
+            val pending = candidates.filter { candidate ->
+                queue.none { it.id == candidate.id }
+            }
+            if (pending.isEmpty()) return@launch
+
             var added = 0
-            for (track in candidates) {
+            // Resolving a whole playlist one song at a time is what made
+            // "Add to queue" feel slow: every lookup is a network round trip.
+            // Resolve in small parallel batches, then insert in playlist order.
+            for (batch in pending.chunked(RESOLVE_BATCH)) {
                 if (generation != myGeneration) return@launch
                 if (expectedTrackId != null && _state.value.track?.id != expectedTrackId) {
                     return@launch
                 }
-                if (queue.any { it.id == track.id }) continue
-                try {
-                    val audio = resolveAudio(track)
+                val resolved = coroutineScope {
+                    batch.map { track ->
+                        async(Dispatchers.IO) {
+                            if (generation != myGeneration) return@async null
+                            runCatching { resolveAudio(track) }.getOrNull()?.let { track to it }
+                        }
+                    }
+                }
+                for (deferred in resolved) {
                     if (generation != myGeneration) return@launch
                     if (expectedTrackId != null && _state.value.track?.id != expectedTrackId) {
                         return@launch
                     }
-                    val item = track.toMediaItem(audio)
-                    if (playNext) {
-                        val mediaAt = (c.currentMediaItemIndex + 1 + added)
-                            .coerceIn(0, c.mediaItemCount)
-                        c.addMediaItem(mediaAt, item)
-                        val mutable = queue.toMutableList()
-                        val queueAt = (queueIndex + 1 + added).coerceIn(0, mutable.size)
-                        mutable.add(queueAt, track)
-                        queue = mutable
-                    } else {
-                        c.addMediaItem(item)
-                        queue = queue + track
+                    val pair = deferred.await() ?: continue
+                    val track = pair.first
+                    val audio = pair.second
+                    if (queue.any { it.id == track.id }) continue
+                    try {
+                        val item = track.toMediaItem(audio)
+                        if (playNext) {
+                            val mediaAt = (c.currentMediaItemIndex + 1 + added)
+                                .coerceIn(0, c.mediaItemCount)
+                            c.addMediaItem(mediaAt, item)
+                            val mutable = queue.toMutableList()
+                            val queueAt = (queueIndex + 1 + added).coerceIn(0, mutable.size)
+                            mutable.add(queueAt, track)
+                            queue = mutable
+                        } else {
+                            c.addMediaItem(item)
+                            queue = queue + track
+                        }
+                        _state.update { it.copy(queue = queue) }
+                        added++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // One unavailable song shouldn't drop the rest of the mix.
                     }
-                    _state.update { it.copy(queue = queue) }
-                    added++
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // One unavailable song shouldn't drop the rest of the mix.
                 }
             }
             if (added > 0) {
@@ -1213,6 +1438,8 @@ class PlayerConnection(
         appendJob?.cancel()
         retriedTrackId = null
         restored = false
+        finishAndRecordListen(positionOverride = null, completed = false)
+        listenTracker.reset()
         queue = emptyList()
         queueIndex = -1
         _state.update {
@@ -1307,20 +1534,57 @@ class PlayerConnection(
         }
     }
 
+    /** Clears any accumulated in-flight listening time without interrupting playback. */
+    fun resetListeningSession() {
+        val track = _state.value.track
+        val c = controller?.takeIf { it.isConnected }
+        if (track != null && c != null && c.mediaItemCount > 0) {
+            listenTracker.start(
+                track = track,
+                positionMs = c.currentPosition.coerceAtLeast(0L),
+                isPlaying = c.isPlaying,
+                nowMs = System.currentTimeMillis(),
+                elapsedMs = SystemClock.elapsedRealtime(),
+                knownDurationMs = safeDuration(c),
+            )
+        } else {
+            listenTracker.reset()
+        }
+    }
+
+    private fun finishAndRecordListen(
+        positionOverride: Long?,
+        completed: Boolean,
+        knownDurationOverride: Long? = null,
+    ) {
+        val c = controller?.takeIf { it.isConnected }
+        val position = positionOverride ?: c?.currentPosition ?: _state.value.positionMs
+        val duration = knownDurationOverride ?: c?.let(::safeDuration) ?: _state.value.durationMs
+        listenTracker.finishAndRecord(
+            positionMs = position,
+            completed = completed,
+            elapsedMs = SystemClock.elapsedRealtime(),
+            knownDurationMs = duration,
+        )
+    }
+
+    private fun MediaItem.toTrackFallback(): Track? {
+        val id = mediaId.takeIf { it.isNotBlank() } ?: return null
+        val metadata = mediaMetadata
+        return Track(
+            id = id,
+            title = metadata.title?.toString().orEmpty().ifBlank { "Unknown track" },
+            artist = metadata.artist?.toString().orEmpty(),
+            album = metadata.albumTitle?.toString(),
+            durationMs = metadata.durationMs ?: 0L,
+            thumbnailUrl = metadata.artworkUri?.toString(),
+        )
+    }
+
     private fun adoptControllerQueue(c: MediaController) {
         if (queue.isNotEmpty()) return
         val adopted = (0 until c.mediaItemCount).mapNotNull { index ->
-            val item = c.getMediaItemAt(index)
-            val metadata = item.mediaMetadata
-            val id = item.mediaId.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            Track(
-                id = id,
-                title = metadata.title?.toString().orEmpty().ifBlank { "Unknown track" },
-                artist = metadata.artist?.toString().orEmpty(),
-                album = metadata.albumTitle?.toString(),
-                durationMs = metadata.durationMs ?: 0L,
-                thumbnailUrl = metadata.artworkUri?.toString(),
-            )
+            c.getMediaItemAt(index).toTrackFallback()
         }
         if (adopted.isEmpty()) return
         queue = adopted
@@ -1489,6 +1753,12 @@ class PlayerConnection(
         /** How many following tracks are resolved at the same time. */
         const val PARALLEL_PREFETCH = 3
 
+        /** How many songs a bulk queue add resolves at once. */
+        const val RESOLVE_BATCH = 6
+
+        /** How long a queue edit waits for the current song to finish loading. */
+        const val LOAD_WAIT_MS = 12_000L
+
         /** How many following tracks are tried when the selected one fails. */
         const val SKIP_WINDOW = 8
 
@@ -1497,5 +1767,11 @@ class PlayerConnection(
 
         /** How often the playback position is written while music plays. */
         const val PERSIST_INTERVAL_MS = 5_000L
+
+        /** Shortest listen that is still saved to the local history. */
+        const val MIN_LISTEN_MS = 20_000L
+
+        /** How often an active listening session is checkpointed while playing. */
+        const val LISTEN_CHECKPOINT_INTERVAL_MS = 10_000L
     }
 }

@@ -107,7 +107,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.media3.exoplayer.ExoPlayer
+import com.meoify.music.data.remote.ResolvedVideo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -196,16 +199,70 @@ fun PlayerScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
-    var showListenTogether by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     var lyrics by remember { mutableStateOf<TrackLyrics?>(null) }
     var lyricsLoading by remember { mutableStateOf(false) }
+
+    var mediaMode by rememberSaveable(track?.id) { mutableStateOf(PlayerMediaMode.MUSIC) }
+    var resolvedVideo by remember(track?.id) { mutableStateOf<ResolvedVideo?>(null) }
+    var videoLoading by remember(track?.id) { mutableStateOf(false) }
+    var videoError by remember(track?.id) { mutableStateOf<String?>(null) }
+    var activeVideoPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+    var videoPosMs by remember(track?.id) { mutableStateOf(0L) }
+    var videoDurationMs by remember(track?.id) { mutableStateOf(0L) }
+    var videoIsPlaying by remember(track?.id) { mutableStateOf(false) }
+    var videoStartPosMs by remember(track?.id) { mutableStateOf(0L) }
+    var videoStartPlaying by remember(track?.id) { mutableStateOf(false) }
+
+    val swipeScope = rememberCoroutineScope()
+    val videoAvailable = track != null && !track.id.startsWith("local_")
+
+    fun switchMode(target: PlayerMediaMode) {
+        if (target == mediaMode) return
+        if (target == PlayerMediaMode.VIDEO) {
+            if (!videoAvailable || track == null) return
+            videoStartPosMs = state.positionMs
+            videoStartPlaying = state.isPlaying
+            videoPosMs = state.positionMs
+            videoDurationMs = state.durationMs
+            videoIsPlaying = state.isPlaying
+            if (state.isPlaying) {
+                actions.togglePlayPause()
+            }
+            mediaMode = PlayerMediaMode.VIDEO
+            if (resolvedVideo == null && !videoLoading) {
+                videoLoading = true
+                videoError = null
+                swipeScope.launch {
+                    val res = app.container.streamResolver.resolveVideo(
+                        videoId = track.id,
+                        title = track.title,
+                        artist = track.artist,
+                    )
+                    resolvedVideo = res
+                    videoLoading = false
+                    if (res == null) {
+                        videoError = "Video stream is unavailable for this track."
+                    }
+                }
+            }
+        } else {
+            val pos = activeVideoPlayer?.currentPosition?.coerceAtLeast(0L) ?: videoPosMs
+            val wasPlaying = activeVideoPlayer?.isPlaying ?: videoIsPlaying
+            mediaMode = PlayerMediaMode.MUSIC
+            activeVideoPlayer = null
+            actions.seekTo(pos)
+            if (wasPlaying && !state.isPlaying) {
+                actions.togglePlayPause()
+            }
+        }
+    }
 
     // Swipe down on the artwork to return to the mini player. An Animatable
     // keeps the content glued to the finger while dragging and gives a soft
     // spring-back when the gesture is released before the threshold.
     val density = LocalDensity.current
     val dismissThreshold = with(density) { 96.dp.toPx() }
-    val swipeScope = rememberCoroutineScope()
     val dismissOffset = remember { Animatable(0f) }
     var dismissTriggered by remember { mutableStateOf(false) }
 
@@ -310,16 +367,7 @@ fun PlayerScreen(
     }
 
     fun shareTrack() {
-        val t = track ?: return
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(
-                Intent.EXTRA_TEXT,
-                "https://music.youtube.com/watch?v=${t.id}\n\n${t.title} — ${t.artist}",
-            )
-        }
-        runCatching { context.startActivity(Intent.createChooser(send, "Share song")) }
-            .onFailure { actions.showSnackbar("No app available to share") }
+        if (track != null) showShareSheet = true
     }
 
     val showLyricsBlur = showLyrics && blurLyricsScreen
@@ -393,6 +441,19 @@ fun PlayerScreen(
                     sleepLeftMinutes = sleepLeftMinutes,
                     onSleepTimer = { showSleepTimer = true },
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NowPlayingModeSwitcher(
+                        mode = mediaMode,
+                        videoAvailable = videoAvailable,
+                        qualityLabel = resolvedVideo?.qualityLabel,
+                        onSelectMode = ::switchMode,
+                    )
+                }
             }
 
             Crossfade(targetState = showLyrics, label = "playerMode") { inLyrics ->
@@ -415,13 +476,65 @@ fun PlayerScreen(
                         onPrevious = actions.skipPrevious,
                     )
                 } else {
+                    val effectiveState = if (mediaMode == PlayerMediaMode.VIDEO) {
+                        state.copy(
+                            positionMs = videoPosMs,
+                            durationMs = videoDurationMs.takeIf { it > 0L } ?: state.durationMs,
+                            isPlaying = videoIsPlaying,
+                            isBuffering = videoLoading,
+                        )
+                    } else {
+                        state
+                    }
                     PlayerMainContent(
-                        state = state,
+                        state = effectiveState,
                         track = track,
                         lyrics = lyrics,
                         lyricsPreviewEnabled = lyricsPreview,
                         actions = actions,
                         accent = accent,
+                        mediaMode = mediaMode,
+                        videoUrl = resolvedVideo?.url,
+                        videoAudioUrl = resolvedVideo?.audioUrl,
+                        videoFallbackMuxedUrl = resolvedVideo?.fallbackMuxedUrl,
+                        videoLoading = videoLoading,
+                        videoError = videoError,
+                        videoStartPosMs = videoStartPosMs,
+                        videoStartPlaying = videoStartPlaying,
+                        onVideoPlayerCreated = { activeVideoPlayer = it },
+                        onVideoStateTick = { pos, dur, playing ->
+                            videoPosMs = pos
+                            if (dur > 0L) videoDurationMs = dur
+                            videoIsPlaying = playing
+                        },
+                        onVideoError = { videoError = it },
+                        onSwitchToMusic = { switchMode(PlayerMediaMode.MUSIC) },
+                        onOpenExternalVideo = ::openVideo,
+                        onSeekOverride = if (mediaMode == PlayerMediaMode.VIDEO) {
+                            { pos ->
+                                activeVideoPlayer?.seekTo(pos)
+                                videoPosMs = pos
+                            }
+                        } else null,
+                        onTogglePlayOverride = if (mediaMode == PlayerMediaMode.VIDEO) {
+                            {
+                                val vp = activeVideoPlayer
+                                if (vp != null) {
+                                    val next = !vp.isPlaying
+                                    vp.playWhenReady = next
+                                    if (next) {
+                                        if (vp.playbackState == androidx.media3.common.Player.STATE_IDLE) vp.prepare()
+                                        vp.play()
+                                    } else {
+                                        vp.pause()
+                                    }
+                                    videoIsPlaying = next
+                                    videoStartPlaying = next
+                                } else {
+                                    videoStartPlaying = !videoStartPlaying
+                                }
+                            }
+                        } else null,
                         onShowLyrics = { showLyrics = true },
                         onShowQueue = { showQueue = true },
                         onShowVolume = { showVolume = true },
@@ -451,9 +564,6 @@ fun PlayerScreen(
         }
     }
 
-    if (showListenTogether) {
-        ListenTogetherSheet(onDismiss = { showListenTogether = false })
-    }
 
     if (showQueue) {
         QueueSheet(
@@ -486,9 +596,16 @@ fun PlayerScreen(
                     app.container.settings.setLyricsPreview(!lyricsPreview)
                 }
             },
-            onListenTogether = { showListenTogether = true },
             onOpenVideo = ::openVideo,
             onSleepTimer = { showSleepTimer = true },
+        )
+    }
+
+    if (showShareSheet && track != null) {
+        ShareStorySheet(
+            track = track,
+            onDismiss = { showShareSheet = false },
+            onFeedback = actions.showSnackbar,
         )
     }
 
@@ -639,6 +756,21 @@ private fun PlayerMainContent(
     lyricsPreviewEnabled: Boolean,
     actions: AppActions,
     accent: Color,
+    mediaMode: PlayerMediaMode,
+    videoUrl: String?,
+    videoAudioUrl: String?,
+    videoFallbackMuxedUrl: String?,
+    videoLoading: Boolean,
+    videoError: String?,
+    videoStartPosMs: Long,
+    videoStartPlaying: Boolean,
+    onVideoPlayerCreated: (ExoPlayer) -> Unit,
+    onVideoStateTick: (Long, Long, Boolean) -> Unit,
+    onVideoError: (String) -> Unit,
+    onSwitchToMusic: () -> Unit,
+    onOpenExternalVideo: () -> Unit,
+    onSeekOverride: ((Long) -> Unit)?,
+    onTogglePlayOverride: (() -> Unit)?,
     onShowLyrics: () -> Unit,
     onShowQueue: () -> Unit,
     onShowVolume: () -> Unit,
@@ -660,16 +792,35 @@ private fun PlayerMainContent(
                     .then(artworkSwipeModifier),
                 contentAlignment = Alignment.Center,
             ) {
-                val side = minOf(maxWidth, maxHeight)
-                MotionCanvas(
-                    url = cover,
-                    fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
-                    accent = accent,
-                    modifier = Modifier
-                        .size(side)
-                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                    cornerRadius = 28.dp,
-                )
+                if (mediaMode == PlayerMediaMode.VIDEO) {
+                    NowPlayingVideoSurface(
+                        videoUrl = videoUrl,
+                        audioUrl = videoAudioUrl,
+                        fallbackMuxedUrl = videoFallbackMuxedUrl,
+                        loading = videoLoading,
+                        error = videoError,
+                        initialPositionMs = videoStartPosMs,
+                        initialPlaying = videoStartPlaying,
+                        volume = if (state.muted) 0f else state.volume,
+                        onPlayerCreated = onVideoPlayerCreated,
+                        onStateTick = onVideoStateTick,
+                        onTogglePlay = { onTogglePlayOverride?.invoke() },
+                        onPlaybackError = onVideoError,
+                        onSwitchToMusic = onSwitchToMusic,
+                        onOpenExternal = onOpenExternalVideo,
+                    )
+                } else {
+                    val side = minOf(maxWidth, maxHeight)
+                    MotionCanvas(
+                        url = cover,
+                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
+                        accent = accent,
+                        modifier = Modifier
+                            .size(side)
+                            .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
+                        cornerRadius = 28.dp,
+                    )
+                }
             }
             if (lyricsPreviewEnabled) {
                 LyricsPreview(
@@ -687,6 +838,8 @@ private fun PlayerMainContent(
                 track = track,
                 actions = actions,
                 accent = accent,
+                onSeekOverride = onSeekOverride,
+                onTogglePlayOverride = onTogglePlayOverride,
                 onShowLyrics = onShowLyrics,
                 onShowVolume = onShowVolume,
                 modifier = Modifier
@@ -710,16 +863,35 @@ private fun PlayerMainContent(
                     .then(artworkSwipeModifier),
                 contentAlignment = Alignment.Center,
             ) {
-                val side = minOf(maxWidth, maxHeight)
-                MotionCanvas(
-                    url = cover,
-                    fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
-                    accent = accent,
-                    modifier = Modifier
-                        .size(side)
-                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                    cornerRadius = 28.dp,
-                )
+                if (mediaMode == PlayerMediaMode.VIDEO) {
+                    NowPlayingVideoSurface(
+                        videoUrl = videoUrl,
+                        audioUrl = videoAudioUrl,
+                        fallbackMuxedUrl = videoFallbackMuxedUrl,
+                        loading = videoLoading,
+                        error = videoError,
+                        initialPositionMs = videoStartPosMs,
+                        initialPlaying = videoStartPlaying,
+                        volume = if (state.muted) 0f else state.volume,
+                        onPlayerCreated = onVideoPlayerCreated,
+                        onStateTick = onVideoStateTick,
+                        onTogglePlay = { onTogglePlayOverride?.invoke() },
+                        onPlaybackError = onVideoError,
+                        onSwitchToMusic = onSwitchToMusic,
+                        onOpenExternal = onOpenExternalVideo,
+                    )
+                } else {
+                    val side = minOf(maxWidth, maxHeight)
+                    MotionCanvas(
+                        url = cover,
+                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
+                        accent = accent,
+                        modifier = Modifier
+                            .size(side)
+                            .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
+                        cornerRadius = 28.dp,
+                    )
+                }
             }
             if (lyricsPreviewEnabled) {
                 LyricsPreview(
@@ -735,6 +907,8 @@ private fun PlayerMainContent(
                 track = track,
                 actions = actions,
                 accent = accent,
+                onSeekOverride = onSeekOverride,
+                onTogglePlayOverride = onTogglePlayOverride,
                 onShowLyrics = onShowLyrics,
                 onShowVolume = onShowVolume,
             )
@@ -812,6 +986,8 @@ private fun PlayerControls(
     track: Track?,
     actions: AppActions,
     accent: Color,
+    onSeekOverride: ((Long) -> Unit)? = null,
+    onTogglePlayOverride: (() -> Unit)? = null,
     onShowLyrics: () -> Unit,
     onShowVolume: () -> Unit,
     modifier: Modifier = Modifier,
@@ -864,7 +1040,7 @@ private fun PlayerControls(
         WavySeekBar(
             progress = state.progress,
             durationMs = state.durationMs,
-            onSeek = actions.seekTo,
+            onSeek = onSeekOverride ?: actions.seekTo,
             modifier = Modifier.fillMaxWidth(),
             playing = state.isPlaying,
         )
@@ -909,7 +1085,7 @@ private fun PlayerControls(
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    actions.togglePlayPause()
+                    (onTogglePlayOverride ?: actions.togglePlayPause)()
                 },
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.primary,

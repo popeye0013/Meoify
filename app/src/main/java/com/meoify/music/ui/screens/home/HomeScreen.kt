@@ -1,10 +1,14 @@
 package com.meoify.music.ui.screens.home
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,23 +27,41 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +73,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.MeoifyApplication
+import com.meoify.music.data.model.AccountInfo
 import com.meoify.music.data.model.MediaCard as MediaCardModel
 import com.meoify.music.data.model.HomeShelf
 import com.meoify.music.data.model.MediaKind
@@ -73,6 +98,9 @@ import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalLibrary
 import com.meoify.music.ui.navigation.LocalPlayerState
+import com.meoify.music.ui.navigation.LocalYtLikedCount
+import com.meoify.music.ui.navigation.LocalYtPlaylists
+import com.meoify.music.ui.screens.player.ListenTogetherSheet
 import com.meoify.music.ui.viewmodel.HomeViewModel
 import com.meoify.music.ui.viewmodel.ProfileViewModel
 import com.meoify.music.ui.viewmodel.ProfileViewModelFactory
@@ -83,7 +111,8 @@ import java.util.Calendar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen() {
-    val appContainer = (LocalContext.current.applicationContext as MeoifyApplication).container
+    val context = LocalContext.current
+    val appContainer = (context.applicationContext as MeoifyApplication).container
     val viewModel: HomeViewModel = viewModel(factory = object : androidx.lifecycle.ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
@@ -96,10 +125,16 @@ fun HomeScreen() {
     val playerState = LocalPlayerState.current
     val currentTrackId = playerState.track?.id
     val settings by appContainer.settings.settings.collectAsStateWithLifecycle()
+    val listenTogetherSession by appContainer.listenTogether.session.collectAsStateWithLifecycle()
+    val ytPlaylists = LocalYtPlaylists.current
+    val ytLikedCount = LocalYtLikedCount.current
     val profileViewModel: ProfileViewModel = viewModel(
         factory = ProfileViewModelFactory(appContainer.repository),
     )
     val account by profileViewModel.account.collectAsStateWithLifecycle()
+
+    var showProfileSheet by remember { mutableStateOf(false) }
+    var showListenTogether by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings.ytCookies) {
         if (settings.ytCookies != null) profileViewModel.refresh(force = true) else profileViewModel.clear()
@@ -122,7 +157,20 @@ fun HomeScreen() {
                     signedIn = settings.ytCookies != null,
                     localName = settings.localProfileName,
                     localAvatar = settings.localAvatarPath?.let { File(it) },
-                    onProfile = actions.openProfile,
+                    listenTogetherActive = listenTogetherSession.connected,
+                    offlineMode = settings.offlineMode,
+                    onToggleOfflineMode = { enabled ->
+                        appContainer.settings.setOfflineMode(enabled)
+                        actions.showSnackbar(
+                            if (enabled) "Offline mode enabled" else "Offline mode disabled",
+                        )
+                    },
+                    onOpenEqualizer = {
+                        actions.openEqualizer()
+                    },
+                    onOpenProfile = { showProfileSheet = true },
+                    onOpenListenTogether = { showListenTogether = true },
+                    onOpenSettings = actions.openSettings,
                     onSearch = { query -> actions.search(query) },
                 )
             }
@@ -332,6 +380,46 @@ fun HomeScreen() {
                 }
             }
         }
+    }
+
+    if (showProfileSheet) {
+        val signedIn = settings.ytCookies != null
+        val displayName = account?.displayName
+            ?: settings.localProfileName
+            ?: AccountInfo.realName(settings.accountName)
+            ?: "Your profile"
+        val subtitle = if (signedIn) {
+            listOfNotNull(
+                account?.handle?.removePrefix("@")?.trim()?.takeIf { it.isNotBlank() }?.let { "@$it" },
+                account?.email?.trim()?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ").ifBlank { "Signed in to YouTube Music" }
+        } else if (!settings.localProfileName.isNullOrBlank()) {
+            "Local profile · not signed in"
+        } else {
+            "No account connected"
+        }
+        UserProfilePopupSheet(
+            name = displayName,
+            subtitle = subtitle,
+            avatarUrl = account?.avatarUrl ?: settings.localAvatarPath?.let { File(it) },
+            initials = account?.initials ?: settings.localProfileName?.trim()?.take(1)?.uppercase(),
+            signedIn = signedIn,
+            connectedServices = buildList {
+                if (signedIn) add("YouTube Music")
+            },
+            likedCount = if (signedIn && ytLikedCount > 0) ytLikedCount else library.liked.size,
+            playlistCount = if (signedIn && ytPlaylists.isNotEmpty()) ytPlaylists.size else library.playlists.size,
+            playsCount = library.listeningHistory.size,
+            onDismiss = { showProfileSheet = false },
+            onOpenSettings = {
+                showProfileSheet = false
+                actions.openSettings()
+            },
+        )
+    }
+
+    if (showListenTogether) {
+        ListenTogetherSheet(onDismiss = { showListenTogether = false })
     }
 }
 
@@ -543,15 +631,33 @@ private fun CatalogCardRail(
 
 @Composable
 private fun HomeHeader(
-    account: com.meoify.music.data.model.AccountInfo?,
+    account: AccountInfo?,
     signedIn: Boolean,
     localName: String?,
     localAvatar: Any?,
-    onProfile: () -> Unit,
+    listenTogetherActive: Boolean,
+    offlineMode: Boolean,
+    onToggleOfflineMode: (Boolean) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenListenTogether: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSearch: (String) -> Unit,
-    actions: com.meoify.music.ui.navigation.AppActions? = null,
 ) {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    var profileMenuOpen by remember { mutableStateOf(false) }
+    val displayName = account?.displayName
+        ?: localName
+        ?: if (signedIn) "YouTube Music" else "Meoify Guest"
+    val avatarUrl = account?.avatarUrl ?: localAvatar
+    val initials = account?.initials ?: localName?.trim()?.take(1)?.uppercase()
+    val statusText = when {
+        signedIn -> account?.handle?.removePrefix("@")?.trim()?.takeIf { it.isNotBlank() }?.let { "@$it" }
+            ?: "Signed in"
+        !localName.isNullOrBlank() -> "Local profile"
+        else -> "Not signed in"
+    }
+
     Column(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
         Row(
             modifier = Modifier
@@ -572,21 +678,226 @@ private fun HomeHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .padding(start = 2.dp)
-                    .clickable(onClick = onProfile),
-            ) {
-                ProfileAvatar(
-                    name = account?.displayName
-                        ?: localName
-                        ?: if (signedIn) "YouTube Music" else null,
-                    url = account?.avatarUrl ?: localAvatar,
-                    initials = account?.initials
-                        ?: localName?.trim()?.take(1)?.uppercase(),
-                    size = 38.dp,
-                    ring = signedIn,
-                )
+            Box(modifier = Modifier.padding(start = 2.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { profileMenuOpen = true },
+                ) {
+                    ProfileAvatar(
+                        name = account?.displayName
+                            ?: localName
+                            ?: if (signedIn) "YouTube Music" else null,
+                        url = avatarUrl,
+                        initials = initials,
+                        size = 38.dp,
+                        ring = signedIn,
+                    )
+                    if (listenTogetherActive) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.background)
+                                .padding(2.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981)),
+                        )
+                    }
+                }
+                if (profileMenuOpen) {
+                    val scheme = MaterialTheme.colorScheme
+                    val modalBg = scheme.surfaceContainerLow
+                    val modalCard = scheme.surfaceContainerHigh
+                    val modalCloseBg = scheme.surfaceContainerHighest
+                    val modalText = scheme.onSurface
+                    val modalSubtext = scheme.onSurfaceVariant
+                    val profileName = account?.displayName ?: localName ?: "Akash :)"
+                    val profileHandle = account?.handle
+                        ?.removePrefix("@")
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "@$it" }
+                        ?: "@xkxexe"
+
+                    Dialog(
+                        onDismissRequest = { profileMenuOpen = false },
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = modalBg,
+                            tonalElevation = 8.dp,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                    // Header: Preferences + circular close (X)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Preferences",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = modalText,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Surface(
+                                            onClick = { profileMenuOpen = false },
+                                            shape = CircleShape,
+                                            color = modalCloseBg,
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Close,
+                                                    contentDescription = "Close preferences",
+                                                    tint = modalText,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Profile Card
+                                    Surface(
+                                        onClick = {
+                                            profileMenuOpen = false
+                                            onOpenProfile()
+                                        },
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = modalCard,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            ProfileAvatar(
+                                                name = profileName,
+                                                url = avatarUrl,
+                                                initials = initials ?: profileName.take(1).uppercase(),
+                                                size = 48.dp,
+                                                ring = signedIn,
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = profileName,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = modalText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = profileHandle,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = modalSubtext,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = "Open profile",
+                                                tint = modalSubtext,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(2.dp))
+
+                                    // 1. Listen together
+                                    PreferencesMenuRow(
+                                        icon = Icons.Filled.Group,
+                                        title = "Listen together",
+                                        subtitle = if (listenTogetherActive) {
+                                            "Live session active"
+                                        } else {
+                                            "Sync playback, vibes & chat"
+                                        },
+                                        iconBg = if (listenTogetherActive) {
+                                            Color(0xFF10B981).copy(alpha = 0.18f)
+                                        } else {
+                                            scheme.primaryContainer
+                                        },
+                                        iconTint = if (listenTogetherActive) {
+                                            Color(0xFF10B981)
+                                        } else {
+                                            scheme.onPrimaryContainer
+                                        },
+                                        titleColor = modalText,
+                                        subtitleColor = modalSubtext,
+                                        badgeDot = listenTogetherActive,
+                                        onClick = {
+                                            profileMenuOpen = false
+                                            onOpenListenTogether()
+                                        },
+                                    )
+
+                                    // 2. Equalizer
+                                    PreferencesMenuRow(
+                                        icon = Icons.Filled.GraphicEq,
+                                        title = "Equalizer",
+                                        subtitle = "Spatial audio, 10/31-band EQ & LUFS",
+                                        iconBg = scheme.secondaryContainer,
+                                        iconTint = scheme.onSecondaryContainer,
+                                        titleColor = modalText,
+                                        subtitleColor = modalSubtext,
+                                        onClick = {
+                                            profileMenuOpen = false
+                                            onOpenEqualizer()
+                                        },
+                                    )
+
+                                    // 3. Offline mode (with working toggle switch)
+                                    PreferencesMenuRow(
+                                        icon = Icons.Filled.CloudOff,
+                                        title = "Offline mode",
+                                        subtitle = if (offlineMode) {
+                                            "Playing downloaded tracks only"
+                                        } else {
+                                            "Stream & download normally"
+                                        },
+                                        iconBg = scheme.tertiaryContainer,
+                                        iconTint = scheme.onTertiaryContainer,
+                                        titleColor = modalText,
+                                        subtitleColor = modalSubtext,
+                                        trailing = {
+                                            Switch(
+                                                checked = offlineMode,
+                                                onCheckedChange = onToggleOfflineMode,
+                                            )
+                                        },
+                                        onClick = { onToggleOfflineMode(!offlineMode) },
+                                    )
+
+                                    // 4. Settings
+                                    PreferencesMenuRow(
+                                        icon = Icons.Filled.Settings,
+                                        title = "Settings",
+                                        subtitle = "Audio, video quality & backup",
+                                        iconBg = scheme.surfaceContainerHighest,
+                                        iconTint = scheme.primary,
+                                        titleColor = modalText,
+                                        subtitleColor = modalSubtext,
+                                        onClick = {
+                                            profileMenuOpen = false
+                                            onOpenSettings()
+                                        },
+                                    )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -879,5 +1190,227 @@ private fun HomeLoading() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PreferencesMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    iconBg: Color,
+    iconTint: Color,
+    titleColor: Color,
+    subtitleColor: Color,
+    badgeDot: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        } else if (badgeDot) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF10B981)),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun UserProfilePopupSheet(
+    name: String,
+    subtitle: String,
+    avatarUrl: Any?,
+    initials: String?,
+    signedIn: Boolean,
+    connectedServices: List<String>,
+    likedCount: Int,
+    playlistCount: Int,
+    playsCount: Int,
+    onDismiss: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .padding(bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                ProfileAvatar(
+                    name = name,
+                    url = avatarUrl,
+                    initials = initials ?: name.take(1).uppercase(),
+                    size = 76.dp,
+                    ring = signedIn,
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (signedIn) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(26.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (signedIn) Icons.Filled.Verified else Icons.Filled.Person,
+                            contentDescription = null,
+                            tint = if (signedIn) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (connectedServices.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    connectedServices.forEach { service ->
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = service,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    ProfileSummaryMetric(value = likedCount, label = "Liked")
+                    ProfileSummaryMetric(value = playlistCount, label = "Playlists")
+                    ProfileSummaryMetric(value = playsCount, label = "Plays")
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text("Close")
+                }
+                Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(18.dp),
+                ) {
+                    Text(if (signedIn) "Account settings" else "Manage profile")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSummaryMetric(value: Int, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

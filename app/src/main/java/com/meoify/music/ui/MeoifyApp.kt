@@ -40,7 +40,6 @@ import com.meoify.music.ui.navigation.LocalSignedIn
 import com.meoify.music.ui.navigation.LocalYtLikedCount
 import com.meoify.music.ui.navigation.LocalYtLoading
 import com.meoify.music.ui.navigation.LocalYtPlaylists
-import com.meoify.music.ui.screens.stats.WrappedSheet
 import com.meoify.music.ui.theme.MeoifyTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -109,7 +108,6 @@ fun MeoifyApp(
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val detailStack = remember { mutableStateListOf<Destination>() }
     var showPlayer by remember { mutableStateOf(false) }
-    var showWrappedSheet by remember { mutableStateOf(false) }
     var pendingSearch by remember { mutableStateOf<String?>(null) }
     var trackMenuTrack by remember { mutableStateOf<Track?>(null) }
     var trackMenuPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -266,7 +264,9 @@ fun MeoifyApp(
                 returnToSettingsFromDownloads = false
                 settingsOpen = true
             },
-            openWrapped = { showWrappedSheet = true },
+            openEqualizer = {
+                openDownloadDestination(Destination.Equalizer)
+            },
             search = { query ->
                 returnToSettingsFromDownloads = false
                 settingsOpen = false
@@ -398,7 +398,11 @@ fun MeoifyApp(
                 }
             },
             clearRecentSearches = { container.library.clearRecentSearches() },
-            clearRecent = { container.library.clearRecent() },
+            clearRecent = {
+                container.library.clearRecent()
+                container.library.clearListeningHistory()
+                container.player.resetListeningSession()
+            },
             toggleDownload = { track ->
                 askForDownloadNotifications()
                 DownloadService.start(appContext)
@@ -478,9 +482,6 @@ fun MeoifyApp(
             },
             snackbarHostState = snackbarHostState,
         )
-        if (showWrappedSheet) {
-            WrappedSheet(onDismiss = { showWrappedSheet = false })
-        }
         }
     }
 }

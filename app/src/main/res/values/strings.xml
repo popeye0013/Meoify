@@ -2,4 +2,12 @@
 <resources>
     <string name="app_name">Meoify</string>
     <string name="playback_channel_name">Playback</string>
+    <string name="widget_pixel_squircle_label">Pixel Squircle &amp; Pill</string>
+    <string name="widget_pixel_squircle_desc">Dynamic Material You player with squircle artwork and pill play button</string>
+    <string name="widget_expressive_scalloped_label">Material 3 Expressive</string>
+    <string name="widget_expressive_scalloped_desc">Scalloped flower artwork, vibrant pills, and expressive progress bar</string>
+    <string name="widget_compact_dark_label">Compact Dark Player</string>
+    <string name="widget_compact_dark_desc">Sleek #141414 dark player with bottom edge progress bar</string>
+    <string name="widget_responsive_grid_label">Responsive Grid Player</string>
+    <string name="widget_responsive_grid_desc">Adapts cleanly between 2x2, 3x2, and 4x1 home screen sizes</string>
 </resources>

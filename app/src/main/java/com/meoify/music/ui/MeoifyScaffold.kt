@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -15,10 +17,12 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +52,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -116,7 +121,7 @@ import com.meoify.music.ui.screens.login.YouTubeLoginScreen
 import com.meoify.music.ui.screens.onboarding.WelcomeScreen
 import com.meoify.music.ui.screens.player.PlayerScreen
 import com.meoify.music.ui.screens.search.SearchScreen
-import com.meoify.music.ui.screens.stats.LastFmStatsScreen
+import com.meoify.music.ui.screens.stats.ListeningStatsScreen
 import com.meoify.music.ui.screens.settings.SettingsScreen
 import com.meoify.music.ui.theme.SmoothCornerShape
 import com.meoify.music.util.openUrl
@@ -171,11 +176,7 @@ fun MeoifyScaffold(
     val playerState = LocalPlayerState.current
     val library = LocalLibrary.current
 
-    val lastFmConnected = settings.lastfmSessionKey != null
-    val ytSignedIn = settings.ytCookies != null
-    val statsVisible = lastFmConnected || ytSignedIn
-    // Search stays in the pager for swipe gestures, but gets its own floating
-    // bar. Stats is shown for Last.fm or signed-in YouTube users, hidden for local profile only.
+    val statsVisible = true
     val pagerTabs = remember(statsVisible) {
         buildList {
             add(Tab.Home)
@@ -269,12 +270,8 @@ fun MeoifyScaffold(
     // lists add this inset to their own content so the last row can still
     // scroll clear of the pills, while everything else stays visible behind
     // them (and behind the transparent system navigation bar).
-    val contentBottomInset = if (showBottomBar) chromeHeight else 0.dp
-    val outerBottomPadding = when {
-        showBottomBar -> 0.dp
-        detailStack.isNotEmpty() -> 0.dp
-        else -> navigationBarInset
-    }
+    val contentBottomInset = if (showBottomBar) chromeHeight else navigationBarInset
+    val outerBottomPadding = 0.dp
 
     val screenTarget: ShellScreen = when {
         loginOpen -> ShellScreen.Login
@@ -293,15 +290,7 @@ fun MeoifyScaffold(
             // artwork colour reaches the top edge instead of leaving a strip.
             // The bottom inset is left out on purpose: pages continue behind
             // the system navigation bar, which stays transparent.
-            contentWindowInsets = if (detailStack.isNotEmpty() || settingsOpen) {
-                // Detail pages and Settings handle the status-bar inset
-                // themselves, so the shell must not apply it again.
-                WindowInsets(0, 0, 0, 0)
-            } else {
-                WindowInsets.systemBars.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
-                )
-            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
                 SnackbarHost(
                     snackbarHostState,
@@ -326,37 +315,40 @@ fun MeoifyScaffold(
                     AnimatedContent(
                         targetState = screenTarget,
                         transitionSpec = {
-                            val targetIsDetail = targetState is ShellScreen.Detail
-                            val initialIsDetail = initialState is ShellScreen.Detail
+                            val targetIsSubPage = targetState is ShellScreen.Detail || targetState is ShellScreen.Settings
+                            val initialIsSubPage = initialState is ShellScreen.Detail || initialState is ShellScreen.Settings
                             when {
-                                // Opening a playlist/album/artist pushes it in from
-                                // the right while the list recedes slightly.
-                                targetIsDetail && !initialIsDetail ->
-                                    (fadeIn(tween(160)) + slideInHorizontally(
-                                        tween(340, easing = FastOutSlowInEasing),
-                                    ) { it }).togetherWith(
-                                        fadeOut(tween(220)) + slideOutHorizontally(
-                                            tween(340, easing = FastOutSlowInEasing),
-                                        ) { -it / 5 },
+                                // Opening Equalizer, Playlists, Settings, or other sub-pages:
+                                // snappy 250ms ease-out slide-and-fade from right.
+                                targetIsSubPage && !initialIsSubPage ->
+                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
+                                        tween(250, easing = EaseOutCubic),
+                                    ) { it / 4 }).togetherWith(
+                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
+                                            tween(200, easing = EaseInCubic),
+                                        ) { -it / 8 },
                                     )
 
-                                // Closing reverses the motion, so Back feels like
-                                // pulling the page away instead of opening another.
-                                !targetIsDetail && initialIsDetail ->
-                                    (fadeIn(tween(220)) + slideInHorizontally(
-                                        tween(340, easing = FastOutSlowInEasing),
-                                    ) { -it / 5 }).togetherWith(
-                                        fadeOut(tween(160)) + slideOutHorizontally(
-                                            tween(340, easing = FastOutSlowInEasing),
-                                        ) { it },
+                                // Closing sub-pages: snappy 200ms ease-in slide-and-fade to right.
+                                !targetIsSubPage && initialIsSubPage ->
+                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
+                                        tween(250, easing = EaseOutCubic),
+                                    ) { -it / 8 }).togetherWith(
+                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
+                                            tween(200, easing = EaseInCubic),
+                                        ) { it / 4 },
                                     )
 
+                                // Navigating between sub-pages (e.g. Settings -> Equalizer):
                                 else ->
-                                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 10 })
-                                        .togetherWith(
-                                            fadeOut(tween(180)) + slideOutHorizontally(tween(240)) { -it / 12 },
-                                        )
-                            }
+                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
+                                        tween(250, easing = EaseOutCubic),
+                                    ) { it / 5 }).togetherWith(
+                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
+                                            tween(200, easing = EaseInCubic),
+                                        ) { -it / 8 },
+                                    )
+                            }.using(SizeTransform(clip = false))
                         },
                         label = "screen",
                     ) { target ->
@@ -416,7 +408,13 @@ fun MeoifyScaffold(
                                 }
                                 HorizontalPager(
                                     state = pagerState,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .windowInsetsPadding(
+                                            WindowInsets.systemBars.only(
+                                                WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+                                            ),
+                                        ),
                                     userScrollEnabled = showNavBar,
                                     // Compose the neighbouring tab before the
                                     // finger moves, so the first swipe frame is
@@ -434,7 +432,7 @@ fun MeoifyScaffold(
                                             onShowCreatePlaylist = onShowCreatePlaylist,
                                             onAddToPlaylist = onAddToPlaylist,
                                         )
-                                        Tab.Stats -> LastFmStatsScreen()
+                                        Tab.Stats -> ListeningStatsScreen()
                                     }
                                 }
                             }
@@ -497,7 +495,7 @@ fun MeoifyScaffold(
                         ) {
                             MeoifyNavigationBar(
                                 tab = tab,
-                                statsVisible = lastFmConnected || settings.ytCookies != null,
+                                statsVisible = statsVisible,
                                 hasDetail = detailStack.isNotEmpty(),
                                 smoothCorners = settings.smoothCorners,
                                 onSelect = selectTab,
@@ -517,8 +515,12 @@ fun MeoifyScaffold(
 
     AnimatedVisibility(
         visible = showPlayer,
-        enter = slideInVertically(tween(300)) { it },
-        exit = slideOutVertically(tween(260)) { it },
+        enter = fadeIn(tween(240)) +
+            scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.95f) +
+            slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 3 },
+        exit = fadeOut(tween(220)) +
+            scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.95f) +
+            slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 },
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

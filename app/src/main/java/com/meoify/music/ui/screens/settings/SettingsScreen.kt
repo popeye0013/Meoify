@@ -49,9 +49,7 @@ import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.ViewDay
-import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.BarChart
-import com.meoify.music.ui.screens.stats.WrappedSheet
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BatterySaver
@@ -72,7 +70,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -87,7 +87,6 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -95,6 +94,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -130,7 +130,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -145,6 +144,7 @@ import com.meoify.music.data.model.DeveloperInfo
 import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
+import com.meoify.music.data.model.VideoQuality
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.AudioQualitySheet
 import com.meoify.music.ui.components.ChangelogSheet
@@ -184,7 +184,6 @@ fun SettingsScreen(
     val account by profileViewModel.account.collectAsStateWithLifecycle()
     val profileLoading by profileViewModel.loading.collectAsStateWithLifecycle()
     val historyStatus by app.container.historySync.status.collectAsStateWithLifecycle()
-    val scrobbleStatus by app.container.scrobbleSync.status.collectAsStateWithLifecycle()
     val downloads by app.container.downloadManager.downloads.collectAsStateWithLifecycle()
     val downloadQueue by app.container.downloadManager.queue.collectAsStateWithLifecycle()
     val downloadPrefs by app.container.downloadManager.preferences.collectAsStateWithLifecycle()
@@ -219,22 +218,14 @@ fun SettingsScreen(
 
     var editProfile by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
-    var showScrobbleDialog by remember { mutableStateOf(false) }
-    var showDisconnectLastFmDialog by remember { mutableStateOf(false) }
-    var lastfmKeyDraft by remember { mutableStateOf("") }
-    var lastfmSecretDraft by remember { mutableStateOf("") }
-    var lastfmUserDraft by remember { mutableStateOf("") }
-    var lastfmPasswordDraft by remember { mutableStateOf("") }
-    var connectingLastFm by remember { mutableStateOf(false) }
-    var lastfmError by remember { mutableStateOf<String?>(null) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showVideoQualitySheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var playbackExpanded by rememberSaveable { mutableStateOf(false) }
     var offlineExpanded by rememberSaveable { mutableStateOf(false) }
     var syncExpanded by rememberSaveable { mutableStateOf(false) }
-    var scrobblingExpanded by rememberSaveable { mutableStateOf(false) }
     var libraryExpanded by rememberSaveable { mutableStateOf(false) }
     var backupExpanded by rememberSaveable { mutableStateOf(false) }
     var supportExpanded by rememberSaveable { mutableStateOf(false) }
@@ -244,7 +235,6 @@ fun SettingsScreen(
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateRelease by remember { mutableStateOf<UpdateChecker.Release?>(null) }
-    var showWrappedSheet by remember { mutableStateOf(false) }
     var showChangelog by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching {
@@ -336,9 +326,6 @@ fun SettingsScreen(
     )
     val offlineKeys = arrayOf("Offline", "download", "downloads", "storage", "queue", "like")
     val syncKeys = arrayOf("Sync", "YouTube Music history", "mirror", "history sync")
-    val scrobblingKeys = arrayOf(
-        "Scrobbling", "scrobbl", "last.fm", "lastfm", "submit tracks",
-    )
     val libraryKeys = arrayOf("Library", "clear", "recent", "searches", "listening", "history")
     val backupKeys = arrayOf("Backup", "restore", "export", "import", "json", "file")
     val supportKeys = arrayOf("Support", "donate", "UPI", "Google Pay", "contribution", "money")
@@ -349,7 +336,7 @@ fun SettingsScreen(
     )
     val syncMatches = settings.ytCookies != null && matches(*syncKeys)
     val anyMatch = listOf(
-        accountKeys, appearanceKeys, playbackKeys, offlineKeys, scrobblingKeys,
+        accountKeys, appearanceKeys, playbackKeys, offlineKeys,
         libraryKeys, backupKeys, supportKeys, developerKeys, aboutKeys,
     ).any { matches(*it) } || syncMatches
 
@@ -382,10 +369,6 @@ fun SettingsScreen(
         settings.historySync -> "History sync on"
         else -> "History sync off"
     }
-    val scrobblingSummary = buildList {
-        add(if (settings.lastfmSessionKey == null) "Not connected" else "Last.fm connected")
-        add(if (settings.scrobblingEnabled) "Scrobbling on" else "Scrobbling off")
-    }.joinToString(" · ")
     val librarySummary = "Clear searches and listening history"
     val backupSummary = "Export or import playlists and profile"
     val supportSummary = "Donate with UPI · no ads or tracking"
@@ -559,17 +542,6 @@ fun SettingsScreen(
                         onSignOut = { showSignOutDialog = true },
                     )
                 }
-                item {
-                    SettingsCard {
-                        ActionRow(
-                            icon = Icons.Filled.AutoGraph,
-                            title = "Meoify Wrapped",
-                            subtitle = "View top songs, artists & on-device listening stats",
-                            onClick = { showWrappedSheet = true },
-                            trailingRound = true,
-                        )
-                    }
-                }
             }
 
             if (matches(*appearanceKeys)) {
@@ -734,6 +706,80 @@ fun SettingsScreen(
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "Change audio quality",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsInnerCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { showVideoQualitySheet = true }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconTile(icon = Icons.Filled.Videocam)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Video quality",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = settings.videoQuality.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = settings.videoQuality.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Change video quality",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsInnerCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { actions.openEqualizer() }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SettingsIconTile(icon = Icons.Filled.GraphicEq)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Equalizer & Spatial Audio",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "10/31-band EQ, spatial sound, AI auto-tune & LUFS limiter",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Open equalizer",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -933,98 +979,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (matches(*scrobblingKeys)) {
-                item {
-                    SettingsAccordionCard(
-                        icon = Icons.Filled.History,
-                        title = "Scrobbling",
-                        subtitle = scrobblingSummary,
-                        expanded = scrobblingExpanded || searchQuery.isNotBlank(),
-                        onToggle = { scrobblingExpanded = !scrobblingExpanded },
-                    ) {
-                        SettingsInnerCard {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SettingsIconTile(icon = Icons.Filled.History)
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Last.fm scrobbling",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                    Text(
-                                        text = when {
-                                            settings.lastfmSessionKey == null -> "Connect a Last.fm account first"
-                                            scrobbleStatus != null -> scrobbleStatus.orEmpty()
-                                            else -> "Submit tracks as you listen"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                    )
-                                }
-                                Switch(
-                                    checked = settings.scrobblingEnabled,
-                                    enabled = settings.lastfmSessionKey != null,
-                                    onCheckedChange = { app.container.settings.setScrobblingEnabled(it) },
-                                    colors = expressiveSwitchColors(),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        SettingsInnerCard {
-                            ActionRow(
-                                icon = Icons.Filled.Person,
-                                title = settings.lastfmUsername ?: "Last.fm account",
-                                subtitle = when {
-                                    settings.lastfmSessionKey == null ->
-                                        "Connect your account to scrobble tracks as you listen."
-                                    settings.scrobblingEnabled ->
-                                        "Scrobbling is on. Tracks are sent as you listen."
-                                    else ->
-                                        "Scrobbling is off. Tracks won't be sent until you turn it on."
-                                },
-                                onClick = {
-                                    lastfmKeyDraft = settings.lastfmApiKey.orEmpty()
-                                    lastfmSecretDraft = settings.lastfmApiSecret.orEmpty()
-                                    lastfmUserDraft = settings.lastfmUsername.orEmpty()
-                                    lastfmPasswordDraft = ""
-                                    lastfmError = null
-                                    showScrobbleDialog = true
-                                },
-                            )
-                            if (settings.lastfmSessionKey != null) {
-                                Spacer(Modifier.height(6.dp))
-                                FilledTonalButton(
-                                    onClick = { showDisconnectLastFmDialog = true },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Logout,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(17.dp),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Disconnect Last.fm")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             if (matches(*libraryKeys)) {
                 item {
                     SettingsAccordionCard(
@@ -1062,22 +1016,18 @@ fun SettingsScreen(
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
                         SettingsInnerCard {
-                            BackupTile(
+                            ActionRow(
                                 icon = Icons.Filled.Backup,
                                 title = "Backup",
                                 subtitle = "Save playlists and profile to a JSON file",
-                                modifier = Modifier.fillMaxWidth(),
                                 onClick = { backupLauncher.launch(backupManager.suggestedFileName()) },
                             )
-                            Spacer(Modifier.height(8.dp))
-                            BackupTile(
+                            ActionRow(
                                 icon = Icons.Filled.Restore,
                                 title = "Restore",
                                 subtitle = "Replace library data from a backup file",
-                                modifier = Modifier.fillMaxWidth(),
                                 onClick = { restoreLauncher.launch("application/json") },
                             )
-                            Spacer(Modifier.height(4.dp))
                         }
                     }
                 }
@@ -1297,138 +1247,14 @@ fun SettingsScreen(
         )
     }
 
-    if (showDisconnectLastFmDialog) {
-        AlertDialog(
-            onDismissRequest = { showDisconnectLastFmDialog = false },
-            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
-            title = { Text("Disconnect Last.fm?") },
-            text = {
-                Text(
-                    "Scrobbling will stop and your Last.fm session will be removed from this device. You can reconnect anytime.",
-                )
+    if (showVideoQualitySheet) {
+        VideoQualitySheet(
+            quality = settings.videoQuality,
+            onSelect = { quality ->
+                app.container.settings.setVideoQuality(quality)
+                showVideoQualitySheet = false
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        app.container.settings.clearLastFm()
-                        showDisconnectLastFmDialog = false
-                        actions.showSnackbar("Last.fm disconnected")
-                    },
-                ) {
-                    Text("Disconnect", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDisconnectLastFmDialog = false }) { Text("Cancel") }
-            },
-        )
-    }
-
-    if (showScrobbleDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!connectingLastFm) showScrobbleDialog = false },
-            icon = { Icon(Icons.Filled.CloudSync, contentDescription = null) },
-            title = { Text("Connect Last.fm") },
-            text = {
-                Column {
-                    Text(
-                        "Create a Last.fm API application to get a key and shared secret, then sign in below. Only the session key is stored — your password is not.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = lastfmKeyDraft,
-                        onValueChange = { lastfmKeyDraft = it },
-                        label = { Text("API key") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !connectingLastFm,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = lastfmSecretDraft,
-                        onValueChange = { lastfmSecretDraft = it },
-                        label = { Text("Shared secret") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !connectingLastFm,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = lastfmUserDraft,
-                        onValueChange = { lastfmUserDraft = it },
-                        label = { Text("Last.fm username") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !connectingLastFm,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = lastfmPasswordDraft,
-                        onValueChange = { lastfmPasswordDraft = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !connectingLastFm,
-                    )
-                    if (connectingLastFm) {
-                        Spacer(Modifier.height(10.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    if (lastfmError != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = lastfmError.orEmpty(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val key = lastfmKeyDraft.trim()
-                        val secret = lastfmSecretDraft.trim()
-                        val user = lastfmUserDraft.trim()
-                        val password = lastfmPasswordDraft
-                        if (key.isBlank() || secret.isBlank() || user.isBlank() || password.isBlank()) {
-                            lastfmError = "Fill in all four fields"
-                            return@TextButton
-                        }
-                        connectingLastFm = true
-                        lastfmError = null
-                        scope.launch {
-                            val result = runCatching {
-                                app.container.repository.lastFmSession(key, secret, user, password)
-                            }
-                            connectingLastFm = false
-                            result.fold(
-                                onSuccess = { session ->
-                                    app.container.settings.saveLastFm(key, secret, session.key, session.username)
-                                    lastfmPasswordDraft = ""
-                                    showScrobbleDialog = false
-                                    actions.showSnackbar("Connected to Last.fm as ${session.username}")
-                                },
-                                onFailure = {
-                                    lastfmError = it.message?.takeIf { msg -> msg.isNotBlank() }
-                                        ?: "Couldn't connect to Last.fm"
-                                },
-                            )
-                        }
-                    },
-                    enabled = !connectingLastFm,
-                ) { Text(if (connectingLastFm) "Connecting…" else "Connect") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showScrobbleDialog = false },
-                    enabled = !connectingLastFm,
-                ) { Text("Cancel") }
-            },
+            onDismiss = { showVideoQualitySheet = false },
         )
     }
 
@@ -1682,9 +1508,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showWrappedSheet) {
-        WrappedSheet(onDismiss = { showWrappedSheet = false })
-    }
 }
 
 @Composable
@@ -2100,45 +1923,6 @@ private fun DonateCard(
 }
 
 @Composable
-private fun BackupTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SettingsIconTile(icon = icon)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-
-@Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
@@ -2281,8 +2065,16 @@ private fun expressiveSwitchColors() = SwitchDefaults.colors()
 @Composable
 private fun SettingsIconTile(icon: ImageVector, enabled: Boolean = true, prominent: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val container = if (enabled) colors.primaryContainer else colors.surfaceContainerHigh
-    val tint = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant.copy(alpha = 0.4f)
+    val container = when {
+        !enabled -> colors.surfaceContainerHigh
+        prominent -> colors.primary
+        else -> colors.primaryContainer
+    }
+    val tint = when {
+        !enabled -> colors.onSurfaceVariant.copy(alpha = 0.4f)
+        prominent -> colors.onPrimary
+        else -> colors.onPrimaryContainer
+    }
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -2348,6 +2140,89 @@ private fun ActionRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VideoQualitySheet(
+    quality: VideoQuality,
+    onSelect: (VideoQuality) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Video quality",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = "Choose preferred resolution when switching to Video in Now Playing",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            VideoQuality.entries.forEach { option ->
+                val selected = option == quality
+                Surface(
+                    onClick = { onSelect(option) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            Text(
+                                text = option.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

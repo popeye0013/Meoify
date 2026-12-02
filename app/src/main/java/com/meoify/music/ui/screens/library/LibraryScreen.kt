@@ -157,7 +157,7 @@ fun LibraryScreen(
     }
 
     var filterName by rememberSaveable { mutableStateOf(LibraryFilter.Playlists.name) }
-    val filter = LibraryFilter.valueOf(filterName)
+    val filter = if (settings.offlineMode) LibraryFilter.Downloads else LibraryFilter.valueOf(filterName)
     // The layout lives in settings so it survives opening a playlist and
     // coming back to the Library tab.
     val gridView = settings.libraryGridView
@@ -279,11 +279,16 @@ fun LibraryScreen(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background),
             ) {
+                val visibleFilters = if (settings.offlineMode) {
+                    listOf(LibraryFilter.Downloads)
+                } else {
+                    LibraryFilter.entries
+                }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(LibraryFilter.entries, key = { it.name }) { f ->
+                    items(visibleFilters, key = { it.name }) { f ->
                         FilterChip(
                             selected = filter == f,
                             onClick = { filterName = f.name },
@@ -568,19 +573,6 @@ fun LibraryScreen(
             }
         }
 
-        if (filter == LibraryFilter.Playlists && filteredRecent.isNotEmpty()) {
-            item { SectionHeader(title = "Recently played") }
-            items(filteredRecent.take(12), key = { "recent_${it.id}" }) { track ->
-                TrackCard(
-                    track = track,
-                    isCurrent = currentTrackId == track.id,
-                    onClick = {
-                        actions.playTracks(filteredRecent, filteredRecent.indexOf(track), "Recently played")
-                    },
-                    onMoreClick = { actions.openTrackMenu(track, null) },
-                )
-            }
-        }
         item { Spacer(Modifier.height(28.dp)) }
     }
 

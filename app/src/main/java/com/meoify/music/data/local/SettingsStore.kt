@@ -10,6 +10,7 @@ import com.meoify.music.data.model.AppSettings
 import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
+import com.meoify.music.data.model.VideoQuality
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,11 +77,6 @@ class SettingsStore(private val context: Context) {
         val gapless = booleanPreferencesKey("gapless_playback")
         val volumeNormalization = booleanPreferencesKey("volume_normalization")
         val historySync = booleanPreferencesKey("history_sync")
-        val scrobblingEnabled = booleanPreferencesKey("scrobbling_enabled")
-        val lastfmApiKey = stringPreferencesKey("lastfm_api_key")
-        val lastfmApiSecret = stringPreferencesKey("lastfm_api_secret")
-        val lastfmSessionKey = stringPreferencesKey("lastfm_session_key")
-        val lastfmUsername = stringPreferencesKey("lastfm_username")
         val onboarding = booleanPreferencesKey("onboarding_completed")
         val ytCookies = stringPreferencesKey("yt_cookies")
         val accountName = stringPreferencesKey("yt_account")
@@ -91,6 +87,8 @@ class SettingsStore(private val context: Context) {
         val librarySort = stringPreferencesKey("library_sort")
         val lyricsPreview = booleanPreferencesKey("lyrics_preview")
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
+        val offlineMode = booleanPreferencesKey("offline_mode")
+        val videoQuality = stringPreferencesKey("video_quality")
     }
 
     val settings: StateFlow<AppSettings> = context.settingsStore.data
@@ -134,11 +132,6 @@ class SettingsStore(private val context: Context) {
                 gaplessEnabled = prefs[Keys.gapless] ?: true,
                 volumeNormalization = prefs[Keys.volumeNormalization] ?: false,
                 historySync = prefs[Keys.historySync] ?: true,
-                scrobblingEnabled = prefs[Keys.scrobblingEnabled] ?: false,
-                lastfmApiKey = prefs[Keys.lastfmApiKey],
-                lastfmApiSecret = prefs[Keys.lastfmApiSecret],
-                lastfmSessionKey = prefs[Keys.lastfmSessionKey],
-                lastfmUsername = prefs[Keys.lastfmUsername],
                 onboardingCompleted = prefs[Keys.onboarding] ?: false,
                 ytCookies = prefs[Keys.ytCookies],
                 accountName = prefs[Keys.accountName],
@@ -149,6 +142,9 @@ class SettingsStore(private val context: Context) {
                 librarySort = prefs[Keys.librarySort] ?: "RECENT",
                 lyricsPreview = prefs[Keys.lyricsPreview] ?: true,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
+                offlineMode = prefs[Keys.offlineMode] ?: false,
+                videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
+                    .getOrDefault(VideoQuality.AUTO),
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -233,33 +229,6 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit { it[Keys.historySync] = enabled }
     }
 
-    fun setScrobblingEnabled(enabled: Boolean) = scope.launch {
-        context.settingsStore.edit { it[Keys.scrobblingEnabled] = enabled }
-    }
-
-    fun saveLastFm(
-        apiKey: String,
-        apiSecret: String,
-        sessionKey: String,
-        username: String,
-    ) = scope.launch {
-        context.settingsStore.edit {
-            it[Keys.lastfmApiKey] = apiKey.trim()
-            it[Keys.lastfmApiSecret] = apiSecret.trim()
-            it[Keys.lastfmSessionKey] = sessionKey.trim()
-            it[Keys.lastfmUsername] = username.trim()
-            it[Keys.scrobblingEnabled] = true
-        }
-    }
-
-    fun clearLastFm() = scope.launch {
-        context.settingsStore.edit {
-            it.remove(Keys.lastfmSessionKey)
-            it.remove(Keys.lastfmUsername)
-            it[Keys.scrobblingEnabled] = false
-        }
-    }
-
     fun setYtCookies(cookies: String?) = scope.launch {
         context.settingsStore.edit {
             if (cookies == null) it.remove(Keys.ytCookies) else it[Keys.ytCookies] = cookies
@@ -322,6 +291,14 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit {
             if (version == null) it.remove(Keys.skippedUpdate) else it[Keys.skippedUpdate] = version
         }
+    }
+
+    fun setOfflineMode(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.offlineMode] = enabled }
+    }
+
+    fun setVideoQuality(quality: VideoQuality) = scope.launch {
+        context.settingsStore.edit { it[Keys.videoQuality] = quality.name }
     }
 
     suspend fun current(): AppSettings = settings.first()

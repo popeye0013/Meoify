@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Favorite
@@ -84,7 +83,6 @@ internal fun NowPlayingSheet(
     onShare: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onToggleLyricsPreview: () -> Unit,
-    onListenTogether: () -> Unit,
     onOpenVideo: () -> Unit,
     onSleepTimer: () -> Unit,
 ) {
@@ -226,13 +224,6 @@ internal fun NowPlayingSheet(
                 supporting = "Watch on YouTube Music",
             ) {
                 closeThen(onOpenVideo)
-            }
-            SheetAction(
-                icon = Icons.Filled.Group,
-                label = "Listen Together",
-                supporting = "Invite friends to listen along",
-            ) {
-                closeThen(onListenTogether)
             }
             SheetAction(
                 icon = Icons.Filled.Lyrics,

@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
@@ -25,6 +27,7 @@ private val Context.libraryStore by preferencesDataStore(name = "meoify_library"
 class LibraryStore(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val historyMutex = Mutex()
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -90,17 +93,34 @@ class LibraryStore(private val context: Context) {
         }
     }
 
-    /** Records a genuine listening session with verified listened time. */
+    /**
+     * Records or updates a genuine listening session with verified listened time.
+     * Sessions sharing a [ListeningEvent.sessionId] are updated in place so
+     * live checkpoints and pause/resume cycles don't double-count plays.
+     */
     fun recordListeningEvent(event: ListeningEvent) = scope.launch {
-        context.libraryStore.edit { prefs ->
-            val existing = decodeListeningEvents(prefs[Keys.historyEvents])
-            val updated = (listOf(event) + existing).take(5000)
-            prefs[Keys.historyEvents] = json.encodeToString(updated)
+        historyMutex.withLock {
+            context.libraryStore.edit { prefs ->
+                val existing = decodeListeningEvents(prefs[Keys.historyEvents])
+                val index = event.sessionId?.let { id ->
+                    existing.indexOfFirst { it.sessionId == id }
+                } ?: -1
+                val updated = if (index >= 0) {
+                    val previous = existing[index]
+                    val merged = event.copy(listenedMs = maxOf(previous.listenedMs, event.listenedMs))
+                    existing.toMutableList().apply { set(index, merged) }
+                } else {
+                    (listOf(event) + existing).take(5000)
+                }
+                prefs[Keys.historyEvents] = json.encodeToString(updated)
+            }
         }
     }
 
     fun clearListeningHistory() = scope.launch {
-        context.libraryStore.edit { it[Keys.historyEvents] = "[]" }
+        historyMutex.withLock {
+            context.libraryStore.edit { it[Keys.historyEvents] = "[]" }
+        }
     }
 
     fun clearRecent() = scope.launch {

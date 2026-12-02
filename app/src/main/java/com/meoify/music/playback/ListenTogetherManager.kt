@@ -36,10 +36,47 @@ enum class SyncAction {
     PAUSE,
     SEEK,
     CHANGE_TRACK,
+    /** The shared play queue was reordered, trimmed or extended. */
+    QUEUE,
     SYNC_STATE,
     JOIN,
     LEAVE,
     PING,
+    /** Ephemeral emoji reaction sent by any listener in the room. */
+    REACTION,
+    /** Short chat message sent in the room feed. */
+    CHAT,
+    /** Host toggled whether guests can control playback. */
+    PERMISSIONS,
+}
+
+/**
+ * A queue entry stripped down to what is needed to keep playback and the
+ * up-next list in sync. Relay messages are capped at a few kilobytes, so the
+ * full Track (with artwork, ids and flags) is too heavy for a whole playlist.
+ */
+@Serializable
+data class SyncTrack(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val durationMs: Long = 0L,
+) {
+    fun toTrack(): Track = Track(
+        id = id,
+        title = title,
+        artist = artist,
+        durationMs = durationMs,
+    )
+
+    companion object {
+        fun from(track: Track): SyncTrack = SyncTrack(
+            id = track.id,
+            title = track.title,
+            artist = track.artist,
+            durationMs = track.durationMs,
+        )
+    }
 }
 
 @Serializable
@@ -49,10 +86,18 @@ data class SyncPayload(
     val track: Track? = null,
     val positionMs: Long = 0L,
     val isPlaying: Boolean = false,
+    /** Shared queue window around [queueIndex], so every listener can skip. */
+    val queue: List<SyncTrack> = emptyList(),
+    /** Index of [track] inside [queue]. */
+    val queueIndex: Int = -1,
     /** Display name of the listener who sent this message. */
     val senderName: String? = null,
     /** Public avatar URL from YouTube Music; local pictures are not uploaded. */
     val senderAvatarUrl: String? = null,
+    /** Optional text payload for CHAT or emoji for REACTION. */
+    val message: String? = null,
+    /** Optional room playback permission flag (true = host only). */
+    val hostControlsOnly: Boolean? = null,
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
@@ -64,11 +109,37 @@ data class SessionProfile(
     val localAvatarPath: String? = null,
 )
 
+data class SessionPeer(
+    val id: String,
+    val name: String,
+    val avatarUrl: String? = null,
+    val isHost: Boolean = false,
+    val lastSeenMs: Long = System.currentTimeMillis(),
+)
+
+data class SessionChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val senderId: String,
+    val senderName: String,
+    val text: String,
+    val isSystem: Boolean = false,
+    val isReaction: Boolean = false,
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
+data class SessionReaction(
+    val id: String = UUID.randomUUID().toString(),
+    val senderName: String,
+    val emoji: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
 data class SessionState(
     val connected: Boolean = false,
     val isConnecting: Boolean = false,
     val roomCode: String? = null,
     val isHost: Boolean = false,
+    val hostControlsOnly: Boolean = false,
     val statusMessage: String? = null,
     val error: String? = null,
     val selfName: String? = null,
@@ -76,6 +147,10 @@ data class SessionState(
     val selfLocalAvatarPath: String? = null,
     val peerName: String? = null,
     val peerAvatarUrl: String? = null,
+    val peers: List<SessionPeer> = emptyList(),
+    val messages: List<SessionChatMessage> = emptyList(),
+    val latestReaction: SessionReaction? = null,
+    val latencyMs: Long? = null,
 )
 
 class ListenTogetherManager(
@@ -121,6 +196,7 @@ class ListenTogetherManager(
     private var lastObservedTrackId: String? = null
     private var lastObservedIsPlaying: Boolean = false
     private var lastObservedPositionMs: Long = 0L
+    private var lastObservedQueueIds: List<String> = emptyList()
     private var heartbeatJob: Job? = null
 
     init {
@@ -134,19 +210,19 @@ class ListenTogetherManager(
 
     private fun topicForRoom(code: String): String = "meoify_sync_${code.trim()}"
 
-    fun hostSession(code: String) {
+    fun hostSession(code: String, hostControlsOnly: Boolean = false) {
         val cleanCode = code.trim()
         if (cleanCode.length < 4) return
-        connectToRoom(cleanCode, isHost = true)
+        connectToRoom(cleanCode, isHost = true, hostControlsOnly = hostControlsOnly)
     }
 
     fun joinSession(code: String) {
         val cleanCode = code.trim()
         if (cleanCode.length < 4) return
-        connectToRoom(cleanCode, isHost = false)
+        connectToRoom(cleanCode, isHost = false, hostControlsOnly = false)
     }
 
-    private fun connectToRoom(code: String, isHost: Boolean) {
+    private fun connectToRoom(code: String, isHost: Boolean, hostControlsOnly: Boolean = false) {
         disconnect()
 
         val profile = currentProfile()
@@ -155,6 +231,7 @@ class ListenTogetherManager(
                 isConnecting = true,
                 roomCode = code,
                 isHost = isHost,
+                hostControlsOnly = hostControlsOnly,
                 statusMessage = "Connecting to session $code…",
                 error = null,
                 selfName = profile.name,
@@ -162,6 +239,10 @@ class ListenTogetherManager(
                 selfLocalAvatarPath = profile.localAvatarPath,
                 peerName = null,
                 peerAvatarUrl = null,
+                peers = emptyList(),
+                messages = emptyList(),
+                latestReaction = null,
+                latencyMs = null,
             )
         }
 
@@ -190,15 +271,7 @@ class ListenTogetherManager(
 
                     if (isHost) {
                         val state = player.state.value
-                        broadcast(
-                            SyncPayload(
-                                senderId = clientId,
-                                action = SyncAction.SYNC_STATE,
-                                track = state.track,
-                                positionMs = state.positionMs,
-                                isPlaying = state.isPlaying,
-                            )
-                        )
+                        broadcast(buildSyncPayload(SyncAction.SYNC_STATE, state))
                         startHostHeartbeat()
                     } else {
                         // Ask host to send current state
@@ -285,6 +358,94 @@ class ListenTogetherManager(
         })
     }
 
+    fun canControlPlayback(): Boolean {
+        val s = _session.value
+        return !s.connected || !s.hostControlsOnly || s.isHost
+    }
+
+    fun setHostControlsOnly(enabled: Boolean) {
+        val s = _session.value
+        if (!s.connected || !s.isHost) return
+        _session.update {
+            it.copy(
+                hostControlsOnly = enabled,
+                statusMessage = if (enabled) "Host-only playback controls enabled" else "Everyone can control playback",
+            )
+        }
+        appendMessage(
+            SessionChatMessage(
+                senderId = clientId,
+                senderName = "Room",
+                text = if (enabled) "Host locked playback controls" else "Everyone can control playback",
+                isSystem = true,
+            )
+        )
+        broadcast(
+            SyncPayload(
+                senderId = clientId,
+                action = SyncAction.PERMISSIONS,
+                hostControlsOnly = enabled,
+            )
+        )
+    }
+
+    fun syncEveryoneToHost() {
+        val s = _session.value
+        if (!s.connected || !s.isHost) return
+        val state = player.state.value
+        broadcast(buildSyncPayload(SyncAction.SYNC_STATE, state))
+        _session.update { it.copy(statusMessage = "Sent live sync pulse to all listeners") }
+    }
+
+    fun sendReaction(emoji: String) {
+        val clean = emoji.trim()
+        if (!_session.value.connected || clean.isEmpty()) return
+        val name = _session.value.selfName ?: currentProfile().name
+        val reaction = SessionReaction(senderName = name, emoji = clean)
+        _session.update { it.copy(latestReaction = reaction) }
+        appendMessage(
+            SessionChatMessage(
+                senderId = clientId,
+                senderName = name,
+                text = clean,
+                isReaction = true,
+            )
+        )
+        broadcast(
+            SyncPayload(
+                senderId = clientId,
+                action = SyncAction.REACTION,
+                message = clean,
+            )
+        )
+    }
+
+    fun sendChatMessage(text: String) {
+        val clean = text.trim()
+        if (!_session.value.connected || clean.isEmpty()) return
+        val name = _session.value.selfName ?: currentProfile().name
+        appendMessage(
+            SessionChatMessage(
+                senderId = clientId,
+                senderName = name,
+                text = clean,
+            )
+        )
+        broadcast(
+            SyncPayload(
+                senderId = clientId,
+                action = SyncAction.CHAT,
+                message = clean,
+            )
+        )
+    }
+
+    private fun appendMessage(msg: SessionChatMessage) {
+        _session.update { state ->
+            state.copy(messages = (state.messages + msg).takeLast(MAX_ROOM_MESSAGES))
+        }
+    }
+
     fun requestSyncWithHost() {
         broadcast(
             SyncPayload(
@@ -323,58 +484,120 @@ class ListenTogetherManager(
     }
 
     private fun applyRemotePayload(payload: SyncPayload) {
-        if (!payload.senderName.isNullOrBlank()) {
-            _session.update {
-                it.copy(
-                    peerName = payload.senderName,
-                    peerAvatarUrl = payload.senderAvatarUrl,
+        val now = System.currentTimeMillis()
+        val measuredLatency = if (payload.timestampMs in 1..now) {
+            (now - payload.timestampMs).takeIf { it < 10_000L }
+        } else null
+
+        _session.update { current ->
+            val updatedPeers = if (payload.action == SyncAction.LEAVE) {
+                current.peers.filterNot { it.id == payload.senderId }
+            } else {
+                val peerName = payload.senderName?.takeIf { it.isNotBlank() }
+                    ?: current.peers.find { it.id == payload.senderId }?.name
+                    ?: "Listener"
+                val existing = current.peers.find { it.id == payload.senderId }
+                val isHostPeer = existing?.isHost == true ||
+                    (!current.isHost && (payload.action == SyncAction.SYNC_STATE || payload.action == SyncAction.PING || payload.action == SyncAction.PERMISSIONS))
+                val updated = SessionPeer(
+                    id = payload.senderId,
+                    name = peerName,
+                    avatarUrl = payload.senderAvatarUrl ?: existing?.avatarUrl,
+                    isHost = isHostPeer,
+                    lastSeenMs = now,
                 )
+                current.peers.filterNot { it.id == payload.senderId } + updated
             }
+            current.copy(
+                peerName = payload.senderName?.takeIf { it.isNotBlank() } ?: current.peerName,
+                peerAvatarUrl = payload.senderAvatarUrl ?: current.peerAvatarUrl,
+                peers = updatedPeers,
+                latencyMs = measuredLatency ?: current.latencyMs,
+            )
         }
+
+        // Chat & reactions do not touch the local player.
+        when (payload.action) {
+            SyncAction.REACTION -> {
+                val emoji = payload.message?.takeIf { it.isNotBlank() } ?: return
+                val sender = payload.senderName?.takeIf { it.isNotBlank() } ?: "Listener"
+                _session.update {
+                    it.copy(latestReaction = SessionReaction(senderName = sender, emoji = emoji))
+                }
+                appendMessage(
+                    SessionChatMessage(
+                        senderId = payload.senderId,
+                        senderName = sender,
+                        text = emoji,
+                        isReaction = true,
+                    )
+                )
+                return
+            }
+
+            SyncAction.CHAT -> {
+                val text = payload.message?.takeIf { it.isNotBlank() } ?: return
+                val sender = payload.senderName?.takeIf { it.isNotBlank() } ?: "Listener"
+                appendMessage(
+                    SessionChatMessage(
+                        senderId = payload.senderId,
+                        senderName = sender,
+                        text = text,
+                    )
+                )
+                return
+            }
+
+            SyncAction.PERMISSIONS -> {
+                val locked = payload.hostControlsOnly ?: return
+                _session.update {
+                    it.copy(
+                        hostControlsOnly = locked,
+                        statusMessage = if (locked) "Host locked playback controls" else "Everyone can control playback",
+                    )
+                }
+                appendMessage(
+                    SessionChatMessage(
+                        senderId = payload.senderId,
+                        senderName = "Room",
+                        text = if (locked) "Host locked playback controls" else "Everyone can control playback",
+                        isSystem = true,
+                    )
+                )
+                return
+            }
+
+            else -> Unit
+        }
+
         isApplyingRemoteUpdate = true
         scope.launch {
             try {
                 when (payload.action) {
                     SyncAction.JOIN -> {
+                        val sender = payload.senderName?.takeIf { it.isNotBlank() } ?: "A friend"
+                        appendMessage(
+                            SessionChatMessage(
+                                senderId = payload.senderId,
+                                senderName = "Room",
+                                text = "$sender joined the room",
+                                isSystem = true,
+                            )
+                        )
                         if (_session.value.isHost) {
                             val state = player.state.value
-                            broadcast(
-                                SyncPayload(
-                                    senderId = clientId,
-                                    action = SyncAction.SYNC_STATE,
-                                    track = state.track,
-                                    positionMs = state.positionMs,
-                                    isPlaying = state.isPlaying,
-                                )
-                            )
-                            _session.update { it.copy(statusMessage = "A friend connected to your session!") }
+                            broadcast(buildSyncPayload(SyncAction.SYNC_STATE, state))
+                            _session.update { it.copy(statusMessage = "$sender connected to your session!") }
                         }
                     }
 
                     SyncAction.SYNC_STATE -> {
-                        val state = player.state.value
+                        payload.hostControlsOnly?.let { locked ->
+                            _session.update { it.copy(hostControlsOnly = locked) }
+                        }
                         val targetTrack = payload.track
                         if (targetTrack != null) {
-                            if (state.track?.id != targetTrack.id) {
-                                player.playTracks(
-                                    tracks = listOf(targetTrack),
-                                    startIndex = 0,
-                                    sourceTitle = "Listen Together",
-                                    startPositionMs = payload.positionMs,
-                                    preservePlayback = false,
-                                )
-                                if (!payload.isPlaying) {
-                                    delay(400)
-                                    player.pause()
-                                }
-                            } else {
-                                player.seekTo(payload.positionMs)
-                                if (payload.isPlaying && !state.isPlaying) {
-                                    player.togglePlayPause()
-                                } else if (!payload.isPlaying && state.isPlaying) {
-                                    player.pause()
-                                }
-                            }
+                            applyPeerState(payload)
                             _session.update { it.copy(statusMessage = "Synced with host: ${targetTrack.title}") }
                         }
                     }
@@ -382,27 +605,25 @@ class ListenTogetherManager(
                     SyncAction.CHANGE_TRACK -> {
                         val targetTrack = payload.track
                         if (targetTrack != null) {
-                            player.playTracks(
-                                tracks = listOf(targetTrack),
-                                startIndex = 0,
-                                sourceTitle = "Listen Together",
-                                startPositionMs = payload.positionMs,
-                            )
+                            applyPeerState(payload)
                             _session.update { it.copy(statusMessage = "Track changed: ${targetTrack.title}") }
+                        }
+                    }
+
+                    SyncAction.QUEUE -> {
+                        if (payload.queue.isNotEmpty() || payload.track != null) {
+                            applyPeerState(payload)
+                            _session.update { it.copy(statusMessage = "Queue updated by peer") }
                         }
                     }
 
                     SyncAction.PLAY -> {
                         val state = player.state.value
+                        val targetPos = compensatedPosition(payload)
                         if (payload.track != null && state.track?.id != payload.track.id) {
-                            player.playTracks(
-                                tracks = listOf(payload.track),
-                                startIndex = 0,
-                                sourceTitle = "Listen Together",
-                                startPositionMs = payload.positionMs,
-                            )
+                            applyPeerState(payload.copy(positionMs = targetPos))
                         } else {
-                            player.seekTo(payload.positionMs)
+                            player.seekTo(targetPos)
                             if (!state.isPlaying) player.togglePlayPause()
                         }
                         _session.update { it.copy(statusMessage = "Playback resumed by peer") }
@@ -415,21 +636,36 @@ class ListenTogetherManager(
                     }
 
                     SyncAction.SEEK -> {
-                        player.seekTo(payload.positionMs)
+                        player.seekTo(compensatedPosition(payload))
                         _session.update { it.copy(statusMessage = "Seeked by peer to ${payload.positionMs / 1000}s") }
                     }
 
                     SyncAction.PING -> {
-                        // Check for significant drift (> 2.5 seconds) while playing
+                        payload.hostControlsOnly?.let { locked ->
+                            _session.update { it.copy(hostControlsOnly = locked) }
+                        }
+                        // Check for significant drift (> 2.0 seconds) while playing
                         val currentPos = player.state.value.positionMs
-                        if (kotlin.math.abs(currentPos - payload.positionMs) > 2500) {
-                            player.seekTo(payload.positionMs)
+                        val targetPos = compensatedPosition(payload)
+                        if (kotlin.math.abs(currentPos - targetPos) > 2000) {
+                            player.seekTo(targetPos)
                         }
                     }
 
                     SyncAction.LEAVE -> {
-                        _session.update { it.copy(statusMessage = "A peer left the room") }
+                        val sender = payload.senderName?.takeIf { it.isNotBlank() } ?: "A peer"
+                        appendMessage(
+                            SessionChatMessage(
+                                senderId = payload.senderId,
+                                senderName = "Room",
+                                text = "$sender left the room",
+                                isSystem = true,
+                            )
+                        )
+                        _session.update { it.copy(statusMessage = "$sender left the room") }
                     }
+
+                    SyncAction.REACTION, SyncAction.CHAT, SyncAction.PERMISSIONS -> Unit
                 }
             } finally {
                 delay(300)
@@ -438,36 +674,116 @@ class ListenTogetherManager(
         }
     }
 
-    private fun onLocalPlayerStateChange(state: PlayerUiState) {
-        if (!_session.value.connected || isApplyingRemoteUpdate) return
+    private fun compensatedPosition(payload: SyncPayload): Long {
+        if (!payload.isPlaying || payload.timestampMs <= 0L) return payload.positionMs
+        val delta = (System.currentTimeMillis() - payload.timestampMs).coerceIn(0L, 4_000L)
+        return payload.positionMs + delta
+    }
 
+    private fun onLocalPlayerStateChange(state: PlayerUiState) {
+        val queueIds = state.queue.map { it.id }
         val trackChanged = state.track != null && state.track.id != lastObservedTrackId
+        val queueChanged = queueIds != lastObservedQueueIds
         val playStateChanged = state.isPlaying != lastObservedIsPlaying
 
         lastObservedTrackId = state.track?.id
         lastObservedIsPlaying = state.isPlaying
         lastObservedPositionMs = state.positionMs
+        lastObservedQueueIds = queueIds
 
-        if (trackChanged && state.track != null) {
-            broadcast(
-                SyncPayload(
-                    senderId = clientId,
-                    action = SyncAction.CHANGE_TRACK,
-                    track = state.track,
-                    positionMs = state.positionMs,
-                    isPlaying = state.isPlaying,
+        if (!_session.value.connected || isApplyingRemoteUpdate || !canControlPlayback()) return
+
+        when {
+            trackChanged && state.track != null ->
+                broadcast(buildSyncPayload(SyncAction.CHANGE_TRACK, state))
+
+            queueChanged ->
+                broadcast(buildSyncPayload(SyncAction.QUEUE, state))
+
+            playStateChanged ->
+                broadcast(
+                    buildSyncPayload(
+                        if (state.isPlaying) SyncAction.PLAY else SyncAction.PAUSE,
+                        state,
+                    ),
                 )
+        }
+    }
+
+    /**
+     * The relay caps messages at a few kilobytes, so a whole playlist cannot be
+     * sent every time a song changes. A window around the current song is
+     * enough for the queue list and for skipping forwards and backwards, and a
+     * fresh window is sent on every track change.
+     */
+    private fun queueWindow(state: PlayerUiState): Pair<List<SyncTrack>, Int> {
+        val queue = state.queue
+        if (queue.isEmpty()) return emptyList<SyncTrack>() to -1
+        val index = state.queueIndex.coerceIn(0, queue.lastIndex)
+        val from = (index - QUEUE_PREVIOUS_CONTEXT).coerceAtLeast(0)
+        val to = (from + QUEUE_SYNC_LIMIT).coerceAtMost(queue.size)
+        val window = queue.subList(from, to).map(SyncTrack::from)
+        return window to (index - from)
+    }
+
+    private fun buildSyncPayload(action: SyncAction, state: PlayerUiState): SyncPayload {
+        val (queue, index) = queueWindow(state)
+        return SyncPayload(
+            senderId = clientId,
+            action = action,
+            track = state.track,
+            positionMs = state.positionMs,
+            isPlaying = state.isPlaying,
+            queue = queue,
+            queueIndex = index,
+            hostControlsOnly = _session.value.hostControlsOnly,
+        )
+    }
+
+    /** Applies a peer's playback position, play state and shared queue. */
+    private fun applyPeerState(payload: SyncPayload) {
+        val remoteQueue = payload.queue.map { it.toTrack() }
+        if (remoteQueue.isNotEmpty()) {
+            val requested = payload.queueIndex
+            val index = if (requested in remoteQueue.indices) {
+                requested
+            } else {
+                val match = remoteQueue.indexOfFirst { it.id == payload.track?.id }
+                if (match >= 0) match else 0
+            }
+            player.applySyncedQueue(
+                tracks = remoteQueue,
+                startIndex = index,
+                sourceTitle = "Listen Together",
+                startPositionMs = payload.positionMs,
+                isPlaying = payload.isPlaying,
             )
-        } else if (playStateChanged) {
-            broadcast(
-                SyncPayload(
-                    senderId = clientId,
-                    action = if (state.isPlaying) SyncAction.PLAY else SyncAction.PAUSE,
-                    track = state.track,
-                    positionMs = state.positionMs,
-                    isPlaying = state.isPlaying,
-                )
+            return
+        }
+
+        // Older peers only send the current song.
+        val target = payload.track ?: return
+        val state = player.state.value
+        if (state.track?.id == target.id) {
+            player.seekTo(payload.positionMs)
+            if (payload.isPlaying && !state.isPlaying) {
+                player.togglePlayPause()
+            } else if (!payload.isPlaying && state.isPlaying) {
+                player.pause()
+            }
+        } else {
+            player.playTracks(
+                tracks = listOf(target),
+                startIndex = 0,
+                sourceTitle = "Listen Together",
+                startPositionMs = payload.positionMs,
             )
+            if (!payload.isPlaying) {
+                scope.launch {
+                    delay(400)
+                    player.pause()
+                }
+            }
         }
     }
 
@@ -490,5 +806,16 @@ class ListenTogetherManager(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** How many queue entries are shared with peers at a time. */
+        const val QUEUE_SYNC_LIMIT = 30
+
+        /** How many already-played songs are kept before the current one. */
+        const val QUEUE_PREVIOUS_CONTEXT = 5
+
+        /** Maximum number of chat/system messages kept in memory per room. */
+        const val MAX_ROOM_MESSAGES = 40
     }
 }

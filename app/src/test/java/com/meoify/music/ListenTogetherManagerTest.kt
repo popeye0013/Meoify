@@ -84,4 +84,36 @@ class ListenTogetherManagerTest {
         assertEquals(SyncAction.SEEK, decoded.action)
         assertEquals(82_000L, decoded.positionMs)
     }
+
+    @Test
+    fun testReactionChatAndPermissionsSerialization() {
+        val reaction = SyncPayload(
+            senderId = "peer_1",
+            action = SyncAction.REACTION,
+            message = "🔥",
+            senderName = "Alex",
+        )
+        val chat = SyncPayload(
+            senderId = "peer_2",
+            action = SyncAction.CHAT,
+            message = "Great song!",
+            senderName = "Sam",
+        )
+        val permissions = SyncPayload(
+            senderId = "host_1",
+            action = SyncAction.PERMISSIONS,
+            hostControlsOnly = true,
+        )
+
+        val decodedReaction = json.decodeFromString<SyncPayload>(json.encodeToString(reaction))
+        val decodedChat = json.decodeFromString<SyncPayload>(json.encodeToString(chat))
+        val decodedPermissions = json.decodeFromString<SyncPayload>(json.encodeToString(permissions))
+
+        assertEquals(SyncAction.REACTION, decodedReaction.action)
+        assertEquals("🔥", decodedReaction.message)
+        assertEquals(SyncAction.CHAT, decodedChat.action)
+        assertEquals("Great song!", decodedChat.message)
+        assertEquals(SyncAction.PERMISSIONS, decodedPermissions.action)
+        assertEquals(true, decodedPermissions.hostControlsOnly)
+    }
 }

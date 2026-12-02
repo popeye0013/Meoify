@@ -19,6 +19,7 @@ sealed class Destination(val key: String) {
     data class LocalPlaylist(val id: String) : Destination("local:$id")
     data object Downloads : Destination("downloads")
     data object DownloadQueue : Destination("download_queue")
+    data object Equalizer : Destination("equalizer")
 }
 
 data class AppActions(
@@ -58,7 +59,7 @@ data class AppActions(
     val openProfile: () -> Unit,
     val openLibrary: () -> Unit,
     val openSettings: () -> Unit,
-    val openWrapped: () -> Unit = {},
+    val openEqualizer: () -> Unit,
     val search: (String) -> Unit,
     val showSnackbar: (String) -> Unit,
     val openPlayer: () -> Unit,

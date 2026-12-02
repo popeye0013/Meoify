@@ -278,12 +278,6 @@ data class AppSettings(
     /** Levels each track to a common loudness target while decoding PCM. */
     val volumeNormalization: Boolean = false,
     val historySync: Boolean = true,
-    /** Submits listens to Last.fm when a track changes and after a qualifying listen. */
-    val scrobblingEnabled: Boolean = false,
-    val lastfmApiKey: String? = null,
-    val lastfmApiSecret: String? = null,
-    val lastfmSessionKey: String? = null,
-    val lastfmUsername: String? = null,
     val ytCookies: String? = null,
     val accountName: String? = null,
     val accountAvatarUrl: String? = null,
@@ -297,7 +291,17 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     /** Version whose home-screen update popup was skipped; cleared by a newer release. */
     val skippedUpdateVersion: String? = null,
+    val offlineMode: Boolean = false,
+    val videoQuality: VideoQuality = VideoQuality.AUTO,
 )
+
+enum class VideoQuality(val title: String, val description: String, val maxHeight: Int) {
+    AUTO("Auto (Up to 720p)", "Balances crisp video with fast loading", 720),
+    LOW("Data Saver (360p)", "Uses minimal mobile data", 360),
+    NORMAL("Standard (480p)", "Smooth playback on most connections", 480),
+    HIGH("HD (720p)", "Sharp 720p video stream", 720),
+    ULTRA("Full HD (1080p)", "Highest 1080p clarity when available", 1080),
+}
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>

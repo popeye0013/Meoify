@@ -42,6 +42,20 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:host="www.youtube.com" />
         </intent>
+        <!-- Instagram Story & DM sharing visibility on Android 11+. -->
+        <package android:name="com.instagram.android" />
+        <intent>
+            <action android:name="com.instagram.share.ADD_TO_STORY" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="instagram-stories" android:host="share" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
     </queries>
 
     <application
@@ -96,9 +110,20 @@
             android:name=".download.DownloadNotificationReceiver"
             android:exported="false" />
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <receiver
-            android:name=".widget.MusicWidgetProvider"
-            android:exported="true">
+            android:name=".widget.PixelSquircleWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_pixel_squircle_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.meoify.music.widget.PLAY_PAUSE" />
@@ -108,7 +133,55 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/music_widget_info" />
+                android:resource="@xml/widget_pixel_squircle_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ExpressiveScallopedWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_expressive_scalloped_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.meoify.music.widget.PLAY_PAUSE" />
+                <action android:name="com.meoify.music.widget.NEXT" />
+                <action android:name="com.meoify.music.widget.PREV" />
+                <action android:name="com.meoify.music.widget.REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_expressive_scalloped_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CompactDarkWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_compact_dark_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.meoify.music.widget.PLAY_PAUSE" />
+                <action android:name="com.meoify.music.widget.NEXT" />
+                <action android:name="com.meoify.music.widget.PREV" />
+                <action android:name="com.meoify.music.widget.REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_compact_dark_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ResponsiveGridWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_responsive_grid_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.meoify.music.widget.PLAY_PAUSE" />
+                <action android:name="com.meoify.music.widget.NEXT" />
+                <action android:name="com.meoify.music.widget.PREV" />
+                <action android:name="com.meoify.music.widget.REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_responsive_grid_info" />
         </receiver>
     </application>
 

@@ -15,12 +15,18 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import java.io.File
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -93,8 +99,8 @@ class PlaybackService : MediaSessionService() {
         // resolved URL keeps working when playback starts.
         val dataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(InnerTube.USER_AGENT)
-            .setConnectTimeoutMs(20_000)
-            .setReadTimeoutMs(30_000)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(25_000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(
                 mapOf(
@@ -103,19 +109,25 @@ class PlaybackService : MediaSessionService() {
                 ),
             )
 
+        val upstreamFactory = DefaultDataSource.Factory(this, dataSourceFactory)
+        val cacheDataSourceFactory = CacheDataSource.Factory()
+            .setCache(MediaStreamCache.get(this))
+            .setUpstreamDataSourceFactory(upstreamFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // Start playback as soon as a small chunk is ready, but keep a healthy
-        // rolling buffer so network hiccups don't turn into visible buffering.
+        // Start playback fast (600ms) while keeping a deep rolling buffer
+        // (35s-90s) and disk cache so network hiccups don't stall playback.
         fun newLoadControl() = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                25_000, // min buffer
-                60_000, // max buffer
-                1_000,  // start playback after this much is buffered
-                2_000,  // after a rebuffer
+                35_000, // min buffer
+                90_000, // max buffer
+                600,    // start playback quickly
+                1_500,  // after a rebuffer
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
@@ -158,7 +170,8 @@ class PlaybackService : MediaSessionService() {
                 // to the configured YouTube-aware factory, so offline tracks and
                 // network streams share one media source chain.
                 .setMediaSourceFactory(
-                    DefaultMediaSourceFactory(DefaultDataSource.Factory(this, dataSourceFactory)),
+                    DefaultMediaSourceFactory(cacheDataSourceFactory)
+                        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(5)),
                 )
                 .setLoadControl(newLoadControl())
                 .setRenderersFactory(renderersFactory)
@@ -176,8 +189,17 @@ class PlaybackService : MediaSessionService() {
         }
 
         val player = buildPlayer(handleAudioFocus = true)
+        if (player.audioSessionId > 0) {
+            container.audioEngine.attachSession(player.audioSessionId)
+        }
 
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                if (audioSessionId > 0) {
+                    container.audioEngine.attachSession(audioSessionId)
+                }
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // The heart follows the current song.
                 refreshMediaButtons()
@@ -454,5 +476,21 @@ class PlaybackService : MediaSessionService() {
 
         /** Grace period before a background pause tears the service down. */
         const val IDLE_STOP_DELAY_MS = 5_000L
+    }
+}
+
+@UnstableApi
+private object MediaStreamCache {
+    private const val MAX_CACHE_BYTES = 128L * 1024L * 1024L
+
+    @Volatile
+    private var instance: SimpleCache? = null
+
+    fun get(context: Context): SimpleCache = instance ?: synchronized(this) {
+        instance ?: SimpleCache(
+            File(context.applicationContext.cacheDir, "media_cache"),
+            LeastRecentlyUsedCacheEvictor(MAX_CACHE_BYTES),
+            StandaloneDatabaseProvider(context.applicationContext),
+        ).also { instance = it }
     }
 }
