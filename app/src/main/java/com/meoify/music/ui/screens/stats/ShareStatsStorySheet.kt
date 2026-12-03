@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -537,7 +538,8 @@ private suspend fun renderStatsStoryBitmap(
         val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onPrimaryColor.toArgb()
             textSize = 32f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText(range.label.uppercase(), width / 2f, badgeTop + 48f, badgeTextPaint)
@@ -546,7 +548,8 @@ private suspend fun renderStatsStoryBitmap(
         val heroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onCardColor.toArgb()
             textSize = 148f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText(state.totalLabel, width / 2f, 470f, heroPaint)
@@ -570,7 +573,8 @@ private suspend fun renderStatsStoryBitmap(
         val bentoValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onCardColor.toArgb()
             textSize = 62f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val bentoLblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -598,12 +602,14 @@ private suspend fun renderStatsStoryBitmap(
         val cardKicker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentColor.toArgb()
             textSize = 28f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val cardTitle = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onSurfaceColor.toArgb()
             textSize = 46f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
         var cardY = 930f
@@ -687,7 +693,8 @@ private suspend fun renderStatsStoryBitmap(
         val brandTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onCardColor.toArgb()
             textSize = 36f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText("Meoify", brandLeft + 104f, brandTop + 54f, brandTextPaint)
 

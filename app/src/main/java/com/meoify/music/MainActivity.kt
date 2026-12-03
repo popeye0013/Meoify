@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         // The system draws the splash before DataStore is ready, so pick the
         // starting theme from the synchronous mirror of the dynamic-color flag.
         val dynamicSplash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SplashPreferences.isDynamicColorEnabled(this)
+                SplashPreferences.isDynamicColorEnabled(this)
         setTheme(SplashPreferences.splashTheme(dynamicSplash))
         val splash = installSplashScreen()
         enableEdgeToEdge()
@@ -86,8 +86,8 @@ class MainActivity : ComponentActivity() {
             val bestMode = modes
                 .filter { mode ->
                     current == null ||
-                        (mode.physicalWidth == current.physicalWidth &&
-                            mode.physicalHeight == current.physicalHeight)
+                            (mode.physicalWidth == current.physicalWidth &&
+                                    mode.physicalHeight == current.physicalHeight)
                 }
                 .maxByOrNull { it.refreshRate }
                 ?: modes.maxByOrNull { it.refreshRate }

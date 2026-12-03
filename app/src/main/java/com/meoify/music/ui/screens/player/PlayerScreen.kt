@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -109,8 +110,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.media3.exoplayer.ExoPlayer
-import com.meoify.music.data.remote.ResolvedVideo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -203,60 +202,7 @@ fun PlayerScreen(
     var lyrics by remember { mutableStateOf<TrackLyrics?>(null) }
     var lyricsLoading by remember { mutableStateOf(false) }
 
-    var mediaMode by rememberSaveable(track?.id) { mutableStateOf(PlayerMediaMode.MUSIC) }
-    var resolvedVideo by remember(track?.id) { mutableStateOf<ResolvedVideo?>(null) }
-    var videoLoading by remember(track?.id) { mutableStateOf(false) }
-    var videoError by remember(track?.id) { mutableStateOf<String?>(null) }
-    var activeVideoPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
-    var videoPosMs by remember(track?.id) { mutableStateOf(0L) }
-    var videoDurationMs by remember(track?.id) { mutableStateOf(0L) }
-    var videoIsPlaying by remember(track?.id) { mutableStateOf(false) }
-    var videoStartPosMs by remember(track?.id) { mutableStateOf(0L) }
-    var videoStartPlaying by remember(track?.id) { mutableStateOf(false) }
-
     val swipeScope = rememberCoroutineScope()
-    val videoAvailable = track != null && !track.id.startsWith("local_")
-
-    fun switchMode(target: PlayerMediaMode) {
-        if (target == mediaMode) return
-        if (target == PlayerMediaMode.VIDEO) {
-            if (!videoAvailable || track == null) return
-            videoStartPosMs = state.positionMs
-            videoStartPlaying = state.isPlaying
-            videoPosMs = state.positionMs
-            videoDurationMs = state.durationMs
-            videoIsPlaying = state.isPlaying
-            if (state.isPlaying) {
-                actions.togglePlayPause()
-            }
-            mediaMode = PlayerMediaMode.VIDEO
-            if (resolvedVideo == null && !videoLoading) {
-                videoLoading = true
-                videoError = null
-                swipeScope.launch {
-                    val res = app.container.streamResolver.resolveVideo(
-                        videoId = track.id,
-                        title = track.title,
-                        artist = track.artist,
-                    )
-                    resolvedVideo = res
-                    videoLoading = false
-                    if (res == null) {
-                        videoError = "Video stream is unavailable for this track."
-                    }
-                }
-            }
-        } else {
-            val pos = activeVideoPlayer?.currentPosition?.coerceAtLeast(0L) ?: videoPosMs
-            val wasPlaying = activeVideoPlayer?.isPlaying ?: videoIsPlaying
-            mediaMode = PlayerMediaMode.MUSIC
-            activeVideoPlayer = null
-            actions.seekTo(pos)
-            if (wasPlaying && !state.isPlaying) {
-                actions.togglePlayPause()
-            }
-        }
-    }
 
     // Swipe down on the artwork to return to the mini player. An Animatable
     // keeps the content glued to the finger while dragging and gives a soft
@@ -395,7 +341,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f; alpha = 0.55f }
-                    .blur(36.dp),
+                    .blur(appSettings.blurIntensity.dp),
             )
             Box(Modifier.fillMaxSize().background(scheme.background.copy(alpha = if (darkPlayer) 0.45f else 0.30f)))
         } else if (blurPlayerBackground) {
@@ -410,7 +356,7 @@ fun PlayerScreen(
                         scaleY = 1.14f
                         alpha = 0.55f
                     }
-                    .blur(38.dp),
+                    .blur(appSettings.blurIntensity.dp),
             )
             Box(
                 modifier = Modifier
@@ -441,19 +387,6 @@ fun PlayerScreen(
                     sleepLeftMinutes = sleepLeftMinutes,
                     onSleepTimer = { showSleepTimer = true },
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NowPlayingModeSwitcher(
-                        mode = mediaMode,
-                        videoAvailable = videoAvailable,
-                        qualityLabel = resolvedVideo?.qualityLabel,
-                        onSelectMode = ::switchMode,
-                    )
-                }
             }
 
             Crossfade(targetState = showLyrics, label = "playerMode") { inLyrics ->
@@ -474,67 +407,16 @@ fun PlayerScreen(
                         onTogglePlay = actions.togglePlayPause,
                         onNext = actions.skipNext,
                         onPrevious = actions.skipPrevious,
+                        onFeedback = actions.showSnackbar,
                     )
                 } else {
-                    val effectiveState = if (mediaMode == PlayerMediaMode.VIDEO) {
-                        state.copy(
-                            positionMs = videoPosMs,
-                            durationMs = videoDurationMs.takeIf { it > 0L } ?: state.durationMs,
-                            isPlaying = videoIsPlaying,
-                            isBuffering = videoLoading,
-                        )
-                    } else {
-                        state
-                    }
                     PlayerMainContent(
-                        state = effectiveState,
+                        state = state,
                         track = track,
                         lyrics = lyrics,
                         lyricsPreviewEnabled = lyricsPreview,
                         actions = actions,
                         accent = accent,
-                        mediaMode = mediaMode,
-                        videoUrl = resolvedVideo?.url,
-                        videoAudioUrl = resolvedVideo?.audioUrl,
-                        videoFallbackMuxedUrl = resolvedVideo?.fallbackMuxedUrl,
-                        videoLoading = videoLoading,
-                        videoError = videoError,
-                        videoStartPosMs = videoStartPosMs,
-                        videoStartPlaying = videoStartPlaying,
-                        onVideoPlayerCreated = { activeVideoPlayer = it },
-                        onVideoStateTick = { pos, dur, playing ->
-                            videoPosMs = pos
-                            if (dur > 0L) videoDurationMs = dur
-                            videoIsPlaying = playing
-                        },
-                        onVideoError = { videoError = it },
-                        onSwitchToMusic = { switchMode(PlayerMediaMode.MUSIC) },
-                        onOpenExternalVideo = ::openVideo,
-                        onSeekOverride = if (mediaMode == PlayerMediaMode.VIDEO) {
-                            { pos ->
-                                activeVideoPlayer?.seekTo(pos)
-                                videoPosMs = pos
-                            }
-                        } else null,
-                        onTogglePlayOverride = if (mediaMode == PlayerMediaMode.VIDEO) {
-                            {
-                                val vp = activeVideoPlayer
-                                if (vp != null) {
-                                    val next = !vp.isPlaying
-                                    vp.playWhenReady = next
-                                    if (next) {
-                                        if (vp.playbackState == androidx.media3.common.Player.STATE_IDLE) vp.prepare()
-                                        vp.play()
-                                    } else {
-                                        vp.pause()
-                                    }
-                                    videoIsPlaying = next
-                                    videoStartPlaying = next
-                                } else {
-                                    videoStartPlaying = !videoStartPlaying
-                                }
-                            }
-                        } else null,
                         onShowLyrics = { showLyrics = true },
                         onShowQueue = { showQueue = true },
                         onShowVolume = { showVolume = true },
@@ -756,21 +638,6 @@ private fun PlayerMainContent(
     lyricsPreviewEnabled: Boolean,
     actions: AppActions,
     accent: Color,
-    mediaMode: PlayerMediaMode,
-    videoUrl: String?,
-    videoAudioUrl: String?,
-    videoFallbackMuxedUrl: String?,
-    videoLoading: Boolean,
-    videoError: String?,
-    videoStartPosMs: Long,
-    videoStartPlaying: Boolean,
-    onVideoPlayerCreated: (ExoPlayer) -> Unit,
-    onVideoStateTick: (Long, Long, Boolean) -> Unit,
-    onVideoError: (String) -> Unit,
-    onSwitchToMusic: () -> Unit,
-    onOpenExternalVideo: () -> Unit,
-    onSeekOverride: ((Long) -> Unit)?,
-    onTogglePlayOverride: (() -> Unit)?,
     onShowLyrics: () -> Unit,
     onShowQueue: () -> Unit,
     onShowVolume: () -> Unit,
@@ -792,35 +659,16 @@ private fun PlayerMainContent(
                     .then(artworkSwipeModifier),
                 contentAlignment = Alignment.Center,
             ) {
-                if (mediaMode == PlayerMediaMode.VIDEO) {
-                    NowPlayingVideoSurface(
-                        videoUrl = videoUrl,
-                        audioUrl = videoAudioUrl,
-                        fallbackMuxedUrl = videoFallbackMuxedUrl,
-                        loading = videoLoading,
-                        error = videoError,
-                        initialPositionMs = videoStartPosMs,
-                        initialPlaying = videoStartPlaying,
-                        volume = if (state.muted) 0f else state.volume,
-                        onPlayerCreated = onVideoPlayerCreated,
-                        onStateTick = onVideoStateTick,
-                        onTogglePlay = { onTogglePlayOverride?.invoke() },
-                        onPlaybackError = onVideoError,
-                        onSwitchToMusic = onSwitchToMusic,
-                        onOpenExternal = onOpenExternalVideo,
-                    )
-                } else {
-                    val side = minOf(maxWidth, maxHeight)
-                    MotionCanvas(
-                        url = cover,
-                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
-                        accent = accent,
-                        modifier = Modifier
-                            .size(side)
-                            .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                        cornerRadius = 28.dp,
-                    )
-                }
+                val side = minOf(maxWidth, maxHeight)
+                MotionCanvas(
+                    url = cover,
+                    fallbackUrl = track?.thumbnailUrl ?: Artwork.songArt(track?.thumbnailUrl),
+                    accent = accent,
+                    modifier = Modifier
+                        .size(side)
+                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
+                    cornerRadius = 28.dp,
+                )
             }
             if (lyricsPreviewEnabled) {
                 LyricsPreview(
@@ -838,8 +686,6 @@ private fun PlayerMainContent(
                 track = track,
                 actions = actions,
                 accent = accent,
-                onSeekOverride = onSeekOverride,
-                onTogglePlayOverride = onTogglePlayOverride,
                 onShowLyrics = onShowLyrics,
                 onShowVolume = onShowVolume,
                 modifier = Modifier
@@ -863,35 +709,16 @@ private fun PlayerMainContent(
                     .then(artworkSwipeModifier),
                 contentAlignment = Alignment.Center,
             ) {
-                if (mediaMode == PlayerMediaMode.VIDEO) {
-                    NowPlayingVideoSurface(
-                        videoUrl = videoUrl,
-                        audioUrl = videoAudioUrl,
-                        fallbackMuxedUrl = videoFallbackMuxedUrl,
-                        loading = videoLoading,
-                        error = videoError,
-                        initialPositionMs = videoStartPosMs,
-                        initialPlaying = videoStartPlaying,
-                        volume = if (state.muted) 0f else state.volume,
-                        onPlayerCreated = onVideoPlayerCreated,
-                        onStateTick = onVideoStateTick,
-                        onTogglePlay = { onTogglePlayOverride?.invoke() },
-                        onPlaybackError = onVideoError,
-                        onSwitchToMusic = onSwitchToMusic,
-                        onOpenExternal = onOpenExternalVideo,
-                    )
-                } else {
-                    val side = minOf(maxWidth, maxHeight)
-                    MotionCanvas(
-                        url = cover,
-                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
-                        accent = accent,
-                        modifier = Modifier
-                            .size(side)
-                            .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                        cornerRadius = 28.dp,
-                    )
-                }
+                val side = minOf(maxWidth, maxHeight)
+                MotionCanvas(
+                    url = cover,
+                    fallbackUrl = track?.thumbnailUrl ?: Artwork.songArt(track?.thumbnailUrl),
+                    accent = accent,
+                    modifier = Modifier
+                        .size(side)
+                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
+                    cornerRadius = 28.dp,
+                )
             }
             if (lyricsPreviewEnabled) {
                 LyricsPreview(
@@ -907,8 +734,6 @@ private fun PlayerMainContent(
                 track = track,
                 actions = actions,
                 accent = accent,
-                onSeekOverride = onSeekOverride,
-                onTogglePlayOverride = onTogglePlayOverride,
                 onShowLyrics = onShowLyrics,
                 onShowVolume = onShowVolume,
             )
@@ -1506,20 +1331,37 @@ private fun LyricsView(
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onFeedback: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
-    // Tapping a line seeks; it must not paint the rectangular ripple that a
-    // full-width text row would show.
     val tapInteraction = remember { MutableInteractionSource() }
     val currentIndex = lyrics?.lines?.indexOfLast { it.timeMs <= positionMs } ?: -1
-    // Jump straight to the current line when the view opens (or after a seek);
-    // only later line changes animate. Scrolling must also follow the position
-    // while paused, otherwise a manual seek leaves the old line highlighted.
     var centered by remember(lyrics) { mutableStateOf(false) }
 
-    LaunchedEffect(lyrics, currentIndex) {
-        if (currentIndex < 0) return@LaunchedEffect
+    var pickerMode by remember(trackTitle, lyrics) { mutableStateOf(false) }
+    var selectedIndices by remember(trackTitle, lyrics) { mutableStateOf(emptySet<Int>()) }
+    var showShareLyricsSheet by remember { mutableStateOf(false) }
+
+    val selectableLines: List<String> = remember(lyrics, trackTitle, trackArtist) {
+        when {
+            lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty() ->
+                lyrics.lines.map { it.text.ifBlank { "♪" } }
+            lyrics != null && !lyrics.plain.isNullOrBlank() ->
+                lyrics.plain.lines().map { it.trim() }.filter { it.isNotBlank() }
+            else -> listOf(
+                "Turn up the night, let the rhythm take hold",
+                "Every beat echoing stories untold",
+                "Lost in the melody, floating through space",
+                "Chasing the sound at our own steady pace",
+                "Lights on the ceiling, the bass in the floor",
+                "Playing \"${trackTitle.ifBlank { "this song" }}\" forevermore",
+            )
+        }
+    }
+
+    LaunchedEffect(lyrics, currentIndex, pickerMode) {
+        if (pickerMode || currentIndex < 0) return@LaunchedEffect
         val target = (currentIndex - 2).coerceAtLeast(0)
         if (centered) {
             listState.animateScrollToItem(target)
@@ -1560,10 +1402,10 @@ private fun LyricsView(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "LYRICS",
+                    text = if (pickerMode) "PICK UP TO 4 LINES" else "LYRICS",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (pickerMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.6.sp,
                 )
                 Text(
@@ -1573,14 +1415,84 @@ private fun LyricsView(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
                 )
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    pickerMode = !pickerMode
+                    if (!pickerMode) selectedIndices = emptySet()
+                },
+                shape = CircleShape,
+                color = if (pickerMode) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                },
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (pickerMode) Icons.Filled.Close else Icons.Filled.Share,
+                        contentDescription = if (pickerMode) "Cancel lyric selection" else "Select lyrics to share",
+                        tint = if (pickerMode) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
-                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                loading && !pickerMode -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                pickerMode -> LazyColumn(
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(selectableLines.size) { index ->
+                        val lineText = selectableLines[index]
+                        val selected = index in selectedIndices
+                        val bg = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                        }
+                        val fg = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                        }
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedIndices = if (selected) {
+                                    selectedIndices - index
+                                } else if (selectedIndices.size < 4) {
+                                    selectedIndices + index
+                                } else {
+                                    onFeedback("You can select up to 4 lines")
+                                    selectedIndices
+                                }
+                            },
+                            shape = RoundedCornerShape(18.dp),
+                            color = bg,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = lineText,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = fg,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
                 }
 
                 lyrics == null || lyrics.isEmpty -> Box(
@@ -1641,6 +1553,45 @@ private fun LyricsView(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
                             lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
+                        )
+                    }
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = pickerMode && selectedIndices.isNotEmpty(),
+                enter = fadeIn() + androidx.compose.animation.scaleIn(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    initialScale = 0.85f,
+                ),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
+            ) {
+                Surface(
+                    onClick = { showShareLyricsSheet = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Share Lyrics (${selectedIndices.size}/4)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
                 }
@@ -1723,6 +1674,18 @@ private fun LyricsView(
         }
 
         Spacer(Modifier.height(6.dp))
+        }
+
+        if (showShareLyricsSheet && selectedIndices.isNotEmpty()) {
+            val chosen = selectedIndices.sorted().mapNotNull { selectableLines.getOrNull(it) }
+            ShareLyricsStorySheet(
+                trackTitle = trackTitle,
+                trackArtist = trackArtist,
+                artworkUrl = artworkUrl,
+                selectedLines = chosen,
+                onDismiss = { showShareLyricsSheet = false },
+                onFeedback = onFeedback,
+            )
         }
     }
 }

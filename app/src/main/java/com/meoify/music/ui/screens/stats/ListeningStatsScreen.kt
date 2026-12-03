@@ -117,7 +117,7 @@ fun ListeningStatsScreen() {
         ListeningStatsEngine.compute(
             events = library.listeningHistory,
             recentFallback = library.recent,
-            likedFallback = library.liked,
+            likedFallback = emptyList(),
             range = selectedRange,
             sort = selectedSort,
         )
@@ -220,12 +220,20 @@ fun ListeningStatsScreen() {
                             title = "Recent listening activity",
                             subtitle = "Now playing & your YouTube Music history.",
                         )
-                        IconButton(onClick = { ytHistoryRefreshTick++ }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh recent activity",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+                        Surface(
+                            onClick = { ytHistoryRefreshTick++ },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh recent activity",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }

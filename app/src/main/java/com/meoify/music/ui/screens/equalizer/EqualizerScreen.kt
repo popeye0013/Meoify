@@ -118,9 +118,22 @@ fun EqualizerScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            Surface(
+                onClick = onBack,
+                shape = CircleShape,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Spatial & EQ",
@@ -157,11 +170,24 @@ fun EqualizerScreen(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
-            IconButton(onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                engine.reset()
-            }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Reset DSP")
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    engine.reset()
+                },
+                shape = CircleShape,
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Reset DSP",
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 
@@ -241,12 +267,24 @@ fun EqualizerScreen(
                                 color = scheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                            text = "${if (eqState.preAmpDb >= 0) "+" else ""}${"%.1f".format(eqState.preAmpDb)} dB",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Black,
-                            color = scheme.primary,
-                        )
+                        val preAmpRounded = (eqState.preAmpDb * 10f).roundToInt() / 10f
+                        val preAmpLabel = when {
+                            preAmpRounded > 0f -> "+${"%.1f".format(preAmpRounded)} dB"
+                            preAmpRounded < 0f -> "${"%.1f".format(preAmpRounded)} dB"
+                            else -> "0.0 dB"
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = scheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = preAmpLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
                     }
 
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -306,14 +344,22 @@ fun EqualizerScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            val preAmpRounded = (eqState.preAmpDb * 10f).roundToInt() / 10f
+                            val preAmpText = when {
+                                preAmpRounded > 0f -> "+${"%.1f".format(preAmpRounded)} dB"
+                                preAmpRounded < 0f -> "${"%.1f".format(preAmpRounded)} dB"
+                                else -> "0.0 dB"
+                            }
                             Text(
-                                text = "Pre-Amp (${"%.1f".format(eqState.preAmpDb)} dB)",
+                                text = "Pre-Amp ($preAmpText)",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Slider(
                                 value = eqState.preAmpDb,
-                                onValueChange = { engine.setPreAmp(it) },
+                                onValueChange = { raw ->
+                                    engine.setPreAmp(if (kotlin.math.abs(raw) < 0.25f) 0f else raw)
+                                },
                                 valueRange = -12f..12f,
                             )
                         }
@@ -790,8 +836,9 @@ private fun EqBandColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(56.dp),
     ) {
+        val roundedGain = animatedDb.roundToInt()
         Text(
-            text = "${if (animatedDb >= 0f) "+" else ""}${animatedDb.roundToInt()}",
+            text = if (roundedGain > 0) "+$roundedGain" else "$roundedGain",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,

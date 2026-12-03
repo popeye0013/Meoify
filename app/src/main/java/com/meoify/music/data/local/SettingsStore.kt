@@ -67,6 +67,10 @@ class SettingsStore(private val context: Context) {
         val blurPlayerBackground = booleanPreferencesKey("blur_player_background")
         val blurPlayerExpansion = booleanPreferencesKey("blur_player_expansion")
         val blurLyricsScreen = booleanPreferencesKey("blur_lyrics_screen")
+        val blurMiniPlayer = booleanPreferencesKey("blur_mini_player")
+        val blurNavBar = booleanPreferencesKey("blur_nav_bar")
+        val blurSheetsAndDialogs = booleanPreferencesKey("blur_sheets_and_dialogs")
+        val blurIntensity = intPreferencesKey("blur_intensity")
         val transparentNavBar = booleanPreferencesKey("transparent_nav_bar")
         val navBarTransparency = intPreferencesKey("nav_bar_transparency")
         val highRefreshRate = booleanPreferencesKey("high_refresh_rate")
@@ -114,8 +118,12 @@ class SettingsStore(private val context: Context) {
                 blurPlayerBackground = prefs[Keys.blurPlayerBackground] ?: false,
                 blurPlayerExpansion = prefs[Keys.blurPlayerExpansion] ?: false,
                 blurLyricsScreen = prefs[Keys.blurLyricsScreen] ?: false,
+                blurMiniPlayer = prefs[Keys.blurMiniPlayer] ?: false,
+                blurNavBar = prefs[Keys.blurNavBar] ?: false,
+                blurSheetsAndDialogs = prefs[Keys.blurSheetsAndDialogs] ?: false,
+                blurIntensity = (prefs[Keys.blurIntensity] ?: 36).coerceIn(12, 60),
                 transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
-                navBarTransparency = (prefs[Keys.navBarTransparency] ?: 95).coerceIn(0, 100),
+                navBarTransparency = (prefs[Keys.navBarTransparency] ?: 90).coerceIn(0, 100),
                 highRefreshRate = prefs[Keys.highRefreshRate] ?: true,
                 showCollage = prefs[Keys.showCollage] ?: true,
                 hapticsEnabled = prefs[Keys.hapticsEnabled] ?: true,
@@ -185,6 +193,22 @@ class SettingsStore(private val context: Context) {
 
     fun setBlurLyricsScreen(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.blurLyricsScreen] = enabled }
+    }
+
+    fun setBlurMiniPlayer(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurMiniPlayer] = enabled }
+    }
+
+    fun setBlurNavBar(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurNavBar] = enabled }
+    }
+
+    fun setBlurSheetsAndDialogs(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurSheetsAndDialogs] = enabled }
+    }
+
+    fun setBlurIntensity(intensity: Int) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurIntensity] = intensity.coerceIn(12, 60) }
     }
 
     fun setTransparentNavBar(enabled: Boolean) = scope.launch {

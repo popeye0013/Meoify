@@ -282,9 +282,11 @@ fun MeoifyScaffold(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        val blurExpansion = showPlayer && settings.blurPlayerExpansion
+        val blurExpansion = (showPlayer && settings.blurPlayerExpansion) ||
+            (settings.blurSheetsAndDialogs && (trackMenuTrack != null || addToPlaylistTrack != null || showCreatePlaylist))
+        val blurRadius = (settings.blurIntensity * 0.5f).coerceIn(6f, 32f).dp
         Scaffold(
-            modifier = Modifier.then(if (blurExpansion) Modifier.blur(18.dp) else Modifier),
+            modifier = Modifier.then(if (blurExpansion) Modifier.blur(blurRadius) else Modifier),
             containerColor = MaterialTheme.colorScheme.background,
             // Detail pages draw their own header behind the status bar so the
             // artwork colour reaches the top edge instead of leaving a strip.
@@ -669,12 +671,20 @@ private fun MeoifyNavigationBar(
         if (smoothCorners) SmoothCornerShape(28.dp) else CircleShape
     }
     val settings = com.meoify.music.ui.navigation.LocalSettings.current
-    val transparent = settings.transparentNavBar
-    val navAlpha = (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    val transparent = settings.transparentNavBar || settings.blurNavBar
+    val navAlpha = if (settings.blurNavBar) {
+        0.58f
+    } else {
+        (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    }
+    val glassBorder = if (settings.blurNavBar) {
+        androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.14f))
+    } else null
     Surface(
         color = if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
         shape = capsuleShape,
-        tonalElevation = if (transparent) 0.dp else 3.dp,
+        border = glassBorder,
+        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else if (settings.blurNavBar) 8.dp else 3.dp,
         shadowElevation = if (transparent) 0.dp else 6.dp,
         modifier = Modifier,
     ) {
@@ -795,8 +805,15 @@ private fun SearchNavigationButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val settings = com.meoify.music.ui.navigation.LocalSettings.current
-    val transparent = settings.transparentNavBar
-    val navAlpha = (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    val transparent = settings.transparentNavBar || settings.blurNavBar
+    val navAlpha = if (settings.blurNavBar) {
+        0.58f
+    } else {
+        (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
+    }
+    val glassBorder = if (settings.blurNavBar && !selected) {
+        androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.14f))
+    } else null
     val containerColor by animateColorAsState(
         targetValue = if (selected) colors.primary else if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
         animationSpec = tween(200),
@@ -814,7 +831,8 @@ private fun SearchNavigationButton(
         onClick = onClick,
         color = containerColor,
         shape = buttonShape,
-        tonalElevation = if (transparent) 0.dp else 3.dp,
+        border = glassBorder,
+        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else if (settings.blurNavBar) 8.dp else 3.dp,
         shadowElevation = if (transparent) 0.dp else 6.dp,
         modifier = Modifier.size(56.dp),
     ) {

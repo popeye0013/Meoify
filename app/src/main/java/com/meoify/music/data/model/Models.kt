@@ -260,10 +260,15 @@ data class AppSettings(
     val blurPlayerBackground: Boolean = false,
     val blurPlayerExpansion: Boolean = false,
     val blurLyricsScreen: Boolean = false,
+    val blurMiniPlayer: Boolean = false,
+    val blurNavBar: Boolean = false,
+    val blurSheetsAndDialogs: Boolean = false,
+    /** Blur intensity radius in dp (12..60). */
+    val blurIntensity: Int = 36,
     /** Makes navigation bar and mini player translucent. */
     val transparentNavBar: Boolean = true,
     /** Transparency amount for nav/mini player when enabled (0..100). */
-    val navBarTransparency: Int = 95,
+    val navBarTransparency: Int = 90,
     /** Requests the display's highest supported refresh rate while the app is open. */
     val highRefreshRate: Boolean = true,
     /** Shows the shape collage on Home. */

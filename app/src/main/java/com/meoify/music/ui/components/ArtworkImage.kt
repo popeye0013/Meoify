@@ -17,9 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.meoify.music.R
 import com.meoify.music.data.remote.Artwork
 
@@ -29,7 +34,8 @@ import com.meoify.music.data.remote.Artwork
  * Video stills can be served at several sizes; this tries the largest one and
  * quietly drops to the size YouTube always generates if it is missing, so
  * artwork is never blurry when a big frame exists and never blank when it does
- * not. When no artwork is available, the Meoify logo is shown instead.
+ * not. While a new track image is loading, any cached fallback thumbnail or
+ * the Meoify placeholder stays visible so skipping never flashes blank.
  */
 @Composable
 fun ArtworkImage(
@@ -39,25 +45,54 @@ fun ArtworkImage(
     contentScale: ContentScale = ContentScale.Crop,
     fallbackUrl: String? = null,
 ) {
+    val context = LocalContext.current
     val candidates = remember(url, fallbackUrl) {
-        (Artwork.candidates(url) + Artwork.candidates(fallbackUrl)).distinct()
+        (Artwork.candidates(url) + Artwork.candidates(fallbackUrl) + listOfNotNull(fallbackUrl, url))
+            .filter { it.isNotBlank() }
+            .distinct()
     }
-    var index by remember(url, fallbackUrl) { mutableIntStateOf(0) }
-    var exhausted by remember(url, fallbackUrl) { mutableStateOf(false) }
+    var index by remember(candidates) { mutableIntStateOf(0) }
+    var exhausted by remember(candidates) { mutableStateOf(false) }
     val model = candidates.getOrNull(index)
     if (model == null || exhausted) {
         MissingArtwork(modifier = modifier)
         return
     }
-    AsyncImage(
-        model = model,
-        contentDescription = contentDescription,
-        contentScale = contentScale,
-        modifier = modifier,
+
+    val request = remember(context, model) {
+        ImageRequest.Builder(context)
+            .data(model)
+            .crossfade(180)
+            .build()
+    }
+    val painter = rememberAsyncImagePainter(
+        model = request,
         onError = {
             if (index < candidates.lastIndex) index++ else exhausted = true
         },
     )
+    val isLoading = painter.state.value is AsyncImagePainter.State.Loading
+
+    Box(modifier = modifier) {
+        if (isLoading) {
+            if (!fallbackUrl.isNullOrBlank() && fallbackUrl != model) {
+                AsyncImage(
+                    model = fallbackUrl,
+                    contentDescription = null,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                MissingArtwork(modifier = Modifier.fillMaxSize())
+            }
+        }
+        Image(
+            painter = painter,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable

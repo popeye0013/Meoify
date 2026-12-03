@@ -72,6 +72,8 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
@@ -144,7 +146,6 @@ import com.meoify.music.data.model.DeveloperInfo
 import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
-import com.meoify.music.data.model.VideoQuality
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.AudioQualitySheet
 import com.meoify.music.ui.components.ChangelogSheet
@@ -219,7 +220,6 @@ fun SettingsScreen(
     var editProfile by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
-    var showVideoQualitySheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -315,7 +315,7 @@ fun SettingsScreen(
     val appearanceKeys = arrayOf(
         "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
-        "smooth corners", "blur settings", "blur", "high refresh rate",
+        "smooth corners", "liquid glass", "glass", "blur", "high refresh rate",
         "refresh", "show collage", "collage", "haptic feedback", "haptics",
     )
     val playbackKeys = arrayOf(
@@ -608,8 +608,8 @@ fun SettingsScreen(
                         )
                         ActionRow(
                             icon = Icons.Filled.BlurOn,
-                            title = "Blur Settings",
-                            subtitle = "Configure blur effects for player, sheets, cards, and lyrics",
+                            title = "Liquid glass (BETA)",
+                            subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
                             onClick = { showBlurSettingsDialog = true },
                         )
                         ToggleRow(
@@ -622,7 +622,7 @@ fun SettingsScreen(
                         ToggleRow(
                             icon = Icons.Filled.GridView,
                             title = "Show Collage",
-                            subtitle = "Display the shape collage in Your Mix on Home",
+                            subtitle = "Display the shape collage in Recently played on Home",
                             checked = settings.showCollage,
                             onCheckedChange = { app.container.settings.setShowCollage(it) },
                         )
@@ -640,24 +640,6 @@ fun SettingsScreen(
                             checked = settings.pureBlack,
                             onCheckedChange = { app.container.settings.setPureBlack(it) },
                         )
-                        ToggleRow(
-                            icon = Icons.Filled.VisibilityOff,
-                            title = "Transparent navigation bar",
-                            subtitle = "Make the navigation bar and mini player translucent",
-                            checked = settings.transparentNavBar,
-                            onCheckedChange = { app.container.settings.setTransparentNavBar(it) },
-                        )
-                        if (settings.transparentNavBar) {
-                            Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                                Text("Navigation bar transparency", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text("${settings.navBarTransparency}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Slider(
-                                    value = settings.navBarTransparency.toFloat(),
-                                    onValueChange = { app.container.settings.setNavBarTransparency(it.roundToInt()) },
-                                    valueRange = 20f..100f,
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -706,46 +688,6 @@ fun SettingsScreen(
                             Icon(
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "Change audio quality",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    SettingsInnerCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { showVideoQualitySheet = true }
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.Videocam)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Video quality",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = settings.videoQuality.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = settings.videoQuality.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Change video quality",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1247,17 +1189,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showVideoQualitySheet) {
-        VideoQualitySheet(
-            quality = settings.videoQuality,
-            onSelect = { quality ->
-                app.container.settings.setVideoQuality(quality)
-                showVideoQualitySheet = false
-            },
-            onDismiss = { showVideoQualitySheet = false },
-        )
-    }
-
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
@@ -1425,87 +1356,202 @@ fun SettingsScreen(
     }
 
     if (showBlurSettingsDialog) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showBlurSettingsDialog = false },
-            title = { Text("Blur Settings") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ToggleRow(
-                        icon = Icons.Filled.Album,
-                        title = "Now Playing Background Blur",
-                        subtitle = "Use a blurred representation of album art behind the player controls.",
-                        checked = settings.blurPlayerBackground,
-                        onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
-                    )
-                    ToggleRow(
-                        icon = Icons.Filled.OpenInFull,
-                        title = "Player Expansion Blur",
-                        subtitle = "Apply a progressive blur to the app content when opening the player.",
-                        checked = settings.blurPlayerExpansion,
-                        onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
-                    )
-                    ToggleRow(
-                        icon = Icons.Filled.Lyrics,
-                        title = "Lyrics Screen Blur",
-                        subtitle = "Apply album art blur background to the lyrics screen.",
-                        checked = settings.blurLyricsScreen,
-                        onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
-                    )
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Liquid glass (BETA)",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Experimental frosted glass and blur effects across Meoify",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                ToggleRow(
+                    icon = Icons.Filled.Album,
+                    title = "Now Playing Background",
+                    subtitle = "Blurred album art behind the player controls.",
+                    checked = settings.blurPlayerBackground,
+                    onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
+                )
+                ToggleRow(
+                    icon = Icons.Filled.OpenInFull,
+                    title = "Player Expansion",
+                    subtitle = "Progressive blur over app content when opening the player.",
+                    checked = settings.blurPlayerExpansion,
+                    onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
+                )
+                ToggleRow(
+                    icon = Icons.Filled.Lyrics,
+                    title = "Lyrics Screen",
+                    subtitle = "Album art blur background on the lyrics screen.",
+                    checked = settings.blurLyricsScreen,
+                    onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
+                )
+                ToggleRow(
+                    icon = Icons.Filled.MusicNote,
+                    title = "Mini Player",
+                    subtitle = "Frosted album art blur behind the floating mini player.",
+                    checked = settings.blurMiniPlayer,
+                    onCheckedChange = { app.container.settings.setBlurMiniPlayer(it) },
+                )
+                ToggleRow(
+                    icon = Icons.Filled.BlurOn,
+                    title = "Navigation Bar",
+                    subtitle = "Frosted translucent glass effect on the bottom navigation bar.",
+                    checked = settings.blurNavBar,
+                    onCheckedChange = { app.container.settings.setBlurNavBar(it) },
+                )
+                ToggleRow(
+                    icon = Icons.Filled.Layers,
+                    title = "Sheets & Popups",
+                    subtitle = "Blur background content when track menus or sheets open.",
+                    checked = settings.blurSheetsAndDialogs,
+                    onCheckedChange = { app.container.settings.setBlurSheetsAndDialogs(it) },
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Glass Intensity · ${settings.blurIntensity}dp",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Slider(
+                    value = settings.blurIntensity.toFloat(),
+                    onValueChange = { app.container.settings.setBlurIntensity(it.toInt()) },
+                    valueRange = 12f..60f,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            app.container.settings.setBlurPlayerBackground(false)
+                            app.container.settings.setBlurPlayerExpansion(false)
+                            app.container.settings.setBlurLyricsScreen(false)
+                            app.container.settings.setBlurMiniPlayer(false)
+                            app.container.settings.setBlurNavBar(false)
+                            app.container.settings.setBlurSheetsAndDialogs(false)
+                            app.container.settings.setBlurIntensity(36)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Reset") }
+                    Button(
+                        onClick = { showBlurSettingsDialog = false },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Done") }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showBlurSettingsDialog = false }) { Text("Done") } },
-        )
+            }
+        }
     }
 
     if (showThemePresetDialog) {
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showThemePresetDialog = false },
-            title = { Text("Theme Preset") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    ThemePreset.entries.forEach { preset ->
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Theme Preset",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose a color palette for Meoify",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                ThemePreset.entries.forEach { preset ->
+                    val selected = settings.themePreset == preset
+                    Surface(
+                        onClick = {
+                            app.container.settings.setThemePreset(preset)
+                            showThemePresetDialog = false
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    app.container.settings.setThemePreset(preset)
-                                    showThemePresetDialog = false
-                                }
-                                .padding(vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(
-                                selected = settings.themePreset == preset,
-                                onClick = {
-                                    app.container.settings.setThemePreset(preset)
-                                    showThemePresetDialog = false
-                                },
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        preset.seedArgb?.let { Color(it.toInt()) }
+                                            ?: MaterialTheme.colorScheme.primary,
+                                    ),
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Column {
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = preset.label,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = preset.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "Selected",
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showThemePresetDialog = false }) { Text("Close") }
-            },
-        )
+            }
+        }
     }
 
 }
@@ -2144,87 +2190,6 @@ private fun ActionRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VideoQualitySheet(
-    quality: VideoQuality,
-    onSelect: (VideoQuality) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "Video quality",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                text = "Choose preferred resolution when switching to Video in Now Playing",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(4.dp))
-            VideoQuality.entries.forEach { option ->
-                val selected = option == quality
-                Surface(
-                    onClick = { onSelect(option) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = option.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            Text(
-                                text = option.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+
 
 

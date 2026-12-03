@@ -4,7 +4,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -82,6 +85,10 @@ class PlaybackService : MediaSessionService() {
 
     /** Stops the service a moment after playback pauses in the background. */
     private var idleStopJob: Job? = null
+
+    /** Keeps CPU & Wi-Fi awake while streaming with the screen off. */
+    private var cpuWakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     private val likeCommand = SessionCommand(ACTION_TOGGLE_LIKE, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
@@ -212,7 +219,9 @@ class PlaybackService : MediaSessionService() {
                 refreshMediaButtons()
                 if (isPlaying) {
                     idleStopJob?.cancel()
+                    acquirePlaybackLocks()
                 } else {
+                    releasePlaybackLocks()
                     scheduleIdleStop()
                 }
             }
@@ -336,6 +345,11 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_STICKY
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -373,6 +387,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        releasePlaybackLocks()
         crossfade?.dispose()
         crossfade = null
         settingsJob?.cancel()
@@ -443,6 +458,42 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun acquirePlaybackLocks() {
+        if (cpuWakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Meoify:PlaybackWakeLock").apply {
+                setReferenceCounted(false)
+            }
+        }
+        if (cpuWakeLock?.isHeld == false) {
+            runCatching { cpuWakeLock?.acquire(60 * 60 * 1000L) }
+        }
+        if (wifiLock == null) {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm.createWifiLock(mode, "Meoify:PlaybackWifiLock").apply {
+                setReferenceCounted(false)
+            }
+        }
+        if (wifiLock?.isHeld == false) {
+            runCatching { wifiLock?.acquire() }
+        }
+    }
+
+    private fun releasePlaybackLocks() {
+        if (cpuWakeLock?.isHeld == true) {
+            runCatching { cpuWakeLock?.release() }
+        }
+        if (wifiLock?.isHeld == true) {
+            runCatching { wifiLock?.release() }
+        }
+    }
+
     private fun toggleLike() {
         val track = currentTrack() ?: return
         val wasLiked = track.id in likedIds
@@ -474,8 +525,8 @@ class PlaybackService : MediaSessionService() {
         const val ACTION_SET_AUDIO_DEVICE = "com.meoify.music.action.SET_AUDIO_DEVICE"
         const val EXTRA_AUDIO_DEVICE_ID = "com.meoify.music.extra.AUDIO_DEVICE_ID"
 
-        /** Grace period before a background pause tears the service down. */
-        const val IDLE_STOP_DELAY_MS = 5_000L
+        /** Grace period before a background pause tears the service down (10 minutes). */
+        const val IDLE_STOP_DELAY_MS = 10 * 60_000L
     }
 }
 

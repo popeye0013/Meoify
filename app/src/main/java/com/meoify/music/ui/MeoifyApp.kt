@@ -475,7 +475,11 @@ fun MeoifyApp(
                 if (!open) returnToSettingsFromDownloads = false
             },
             onDetailDismissed = { destination ->
-                if (destination is Destination.Downloads || destination is Destination.DownloadQueue) {
+                if (
+                    destination is Destination.Downloads ||
+                    destination is Destination.DownloadQueue ||
+                    destination is Destination.Equalizer
+                ) {
                     if (returnToSettingsFromDownloads) settingsOpen = true
                     returnToSettingsFromDownloads = false
                 }

@@ -250,14 +250,21 @@ private fun SearchHeader(
                 .weight(1f)
                 .focusRequester(focusRequester),
         )
-        Spacer(Modifier.width(6.dp))
-        IconButton(onClick = onVoice) {
-            Icon(
-                Icons.Filled.Mic,
-                contentDescription = "Search by voice",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(24.dp),
-            )
+        Spacer(Modifier.width(10.dp))
+        Surface(
+            onClick = onVoice,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.size(46.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Filled.Mic,
+                    contentDescription = "Search by voice",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

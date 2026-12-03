@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -129,7 +130,24 @@ fun MiniPlayer(onOpen: () -> Unit) {
             // (and, on detail pages, above the system navigation bar).
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
     ) {
-        Column {
+        Box {
+            if (settings.blurMiniPlayer && !cover.isNullOrBlank()) {
+                ArtworkImage(
+                    url = cover,
+                    fallbackUrl = Artwork.songArt(track.thumbnailUrl),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .blur((settings.blurIntensity * 0.65f).coerceIn(8f, 40f).dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(container.copy(alpha = 0.72f)),
+                )
+            }
+            Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -264,6 +282,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 color = colors.onPrimaryContainer,
                 trackColor = colors.onPrimaryContainer.copy(alpha = 0.16f),
             )
+        }
         }
     }
 }

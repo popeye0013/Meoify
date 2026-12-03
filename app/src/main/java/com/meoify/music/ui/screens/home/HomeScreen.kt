@@ -226,8 +226,9 @@ fun HomeScreen() {
                     if (settings.showCollage && quickTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
-                                title = "Your Mix",
+                                title = "Recently played",
                                 subtitle = "A collage from your recent picks",
+                                pillStyle = true,
                             )
                         }
                         item {
@@ -237,7 +238,7 @@ fun HomeScreen() {
                                     actions.playTracks(
                                         quickTracks,
                                         quickTracks.indexOf(track).coerceAtLeast(0),
-                                        "Your Mix",
+                                        "Recently played",
                                     )
                                 },
                             )
@@ -247,11 +248,13 @@ fun HomeScreen() {
                     if (quickTracks.isNotEmpty() && !settings.showCollage) {
                         item {
                             SectionHeader(
-                                title = "Your Mix",
+                                title = "Recently played",
+                                subtitle = "Pick up where you left off",
                                 actionLabel = "Play all",
                                 onAction = {
-                                    actions.playTracks(quickTracks, 0, "Your Mix")
+                                    actions.playTracks(quickTracks, 0, "Recently played")
                                 },
+                                pillStyle = true,
                             )
                         }
                         item {
@@ -259,7 +262,7 @@ fun HomeScreen() {
                                 tracks = quickTracks,
                                 currentTrackId = currentTrackId,
                                 onPlay = { track ->
-                                    actions.playTracks(quickTracks, quickTracks.indexOf(track), "Your Mix")
+                                    actions.playTracks(quickTracks, quickTracks.indexOf(track), "Recently played")
                                 },
                             )
                         }
@@ -282,6 +285,8 @@ fun HomeScreen() {
                                 subtitle = "Trending songs worth playing now",
                                 actionLabel = "See all",
                                 onAction = { actions.search("trending music") },
+                                pillStyle = true,
+                                topGap = 10.dp,
                             )
                         }
                         item {
@@ -297,7 +302,14 @@ fun HomeScreen() {
                     }
 
                     if (madeForYou.isNotEmpty()) {
-                        item { SectionHeader(title = "Made for you") }
+                        item {
+                            SectionHeader(
+                                title = "Made for you",
+                                subtitle = "Playlists tailored to your taste",
+                                pillStyle = true,
+                                topGap = 10.dp,
+                            )
+                        }
                         item {
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -320,6 +332,8 @@ fun HomeScreen() {
                                 subtitle = "What everyone is playing",
                                 actionLabel = "See all",
                                 onAction = { actions.search("trending music") },
+                                pillStyle = true,
+                                topGap = 10.dp,
                             )
                         }
                         items(
@@ -356,6 +370,8 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "New releases",
                                 subtitle = "Fresh albums from the catalogue",
+                                pillStyle = true,
+                                topGap = 10.dp,
                             )
                         }
                         item {
@@ -432,46 +448,49 @@ private fun openCard(card: MediaCardModel, actions: com.meoify.music.ui.navigati
     }
 }
 
-private data class CollageTile(
-    val alignment: Alignment,
-    val x: androidx.compose.ui.unit.Dp,
-    val y: androidx.compose.ui.unit.Dp,
-    val size: androidx.compose.ui.unit.Dp,
-    val shape: Shape,
-)
-
-/** Shape collage built from the songs a person plays most. */
+/** Shape collage built from the songs a person plays most (3x2 organic shape grid, zero gaps). */
 @Composable
 private fun HomeCollage(
     tracks: List<Track>,
     onPlay: (Track) -> Unit,
 ) {
-    val tiles = listOf(
-        CollageTile(Alignment.TopStart, 18.dp, 2.dp, 104.dp, CircleShape),
-        CollageTile(Alignment.TopCenter, (-8).dp, 16.dp, 112.dp, RoundedCornerShape(32.dp)),
-        CollageTile(Alignment.TopEnd, (-10).dp, 0.dp, 100.dp, CircleShape),
-        CollageTile(Alignment.BottomStart, (-6).dp, (-2).dp, 112.dp, RoundedCornerShape(30.dp)),
-        CollageTile(Alignment.BottomCenter, 6.dp, (-14).dp, 104.dp, CircleShape),
-        CollageTile(Alignment.BottomEnd, 14.dp, (-6).dp, 116.dp, RoundedCornerShape(28.dp)),
-    )
-    Box(
+    val items = tracks.take(6)
+    if (items.isEmpty()) return
+    val rows = items.chunked(3)
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(224.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        tiles.forEachIndexed { index, tile ->
-            val track = tracks.getOrNull(index) ?: return@forEachIndexed
-            ArtworkImage(
-                url = track.thumbnailUrl,
-                contentDescription = "Play ${track.title}",
-                modifier = Modifier
-                    .align(tile.alignment)
-                    .offset(tile.x, tile.y)
-                    .size(tile.size)
-                    .clip(tile.shape)
-                    .clickable { onPlay(track) },
-            )
+        rows.forEachIndexed { rowIdx, rowTracks ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowTracks.forEachIndexed { colIdx, track ->
+                    val globalIdx = rowIdx * 3 + colIdx
+                    val shape = when (globalIdx) {
+                        0, 2, 4 -> CircleShape
+                        1 -> RoundedCornerShape(32.dp)
+                        3 -> RoundedCornerShape(30.dp)
+                        else -> RoundedCornerShape(28.dp)
+                    }
+                    ArtworkImage(
+                        url = track.thumbnailUrl,
+                        contentDescription = "Play ${track.title}",
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(shape)
+                            .clickable { onPlay(track) },
+                    )
+                }
+                repeat(3 - rowTracks.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -492,14 +511,15 @@ private fun HomeShelfSection(
             shelf.title.contains("fresh finds", ignoreCase = true) ||
             shelf.title.contains("band baaja baraat", ignoreCase = true)
         )
+    val resolvedSubtitle = shelf.subtitle?.takeIf { it.isNotBlank() } ?: "Curated picks for you"
     if (useCatalogCards) {
-        SectionHeader(title = shelf.title, subtitle = shelf.subtitle)
+        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
         CatalogCardRail(cards = shelf.items) { card -> openCard(card, actions) }
         return
     }
 
     if (shelf.tracks.isNotEmpty()) {
-        SectionHeader(title = shelf.title, subtitle = shelf.subtitle)
+        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
         QuickPicksRail(
             tracks = shelf.tracks,
             currentTrackId = currentTrackId,
@@ -509,7 +529,7 @@ private fun HomeShelfSection(
     }
     if (shelf.items.isNotEmpty()) {
         if (shelf.tracks.isEmpty()) {
-            SectionHeader(title = shelf.title, subtitle = shelf.subtitle)
+            SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -658,7 +678,7 @@ private fun HomeHeader(
         else -> "Not signed in"
     }
 
-    Column(modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+    Column(modifier = Modifier.padding(top = 8.dp, bottom = 0.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -884,7 +904,7 @@ private fun HomeHeader(
                                     PreferencesMenuRow(
                                         icon = Icons.Filled.Settings,
                                         title = "Settings",
-                                        subtitle = "Audio, video quality & backup",
+                                        subtitle = "Audio quality, theme & backup",
                                         iconBg = scheme.surfaceContainerHighest,
                                         iconTint = scheme.primary,
                                         titleColor = modalText,
@@ -907,10 +927,10 @@ private fun HomeHeader(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -1287,73 +1307,86 @@ private fun UserProfilePopupSheet(
                 .padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box {
-                ProfileAvatar(
-                    name = name,
-                    url = avatarUrl,
-                    initials = initials ?: name.take(1).uppercase(),
-                    size = 76.dp,
-                    ring = signedIn,
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = if (signedIn) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(26.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (signedIn) Icons.Filled.Verified else Icons.Filled.Person,
-                            contentDescription = null,
-                            tint = if (signedIn) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(15.dp),
+                    Box {
+                        ProfileAvatar(
+                            name = name,
+                            url = avatarUrl,
+                            initials = initials ?: name.take(1).uppercase(),
+                            size = 76.dp,
+                            ring = signedIn,
                         )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (connectedServices.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    connectedServices.forEach { service ->
                         Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape,
+                            color = if (signedIn) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(26.dp),
                         ) {
-                            Text(
-                                text = service,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (signedIn) Icons.Filled.Verified else Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = if (signedIn) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (connectedServices.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            connectedServices.forEach { service ->
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        text = service,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

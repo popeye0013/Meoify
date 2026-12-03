@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -442,7 +443,8 @@ private suspend fun renderAndSaveStoryCard(
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             textSize = 58f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
         }
         val titleWidth = 860
@@ -460,7 +462,7 @@ private suspend fun renderAndSaveStoryCard(
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb(205, 255, 255, 255)
             textSize = 40f
-            typeface = Typeface.DEFAULT
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_400) ?: Typeface.DEFAULT
         }
         val artistLayout = StaticLayout.Builder
             .obtain(track.artist, 0, track.artist.length, artistPaint, titleWidth)
@@ -500,7 +502,8 @@ private suspend fun renderAndSaveStoryCard(
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             textSize = 36f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText("Meoify", pillLeft + 104f, pillTop + 54f, brandPaint)
 
