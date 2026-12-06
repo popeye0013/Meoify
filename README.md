@@ -67,45 +67,41 @@
 
 ### <img src="docs/icons/discover.svg" width="21" height="21" alt="" />&nbsp;Discover
 
-- **Personalised home** — greeting, quick picks, made-for-you mixes, trending songs, new releases, top artists and charts.
-- **Search that stays out of the way** — pill search field, voice input, live suggestions, recent searches and genre shortcuts.
+- **Personalised home** — greeting, quick picks, made-for-you mixes, listen again, cosy season, trending songs, new releases, top artists and charts.
+- **Search &amp; Explore** — pill search field, voice input, live suggestions, YouTube Music-style browse cards (*New releases*, *Charts*, *Moods &amp; genres*, *Podcasts*), genre tiles, and focus-only recent searches with one-by-one removal.
 - **Filters that persist** — switch between Tracks, Albums, Artists and Playlists without losing your query.
-- **Pull to refresh** everywhere the catalogue can change.
+- **Pull to refresh** — Material 3 Expressive pull-to-refresh indicator everywhere the catalogue can change.
 
 ### <img src="docs/icons/play.svg" width="21" height="21" alt="" />&nbsp;Play
 
-- **Full player** — square artwork, wavy seek bar, shuffle, repeat, mute, queue management and a floating mini player.
+- **Full player &amp; Music/Video switch** — square artwork with instant queue preloading, wavy seek bar, shuffle, repeat, volume/output controls, queue management, floating mini player, and seamless Music / Video mode switching.
+- **Audio Engine &amp; Equalizer** — 10 or 31-band parametric EQ, presets, AI auto-tune, pre-amp, Q-factor, spatial/room effects, volume leveling (LUFS limiter), crossfade, and a 128 MB stream cache.
 - **Queue gestures** — hold a song to reorder the queue, or swipe it right to remove it.
-- **Now Playing sheet** — the three-dot menu opens a modal sheet with quick Like, Add to playlist, Share and Sleep actions, plus Play next, Add to queue, video, Listen Together, lyrics and sleep-timer options and full song details.
+- **Now Playing sheet** — the three-dot menu opens a dynamic artwork-tinted modal sheet with quick Like, Add to playlist, Share and Sleep actions, plus Play next, Add to queue, video, lyrics and sleep-timer options and full song details.
 - **Swipe to queue** — swipe a song right in any playlist or Liked Songs to add it to the queue without leaving the list.
 - **Background playback** — Media3 / ExoPlayer with lockscreen and notification controls.
-- **Offline downloads** — save songs, albums and playlists for local playback, with a pause/resume queue, retry and artwork kept on device. Tracked playlists pick up newly added songs automatically.
-- **Download settings** — optional auto-download on Like, a configurable offline storage limit, and live saved and in-progress counts in Settings. A single song saves silently; a batch chimes once when it finishes.
+- **Offline downloads &amp; Offline mode** — save songs, albums and playlists for local playback, with a pause/resume queue, retry and artwork/lyrics kept on device. Tracked playlists pick up newly added songs automatically, and Offline mode limits Library to Downloads.
+- **Download settings** — optional auto-download on Like, a configurable offline storage limit, and live saved and in-progress counts in Settings.
 - **Sleep timer** — stop playback after 5, 10, 15, 30, 45 or 60 minutes.
-- **Synced lyrics** — LRC from LRCLIB with auto-scroll and tap-to-seek, plus a plain-text fallback.
-- **Lyrics preview** — real-time synced lyrics under the album art on Now Playing.
-- **Volume & output** — media volume slider with a Bluetooth battery badge; switch outputs from the system.
-- **Listen Together (Live Sync)** — listen in real time with friends. Room codes sync track changes, play/pause, and seek position across devices via a low-latency relay, and the session shows host and friend names and avatars from YouTube Music or the local profile.
+- **Synced lyrics** — LRC from LRCLIB with auto-scroll and tap-to-seek, plus a plain-text fallback and real-time lyrics preview on Now Playing.
+- **MeoJam (BETA)** — listen in real time with friends via room codes over a low-latency `ntfy.sh` WebSocket relay. Includes host Accept/Reject/Ignore join approvals, host-only playback lock, animated sync pulse, and a draggable floating chat bubble with auto-scroll.
 - **High refresh rate** — uses up to 120 Hz where the display supports it.
-- **Real album artwork** — covers are looked up in this order: Spotify, Apple iTunes, then YouTube Music. A video frame is never used as song artwork. Covers and decoded images are cached in memory and on disk, so they load instantly on mobile data and Wi-Fi.
+- **Real album artwork** — covers are looked up in order across Spotify, Apple iTunes and YouTube Music, and preloaded across the queue so skipping tracks never flashes blank.
 
 ### <img src="docs/icons/library-accounts.svg" width="21" height="21" alt="" />&nbsp;Library &amp; accounts
 
-- **Liked songs, playlists, saved albums and history** — with list and grid layouts.
-- **Downloads screen** — browse saved songs, see how much storage they use, manage the download queue and remove downloads individually or all at once.
-- **Add to playlist sheet** — a card-style sheet with real playlist covers and a keyboard-friendly New playlist field.
-- **YouTube Music playlists** — your account playlists appear in Library and open straight in the player. Import links accept browse URLs, mixes and bare playlist IDs as well as standard playlist links.
-- **Optional sign-in** — web sign-in for a personalised feed and account library; likes and playlists sync back.
-- **Listening history sync** — real listens are reported with the same tracking ping YouTube's web player uses.
-- **Local profile** — use Meoify without an account and pick a name and avatar shown across the app.
-- **Meoify Wrapped & On-Device Stats** — monthly, yearly, and all-time listening insights (top tracks, top artists, total hours, and listening rhythm) computed 100% on-device with zero tracking.
-- **Backup & restore** — export playlists and your profile to a readable `.json` file.
+- **Liked songs, playlists, saved albums and downloads** — with list and grid layouts, downloaded playlist badges, and long-press multi-select &amp; delete for playlists.
+- **Playlist import &amp; Analyze** — import full playlists from YouTube Music or Spotify (including large 500+ track playlists), with a pre-import **Analyze** card showing visibility (Public/Private), track count, and total play time.
+- **Add to playlist &amp; 3-dot sheets** — card-style sheets with real playlist covers, dynamic icon badges, and action descriptions.
+- **Optional sign-in &amp; Local profile** — web sign-in for a personalised feed, account playlists, and history sync, or use Meoify offline/locally with a custom name and avatar.
+- **Listening Stats &amp; Instagram Story sharing** — 7-day, 30-day, yearly, and all-time stats (time listened in hours/days, listening rhythm, Highlights, Top artists, Top albums, Top tracks) computed 100% on-device, plus vertical Story share cards.
+- **Backup &amp; restore** — export playlists and your profile to a readable `.json` file.
 
 ### <img src="docs/icons/design-details.svg" width="21" height="21" alt="" />&nbsp;Design &amp; details
 
-- **Material 3 Expressive** — light, dark and pure-black themes (pure black also works with dynamic colour), dynamic colour on Android 12+ (including the splash screen and its equalizer bars), rounded surfaces and Google Sans Flex.
-- **Volume & output popup** — the speaker button on Now Playing opens a media volume slider with a Bluetooth battery badge. Output switching happens via the system. The button shows a speaker or Bluetooth icon to match the active output.
-- **Sharing** — share songs or jump to album and artist pages from the track menu.
+- **Material 3 Expressive** — light, dark and pure-black themes, dynamic colour on Android 12+, Material 3 Expressive morphing loading indicators, Google Sans Flex typography, and a Preferences bottom sheet on Home.
+- **Home-screen widgets** — Pixel, Expressive, Compact Dark, and Responsive Grid styles with live previews and notification badges.
+- **Volume &amp; output popup** — media volume slider with a Bluetooth battery badge and active output icon.
 - **In-app updates** — release notes in Settings and an optional home-screen prompt.
 
 ---
@@ -157,23 +153,26 @@ gradle testDebugUnitTest
 | Layer | Technology |
 |---|---|
 | Language | Kotlin 2.4 |
-| UI | Jetpack Compose 1.9, Material 3 1.4 |
-| Playback | Media3 / ExoPlayer 1.8 |
-| Networking | OkHttp 4.12, InnerTube (WEB_REMIX) |
-| Streaming | NewPipeExtractor 0.27.1 (patched) |
-| Images | Coil 3 |
-| Storage | DataStore, kotlinx.serialization |
+| UI | Jetpack Compose 1.9.5, Material 3 1.5.0 (Expressive) |
+| Playback &amp; DSP | Media3 / ExoPlayer 1.8.0, Android `DynamicsProcessing` / EQ |
+| Networking | OkHttp 4.12, InnerTube (`WEB_REMIX`) |
+| Live Sync (MeoJam) | `ntfy.sh` WebSocket + HTTP POST pub/sub relay |
+| Streaming | NewPipeExtractor 0.27.1 (patched for Android 8–12) |
+| Images | Coil 3.3.0 |
+| Storage | DataStore 1.1.7, `kotlinx.serialization` 1.13.0 |
 | Lyrics | LRCLIB |
-| Artwork | YouTube Music, Spotify, Apple iTunes |
+| Artwork | Spotify, Apple iTunes, YouTube Music |
 
 ### <img src="docs/icons/project-layout.svg" width="21" height="21" alt="" />&nbsp;Project layout
 
 ```text
 app/src/main/java/com/meoify/music/
-├── data/        # InnerTube, stream resolution, artwork, settings, backup
-├── playback/    # Media3 service, queue and player state
-├── ui/          # Compose screens, components, navigation and theme
-└── util/        # Intents, formatting and small helpers
+├── data/        # InnerTube, Spotify/YTM playlist import, stream resolution, artwork, settings, backup
+├── download/    # Offline download manager, queue, storage & tracked playlists
+├── playback/    # Media3 service, audio engine/EQ, player connection & MeoJam sync
+├── ui/          # Compose screens (home, search, library, detail, player, stats, equalizer, settings), components, theme
+├── util/        # Intents, formatting and small helpers
+└── widget/      # Home-screen widgets (Pixel, Expressive, Compact Dark, Responsive Grid)
 ```
 
 ---
@@ -223,6 +222,13 @@ A third-party YouTube Music client is not permitted there. Releases are publishe
 </details>
 
 <details>
+<summary><strong>How does MeoJam work? Is there a server behind it?</strong></summary>
+
+MeoJam does not run a custom Meoify backend. It uses `https://ntfy.sh` as a lightweight pub/sub relay over WebSockets and HTTP POST. Only room sync state (track IDs, queue window, playback position, permissions, and chat messages) is relayed; each device streams audio directly from YouTube Music.
+
+</details>
+
+<details>
 <summary><strong>How do I update?</strong></summary>
 
 Use **Settings → About → Check for updates**, or install the newer APK over the current one. Your data is kept.
@@ -233,19 +239,20 @@ Use **Settings → About → Check for updates**, or install the newer APK over 
 
 ## <img src="docs/icons/contributing.svg" width="24" height="24" alt="" />&nbsp;Contributing
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome!
 
-- Keep changes focused and match the existing Kotlin / Compose style.
-- Run `gradle testDebugUnitTest` before opening a PR.
-- For a bug report, include your Android version, Meoify version and steps to reproduce.
+- Keep changes focused and match the existing Kotlin / Jetpack Compose style.
+- Run `gradle testDebugUnitTest` and `gradle assembleDebug` before opening a PR.
+- For bug reports, include your Android version, Meoify version, and clear steps to reproduce.
 
 ---
 
 ## <img src="docs/icons/legal-disclaimer.svg" width="24" height="24" alt="" />&nbsp;Legal disclaimer
 
-Meoify is an **unofficial, independent project**. It is not affiliated with, endorsed by, or sponsored by YouTube, Google or any music catalogue provider.
+Meoify is an **unofficial, independent open-source project**. It is not affiliated with, endorsed by, or sponsored by YouTube, Google, Spotify, Apple, or any music catalogue provider.
 
-- Meoify does **not** host, store or redistribute audio. Audio is streamed from YouTube Music.
-- All trademarks, logos and content belong to their respective owners.
+- Meoify does **not** host, store, or redistribute audio on any server. Audio is streamed directly from YouTube Music on the user's device.
+- Optional MeoJam live sessions use the public `ntfy.sh` relay strictly for playback state and room chat.
+- All trademarks, logos, and media content belong to their respective owners.
 
-If you are a rights holder and have a concern, please open an issue or contact me
+If you are a rights holder and have a concern, please open an issue on GitHub.
