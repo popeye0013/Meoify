@@ -237,11 +237,9 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (state.isPreparing || state.isBuffering) {
-                            CircularProgressIndicator(
+                            ExpressiveLoadingIndicator(
                                 modifier = Modifier.size(21.dp),
-                                strokeWidth = 2.dp,
                                 color = colors.onPrimary,
-                                trackColor = colors.onPrimary.copy(alpha = 0.25f),
                             )
                         } else {
                             Icon(

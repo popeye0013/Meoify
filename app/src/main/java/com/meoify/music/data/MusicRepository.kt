@@ -34,15 +34,19 @@ import okhttp3.OkHttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import com.meoify.music.data.local.SettingsStore
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class MusicRepository(
     private val settings: com.meoify.music.data.local.SettingsStore? = null,
     private val library: LibraryStore? = null,
+    private val offlineDir: File? = null,
 ) {
 
     private val http = OkHttpClient.Builder()
@@ -302,11 +306,15 @@ class MusicRepository(
             if (page.tracks.isNotEmpty()) {
                 // Long playlists arrive in pages of ~100; keep asking for the
                 // next batch so the whole playlist is visible.
-                return@cachedPage page.copy(tracks = withContinuations(root, page.tracks))
+                val full = page.copy(tracks = withContinuations(root, page.tracks))
+                saveOfflinePlaylist(full)
+                return@cachedPage full
             }
             fallback = page
         }
-        fallback ?: throw MusicApiException("Couldn't load this playlist")
+        fallback?.also { saveOfflinePlaylist(it) }
+            ?: loadOfflinePlaylist(playlistId)
+            ?: throw MusicApiException("Couldn't load this playlist")
     }
 
     /**
@@ -317,10 +325,24 @@ class MusicRepository(
      * every song is then matched to a YouTube Music song. [onProgress] reports
      * matching progress so a long Spotify playlist can show a live count.
      */
-    suspend fun importPlaylist(
-        rawUrl: String,
-        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): ImportedPlaylist {
+    data class PlaylistAnalysis(
+        val title: String,
+        val source: String,
+        val privacy: String,
+        val isSpotify: Boolean,
+        val spotifyTracks: List<SpotifyTrack> = emptyList(),
+        val tracks: List<Track> = emptyList(),
+    ) {
+        val trackCount: Int get() = if (isSpotify) spotifyTracks.size else tracks.size
+        val totalDurationMs: Long
+            get() = if (isSpotify) {
+                spotifyTracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+            } else {
+                tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+            }
+    }
+
+    suspend fun analyzePlaylist(rawUrl: String): PlaylistAnalysis {
         val value = rawUrl.trim()
         if (value.isBlank()) {
             throw MusicApiException("Paste a Spotify or YouTube playlist link.")
@@ -333,27 +355,56 @@ class MusicRepository(
             if (spotify.tracks.isEmpty()) {
                 throw MusicApiException("That Spotify playlist is empty or private.")
             }
-            val tracks = resolveSpotifyTracks(spotify.tracks, onProgress)
-            if (tracks.isEmpty()) {
-                throw MusicApiException("Couldn't match any songs from that Spotify playlist.")
-            }
-            return ImportedPlaylist(
+            return PlaylistAnalysis(
                 title = spotify.name.ifBlank { "Imported playlist" },
-                tracks = tracks,
+                source = "Spotify",
+                privacy = "Public",
+                isSpotify = true,
+                spotifyTracks = spotify.tracks,
             )
         }
 
         val id = youtubePlaylistId(value)
             ?: throw MusicApiException("Couldn't find a playlist ID in that link.")
-        onProgress(0, 0)
         val page = playlist(id)
         if (page.tracks.isEmpty()) {
             throw MusicApiException("That playlist is empty or private.")
         }
-        return ImportedPlaylist(
+        val privacyLabel = page.privacy
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?.lowercase()
+            ?.replaceFirstChar { it.uppercase() }
+            ?: "Public"
+        return PlaylistAnalysis(
             title = page.title.ifBlank { "Imported playlist" },
+            source = "YouTube Music",
+            privacy = privacyLabel,
+            isSpotify = false,
             tracks = page.tracks,
         )
+    }
+
+    suspend fun completePlaylistImport(
+        analysis: PlaylistAnalysis,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): ImportedPlaylist {
+        if (!analysis.isSpotify) {
+            return ImportedPlaylist(title = analysis.title, tracks = analysis.tracks)
+        }
+        val tracks = resolveSpotifyTracks(analysis.spotifyTracks, onProgress)
+        if (tracks.isEmpty()) {
+            throw MusicApiException("Couldn't match any songs from that Spotify playlist.")
+        }
+        return ImportedPlaylist(title = analysis.title, tracks = tracks)
+    }
+
+    suspend fun importPlaylist(
+        rawUrl: String,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): ImportedPlaylist {
+        val analysis = analyzePlaylist(rawUrl)
+        return completePlaylistImport(analysis, onProgress)
     }
 
     /** Searches YouTube Music for each Spotify song, preserving playlist order. */
@@ -385,7 +436,18 @@ class MusicRepository(
         if (title.isBlank()) return null
         val artist = song.artist.trim()
         val query = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
-        val results = search(query, SearchFilter.SONGS).tracks
+        var results: List<Track> = emptyList()
+        for (attempt in 1..3) {
+            val res = runCatching { search(query, SearchFilter.SONGS).tracks }.getOrNull()
+            if (res != null) {
+                results = res
+                break
+            }
+            if (attempt < 3) delay(350L * attempt)
+        }
+        if (results.isEmpty() && artist.isNotBlank()) {
+            results = runCatching { search(title, SearchFilter.SONGS).tracks }.getOrDefault(emptyList())
+        }
         if (results.isEmpty()) return null
 
         val probe = Track(
@@ -408,32 +470,43 @@ class MusicRepository(
         }
 
         // A looser fallback keeps a radio edit or a slightly different title
-        // when the strict artwork matcher decides it is not the same recording.
+        // when the strict artwork matcher decides it is not the same recording,
+        // and ultimately falls back to the top search result so no song is dropped.
         return candidates
             .map { it.first to MusicArtworkMatch.score(probe, it.second) }
             .filter { it.second >= 30 }
             .maxByOrNull { it.second }
             ?.first
+            ?: results.firstOrNull()
     }
 
     /** Reads a playlist id from a YouTube link, or accepts a bare id. */
     internal fun youtubePlaylistId(raw: String): String? = playlistIdFromLink(raw)
 
-    /** Appends every continuation row to [initial], up to a sane cap. */
+    /** Appends every continuation row to [initial], with retry/backoff for large playlists. */
     private suspend fun withContinuations(
         firstPage: JsonObject,
         initial: List<Track>,
-        max: Int = 1500,
+        max: Int = 5000,
     ): List<Track> {
         val tracks = initial.toMutableList()
         var token = YTMusicParser.nextContinuation(firstPage)
         var rounds = 0
-        while (token != null && tracks.size < max && rounds < 40) {
-            val next = runCatching { innerTube.browseContinuation(token) }.getOrNull() ?: break
+        while (token != null && tracks.size < max && rounds < 100) {
+            var next: JsonObject? = null
+            for (attempt in 1..3) {
+                next = runCatching { innerTube.browseContinuation(token) }.getOrNull()
+                if (next != null) break
+                if (attempt < 3) delay(400L * attempt)
+            }
+            if (next == null) break
             val more = YTMusicParser.parseTracks(next)
-            if (more.isEmpty()) break
-            tracks += more
-            token = YTMusicParser.nextContinuation(next)
+            if (more.isNotEmpty()) {
+                tracks += more
+            }
+            val nextToken = YTMusicParser.nextContinuation(next)
+            if (nextToken.isNullOrBlank() || nextToken == token) break
+            token = nextToken
             rounds++
         }
         return tracks.distinctBy { it.id }
@@ -609,9 +682,60 @@ class MusicRepository(
 
     suspend fun trackLyrics(track: Track): com.meoify.music.data.remote.TrackLyrics {
         val lrc = runCatching { lyricsApi.load(track) }.getOrDefault(com.meoify.music.data.remote.TrackLyrics())
-        if (!lrc.isEmpty) return lrc
+        if (!lrc.isEmpty) {
+            saveOfflineLyrics(track.id, lrc)
+            return lrc
+        }
         val fallback = runCatching { lyrics(track.id) }.getOrNull()
-        return com.meoify.music.data.remote.TrackLyrics(plain = fallback)
+        if (!fallback.isNullOrBlank()) {
+            val plain = com.meoify.music.data.remote.TrackLyrics(plain = fallback)
+            saveOfflineLyrics(track.id, plain)
+            return plain
+        }
+        return loadOfflineLyrics(track.id) ?: com.meoify.music.data.remote.TrackLyrics()
+    }
+
+    private val offlineJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private fun safeKey(raw: String): String =
+        raw.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    private fun saveOfflineLyrics(trackId: String, lyrics: com.meoify.music.data.remote.TrackLyrics) {
+        val base = offlineDir ?: return
+        if (lyrics.isEmpty) return
+        runCatching {
+            val dir = File(base, "offline_lyrics").apply { mkdirs() }
+            File(dir, "${safeKey(trackId)}.json").writeText(offlineJson.encodeToString(lyrics))
+        }
+    }
+
+    private fun loadOfflineLyrics(trackId: String): com.meoify.music.data.remote.TrackLyrics? {
+        val base = offlineDir ?: return null
+        return runCatching {
+            val file = File(File(base, "offline_lyrics"), "${safeKey(trackId)}.json")
+            if (!file.exists()) return null
+            offlineJson.decodeFromString<com.meoify.music.data.remote.TrackLyrics>(file.readText())
+        }.getOrNull()
+    }
+
+    private fun saveOfflinePlaylist(page: DetailPage) {
+        val base = offlineDir ?: return
+        if (page.tracks.isEmpty()) return
+        runCatching {
+            val dir = File(base, "offline_playlists").apply { mkdirs() }
+            val bare = page.id.removePrefix("VL")
+            File(dir, "${safeKey(bare)}.json").writeText(offlineJson.encodeToString(page))
+        }
+    }
+
+    fun loadOfflinePlaylist(playlistId: String): DetailPage? {
+        val base = offlineDir ?: return null
+        return runCatching {
+            val bare = playlistId.removePrefix("VL")
+            val file = File(File(base, "offline_playlists"), "${safeKey(bare)}.json")
+            if (!file.exists()) return null
+            offlineJson.decodeFromString<DetailPage>(file.readText())
+        }.getOrNull()
     }
 
     suspend fun relatedTracks(track: Track): List<Track> = runCatching {
@@ -681,19 +805,28 @@ class MusicRepository(
      * when the request failed so callers can avoid overwriting a good mirror
      * with an empty list.
      */
-    suspend fun likedSongs(limit: Int = 300): List<Track>? {
+    suspend fun likedSongs(limit: Int = 2000): List<Track>? {
         if (!cookiesPresent) return null
         return runCatching {
             val root = innerTube.browse("VLLM")
             val tracks = YTMusicParser.parseTracks(root).toMutableList()
             var token = YTMusicParser.nextContinuation(root)
             var rounds = 0
-            while (token != null && tracks.size < limit && rounds < 10) {
-                val next = innerTube.browseContinuation(token)
+            while (token != null && tracks.size < limit && rounds < 40) {
+                var next: JsonObject? = null
+                for (attempt in 1..3) {
+                    next = runCatching { innerTube.browseContinuation(token) }.getOrNull()
+                    if (next != null) break
+                    if (attempt < 3) delay(400L * attempt)
+                }
+                if (next == null) break
                 val more = YTMusicParser.parseTracks(next)
-                if (more.isEmpty()) break
-                tracks += more
-                token = YTMusicParser.nextContinuation(next)
+                if (more.isNotEmpty()) {
+                    tracks += more
+                }
+                val nextToken = YTMusicParser.nextContinuation(next)
+                if (nextToken.isNullOrBlank() || nextToken == token) break
+                token = nextToken
                 rounds++
             }
             tracks.distinctBy { it.id }.take(limit)

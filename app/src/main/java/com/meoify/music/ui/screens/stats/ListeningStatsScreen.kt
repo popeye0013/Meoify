@@ -206,6 +206,12 @@ fun ListeningStatsScreen() {
             }
 
             item {
+                StatsSectionHeader(
+                    title = "Listening overview",
+                    subtitle = "Total time, plays, and active streak.",
+                )
+            }
+            item {
                 ListeningHeroCard(state = state, range = selectedRange)
             }
 
@@ -260,7 +266,7 @@ fun ListeningStatsScreen() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(modifier = Modifier.size(20.dp))
                                     Text(
                                         text = "Loading YouTube Music activity…",
                                         style = MaterialTheme.typography.bodyMedium,
@@ -302,7 +308,7 @@ fun ListeningStatsScreen() {
                         val items = hs.value.filterNot { it.id == currentId }.take(10)
                         if (items.isNotEmpty()) {
                             item {
-                                StatsCard {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items.forEachIndexed { index, track ->
                                         RecentPlayRow(
                                             title = track.title,
@@ -363,10 +369,22 @@ fun ListeningStatsScreen() {
                 }
 
                 item {
+                    StatsSectionHeader(
+                        title = "Highlights",
+                        subtitle = "Key averages and listening milestones.",
+                    )
+                }
+                item {
                     StatsHighlightsRow(state = state)
                 }
 
                 if (showWeekActivity) {
+                    item {
+                        StatsSectionHeader(
+                            title = "Weekly activity",
+                            subtitle = "Daily listening over the last 7 days.",
+                        )
+                    }
                     item {
                         WeekActivityCard(
                             bars = state.weekBars,
@@ -376,6 +394,12 @@ fun ListeningStatsScreen() {
                 }
 
                 if (showRhythm && !state.usingRecentFallback && state.timeSlots.isNotEmpty()) {
+                    item {
+                        StatsSectionHeader(
+                            title = "Listening rhythm",
+                            subtitle = "When you listen most during the day.",
+                        )
+                    }
                     item {
                         ListeningRhythmCard(
                             slots = state.timeSlots,
@@ -400,7 +424,7 @@ fun ListeningStatsScreen() {
                     }
                     if (state.topArtists.size > 1) {
                         item {
-                            StatsCard {
+                            StatsCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                                 state.topArtists.drop(1).forEachIndexed { index, artist ->
                                     TopArtistRow(rank = index + 2, artist = artist)
                                 }
@@ -417,7 +441,7 @@ fun ListeningStatsScreen() {
                         )
                     }
                     item {
-                        StatsCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.topTracks.forEachIndexed { index, item ->
                                 val track = item.track
                                 TopTrackRow(
@@ -466,7 +490,7 @@ fun ListeningStatsScreen() {
                         )
                     }
                     item {
-                        StatsCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             state.recentPlays.forEach { recent ->
                                 RecentPlayRow(
                                     title = recent.title,

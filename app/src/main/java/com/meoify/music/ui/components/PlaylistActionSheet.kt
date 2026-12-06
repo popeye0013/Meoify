@@ -116,25 +116,89 @@ fun PlaylistActionSheet(
                 }
             }
 
-            SheetAction(Icons.Filled.PlaylistPlay, "Play next", enabled = hasTracks, onClick = onPlayNext)
-            SheetAction(Icons.Filled.Share, "Share", onClick = onShare)
-            SheetAction(Icons.Filled.Shuffle, "Shuffle play", enabled = hasTracks, onClick = onShuffle)
-            SheetAction(Icons.Filled.Radio, "Start mix", enabled = hasTracks, onClick = onStartMix)
+            val scheme = MaterialTheme.colorScheme
+            SheetAction(
+                icon = Icons.Filled.PlaylistPlay,
+                label = "Play next",
+                subtitle = "Queue right after the current track",
+                enabled = hasTracks,
+                iconBg = scheme.primaryContainer,
+                tint = scheme.onPrimaryContainer,
+                onClick = onPlayNext,
+            )
+            SheetAction(
+                icon = Icons.Filled.Share,
+                label = "Share",
+                subtitle = "Send a link to this playlist",
+                iconBg = scheme.secondaryContainer,
+                tint = scheme.onSecondaryContainer,
+                onClick = onShare,
+            )
+            SheetAction(
+                icon = Icons.Filled.Shuffle,
+                label = "Shuffle play",
+                subtitle = "Play all tracks in random order",
+                enabled = hasTracks,
+                iconBg = scheme.tertiaryContainer,
+                tint = scheme.onTertiaryContainer,
+                onClick = onShuffle,
+            )
+            SheetAction(
+                icon = Icons.Filled.Radio,
+                label = "Start mix",
+                subtitle = "Create a radio mix from these songs",
+                enabled = hasTracks,
+                iconBg = scheme.primaryContainer,
+                tint = scheme.onPrimaryContainer,
+                onClick = onStartMix,
+            )
             if (canEdit) {
-                SheetAction(Icons.Filled.Edit, "Edit playlist", onClick = onEdit)
+                SheetAction(
+                    icon = Icons.Filled.Edit,
+                    label = "Edit playlist",
+                    subtitle = "Rename or update playlist details",
+                    iconBg = scheme.secondaryContainer,
+                    tint = scheme.onSecondaryContainer,
+                    onClick = onEdit,
+                )
             }
-            SheetAction(Icons.Filled.QueueMusic, "Add to queue", enabled = hasTracks, onClick = onAddToQueue)
+            SheetAction(
+                icon = Icons.Filled.QueueMusic,
+                label = "Add to queue",
+                subtitle = "Append all tracks to the end of queue",
+                enabled = hasTracks,
+                iconBg = scheme.surfaceContainerHighest,
+                tint = scheme.primary,
+                onClick = onAddToQueue,
+            )
             if (canDownload) {
-                SheetAction(Icons.Filled.Download, "Offline options", onClick = onDownloads)
+                SheetAction(
+                    icon = Icons.Filled.Download,
+                    label = "Offline options",
+                    subtitle = "Download or manage offline tracks",
+                    iconBg = scheme.tertiaryContainer,
+                    tint = scheme.onTertiaryContainer,
+                    onClick = onDownloads,
+                )
             }
             if (canSave) {
-                SheetAction(Icons.Filled.LibraryAdd, "Save to playlist", onClick = onSave)
+                SheetAction(
+                    icon = Icons.Filled.LibraryAdd,
+                    label = "Save to playlist",
+                    subtitle = "Save a copy to your library",
+                    iconBg = scheme.primaryContainer,
+                    tint = scheme.onPrimaryContainer,
+                    onClick = onSave,
+                )
             }
             if (canDelete) {
                 SheetAction(
                     icon = Icons.Filled.Delete,
                     label = "Delete playlist",
-                    tint = MaterialTheme.colorScheme.error,
+                    subtitle = "Permanently remove this playlist",
+                    iconBg = scheme.errorContainer,
+                    tint = scheme.error,
+                    labelColor = scheme.error,
                     onClick = onDelete,
                 )
             }
@@ -146,24 +210,57 @@ fun PlaylistActionSheet(
 private fun SheetAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    subtitle: String,
     enabled: Boolean = true,
+    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    val resolvedBg = if (enabled) iconBg else iconBg.copy(alpha = 0.38f)
     val resolvedTint = if (enabled) tint else tint.copy(alpha = 0.38f)
+    val resolvedLabel = if (enabled) labelColor else labelColor.copy(alpha = 0.38f)
+    val resolvedSub = if (enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = resolvedTint)
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = resolvedTint,
-        )
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(resolvedBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = resolvedTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = resolvedLabel,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = resolvedSub,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

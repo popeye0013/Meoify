@@ -267,10 +267,13 @@ fun EqualizerScreen(
                                 color = scheme.onSurfaceVariant,
                             )
                         }
-                        val preAmpRounded = (eqState.preAmpDb * 10f).roundToInt() / 10f
+                        val bands = eqState.activeBands()
+                        val peakBandDb = bands.maxByOrNull { kotlin.math.abs(it) } ?: 0f
+                        val displayDb = if (kotlin.math.abs(peakBandDb) >= 0.05f) peakBandDb else eqState.preAmpDb
+                        val displayRounded = (displayDb * 10f).roundToInt() / 10f
                         val preAmpLabel = when {
-                            preAmpRounded > 0f -> "+${"%.1f".format(preAmpRounded)} dB"
-                            preAmpRounded < 0f -> "${"%.1f".format(preAmpRounded)} dB"
+                            displayRounded > 0f -> "+${"%.1f".format(displayRounded)} dB"
+                            displayRounded < 0f -> "${"%.1f".format(displayRounded)} dB"
                             else -> "0.0 dB"
                         }
                         Surface(

@@ -73,6 +73,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Login
@@ -668,18 +670,11 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Audio quality",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = settings.quality.title,
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = settings.quality.description,
+                                    text = "${settings.quality.title} • ${settings.quality.description}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -708,10 +703,9 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Equalizer & Spatial Audio",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "10/31-band EQ, spatial sound, AI auto-tune & LUFS limiter",
                                     style = MaterialTheme.typography.bodySmall,
@@ -733,15 +727,14 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SettingsIconTile(icon = Icons.Filled.GraphicEq)
+                            SettingsIconTile(icon = Icons.Filled.Tune)
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Crossfade",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "Overlap the end of a song with the start of the next",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1909,15 +1902,17 @@ private fun DonateCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.size(42.dp),
             ) {
-                Icon(
-                    Icons.Filled.CurrencyRupee,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(10.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.VolunteerActivism,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column {
@@ -2111,24 +2106,31 @@ private fun expressiveSwitchColors() = SwitchDefaults.colors()
 @Composable
 private fun SettingsIconTile(icon: ImageVector, enabled: Boolean = true, prominent: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val paletteIndex = kotlin.math.abs(icon.name.hashCode()) % 4
+    val (dynamicContainer, dynamicTint) = when (paletteIndex) {
+        0 -> colors.primaryContainer to colors.onPrimaryContainer
+        1 -> colors.secondaryContainer to colors.onSecondaryContainer
+        2 -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.primary.copy(alpha = 0.14f) to colors.primary
+    }
     val container = when {
         !enabled -> colors.surfaceContainerHigh
         prominent -> colors.primary
-        else -> colors.primaryContainer
+        else -> dynamicContainer
     }
     val tint = when {
         !enabled -> colors.onSurfaceVariant.copy(alpha = 0.4f)
         prominent -> colors.onPrimary
-        else -> colors.onPrimaryContainer
+        else -> dynamicTint
     }
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .size(42.dp)
+            .clip(CircleShape)
             .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 

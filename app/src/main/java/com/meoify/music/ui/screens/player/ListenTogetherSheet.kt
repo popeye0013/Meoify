@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CastConnected
@@ -40,9 +41,13 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,19 +62,25 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -109,6 +120,7 @@ fun ListenTogetherSheet(
     var suggestedCode by remember { mutableStateOf(generateRoomCode()) }
     var joinCode by remember { mutableStateOf("") }
     var hostControlsOnlyDraft by remember { mutableStateOf(false) }
+    var showMeoJamSettings by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -123,7 +135,17 @@ fun ListenTogetherSheet(
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 28.dp),
         ) {
-            ListenTogetherHeader(session = session)
+            ListenTogetherHeader(
+                session = session,
+                onSync = {
+                    if (session.isHost) {
+                        listenTogether.syncEveryoneToHost()
+                    } else {
+                        listenTogether.requestSyncWithHost()
+                    }
+                },
+                onOpenSettings = { showMeoJamSettings = true },
+            )
 
             Spacer(Modifier.height(16.dp))
 
@@ -146,14 +168,6 @@ fun ListenTogetherSheet(
                         onShareCode = {
                             session.roomCode?.let { code ->
                                 shareRoomCode(context, code)
-                            }
-                        },
-                        onToggleHostControlsOnly = { listenTogether.setHostControlsOnly(it) },
-                        onSyncAction = {
-                            if (session.isHost) {
-                                listenTogether.syncEveryoneToHost()
-                            } else {
-                                listenTogether.requestSyncWithHost()
                             }
                         },
                         onSendReaction = { listenTogether.sendReaction(it) },
@@ -189,10 +203,107 @@ fun ListenTogetherSheet(
             }
         }
     }
+    if (showMeoJamSettings && session.connected) {
+        AlertDialog(
+            onDismissRequest = { showMeoJamSettings = false },
+            title = { Text("MeoJam settings", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Chat bubble",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Show floating chat bubble on screen",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = session.chatBubbleEnabled,
+                            onCheckedChange = { listenTogether.setChatBubbleEnabled(it) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (session.isHost) {
+                                    "Choose whether guests can change tracks or pause"
+                                } else if (session.hostControlsOnly) {
+                                    "Only the host can change tracks right now"
+                                } else {
+                                    "Anyone in the room can queue & control playback"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (session.isHost) {
+                            Switch(
+                                checked = session.hostControlsOnly,
+                                onCheckedChange = { listenTogether.setHostControlsOnly(it) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMeoJamSettings = false }) { Text("Done") }
+            },
+        )
+    }
 }
 
 @Composable
-private fun ListenTogetherHeader(session: SessionState) {
+private fun ListenTogetherHeader(
+    session: SessionState,
+    onSync: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
@@ -224,7 +335,7 @@ private fun ListenTogetherHeader(session: SessionState) {
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Listen Together",
+                text = "MeoJam",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -242,27 +353,80 @@ private fun ListenTogetherHeader(session: SessionState) {
         }
         if (session.connected) {
             val latency = session.latencyMs
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF10B981).copy(alpha = 0.14f),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF10B981).copy(alpha = 0.14f),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF10B981)),
-                    )
-                    Text(
-                        text = if (latency != null) "LIVE · ${latency}ms" else "LIVE",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF10B981),
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF10B981)),
+                        )
+                        Text(
+                            text = if (latency != null) "${latency}ms" else "LIVE",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF10B981),
+                        )
+                    }
+                }
+                val syncRotation = remember { androidx.compose.animation.core.Animatable(0f) }
+                val syncScope = rememberCoroutineScope()
+                val syncHaptic = LocalHapticFeedback.current
+                Surface(
+                    onClick = {
+                        syncHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSync()
+                        syncScope.launch {
+                            syncRotation.snapTo(0f)
+                            syncRotation.animateTo(
+                                targetValue = 360f,
+                                animationSpec = androidx.compose.animation.core.tween(
+                                    durationMillis = 600,
+                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                ),
+                            )
+                        }
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Sync,
+                            contentDescription = if (session.isHost) "Send live sync pulse" else "Re-sync with host",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = syncRotation.value },
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenSettings,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "MeoJam settings",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -277,8 +441,6 @@ private fun ConnectedSessionView(
     onSkipNext: () -> Unit,
     onCopyCode: () -> Unit,
     onShareCode: () -> Unit,
-    onToggleHostControlsOnly: (Boolean) -> Unit,
-    onSyncAction: () -> Unit,
     onSendReaction: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onLeave: () -> Unit,
@@ -314,11 +476,36 @@ private fun ConnectedSessionView(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                IconButton(onClick = onCopyCode) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy room code")
+                Surface(
+                    onClick = onCopyCode,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.ContentCopy,
+                            contentDescription = "Copy room code",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
-                IconButton(onClick = onShareCode) {
-                    Icon(Icons.Filled.Share, contentDescription = "Share room code")
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = onShareCode,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = "Share room code",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -395,8 +582,21 @@ private fun ConnectedSessionView(
                                 contentDescription = if (playerState.isPlaying) "Pause" else "Play",
                             )
                         }
-                        IconButton(onClick = onSkipNext) {
-                            Icon(Icons.Filled.SkipNext, contentDescription = "Next track")
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = onSkipNext,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.SkipNext,
+                                    contentDescription = "Next track",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     } else {
                         Surface(
@@ -427,94 +627,6 @@ private fun ConnectedSessionView(
         }
 
         // Permissions & Sync Controls
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = if (session.isHost) {
-                                "Choose whether guests can change tracks or pause"
-                            } else if (session.hostControlsOnly) {
-                                "Only the host can change tracks right now"
-                            } else {
-                                "Anyone in the room can queue & control playback"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (session.isHost) {
-                        Switch(
-                            checked = session.hostControlsOnly,
-                            onCheckedChange = onToggleHostControlsOnly,
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onSyncAction,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (session.isHost) "Send Live Sync Pulse" else "Re-sync with Host")
-                }
-            }
-        }
-
-        // Quick Vibes Bar
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "Send a vibe",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QuickReactions.forEach { emoji ->
-                    Surface(
-                        onClick = { onSendReaction(emoji) },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Text(
-                            text = emoji,
-                            fontSize = 18.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
-
         // Room Feed & Quick Chat
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -859,14 +971,52 @@ private fun JoinOrHostSessionView(
                                 letterSpacing = 4.sp,
                             )
                         }
-                        IconButton(onClick = onRegenerateCode) {
-                            Icon(Icons.Filled.Casino, contentDescription = "New code")
+                        Surface(
+                            onClick = onRegenerateCode,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.Casino,
+                                    contentDescription = "New code",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
-                        IconButton(onClick = onCopy) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy code")
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = onCopy,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.ContentCopy,
+                                    contentDescription = "Copy code",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
-                        IconButton(onClick = onShare) {
-                            Icon(Icons.Filled.Share, contentDescription = "Share code")
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = onShare,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.Share,
+                                    contentDescription = "Share code",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
 
@@ -905,9 +1055,8 @@ private fun JoinOrHostSessionView(
                     .height(48.dp),
             ) {
                 if (isConnecting) {
-                    CircularProgressIndicator(
+                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(10.dp))
@@ -948,9 +1097,8 @@ private fun JoinOrHostSessionView(
                     .height(48.dp),
             ) {
                 if (isConnecting) {
-                    CircularProgressIndicator(
+                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                     Spacer(Modifier.width(10.dp))
@@ -968,7 +1116,7 @@ private fun shareRoomCode(context: android.content.Context, code: String) {
         type = "text/plain"
         putExtra(
             Intent.EXTRA_TEXT,
-            "Join my Listen Together session on Meoify! Room code: $code",
+            "Join my MeoJam session on Meoify! Room code: $code",
         )
     }
     context.startActivity(Intent.createChooser(shareIntent, "Share Room Code"))

@@ -73,6 +73,7 @@ data class AppActions(
     val renamePlaylist: (String, String) -> Unit,
     val editPlaylist: (String, PlaylistEdit) -> Unit,
     val clearRecentSearches: () -> Unit,
+    val removeRecentSearch: (String) -> Unit,
     val clearRecent: () -> Unit,
     /** Adds or removes one song from offline storage. */
     val toggleDownload: (Track) -> Unit,

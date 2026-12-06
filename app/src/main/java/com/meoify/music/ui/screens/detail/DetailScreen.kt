@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -170,7 +171,7 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
     // kept showing the previously opened page.
     val viewModel: DetailViewModel = viewModel(
         key = destination.key,
-        factory = DetailViewModelFactory(appContainer.repository, destination),
+        factory = DetailViewModelFactory(appContainer.repository, destination, appContainer.downloadManager),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Reload the page when a song is removed from this playlist elsewhere.
@@ -187,7 +188,7 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
     when (val s = state) {
         UiState.Loading -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                com.meoify.music.ui.components.ExpressiveLoadingIndicator()
             }
         }
 
@@ -299,12 +300,11 @@ private fun DetailContent(
     // Same colour as the first gradient stop, so the status bar and the header
     // read as one surface. It melts back into the background as the hero
     // scrolls away, so the strip never floats above a flat list.
-    val tintBlend = if (headerHeightPx > 0f) {
-        (headerScroll / headerHeightPx).coerceIn(0f, 1f)
-    } else {
-        0f
+    val tintBlend = when {
+        listState.firstVisibleItemIndex > 0 -> 1f
+        headerHeightPx > 0f -> (headerScroll / headerHeightPx).coerceIn(0f, 1f)
+        else -> 0f
     }
-    val statusBarTint = lerp(lerp(background, headerAccent, 0.30f), background, tintBlend)
 
     LazyColumn(
         state = listState,
@@ -313,9 +313,9 @@ private fun DetailContent(
             .background(background)
             .drawWithContent {
                 drawContent()
-                if (statusBarPx > 0f) {
+                if (statusBarPx > 0f && tintBlend > 0f) {
                     drawRect(
-                        color = statusBarTint,
+                        color = background.copy(alpha = tintBlend),
                         topLeft = Offset.Zero,
                         size = Size(size.width, statusBarPx),
                     )
@@ -382,8 +382,7 @@ private fun DetailContent(
 
         if (page.tracks.isNotEmpty()) {
             item { SectionHeader(title = "Tracks") }
-            items(page.tracks, key = { it.id }) { track ->
-                val idx = page.tracks.indexOf(track)
+            itemsIndexed(page.tracks, key = { idx, track -> "${track.id}_$idx" }) { idx, track ->
                 TrackCard(
                     track = track,
                     isCurrent = currentTrackId == track.id,
@@ -431,8 +430,7 @@ private fun DetailContent(
                 }
             }
             if (section.tracks.isNotEmpty()) {
-                items(section.tracks, key = { it.id }) { track ->
-                    val idx = section.tracks.indexOf(track)
+                itemsIndexed(section.tracks, key = { idx, track -> "${section.title}_${track.id}_$idx" }) { idx, track ->
                     TrackCard(
                         track = track,
                         isCurrent = currentTrackId == track.id,
@@ -663,7 +661,6 @@ private fun DetailHeader(
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged(onHeightChange)
-            .statusBarsPadding()
             .background(
                 Brush.verticalGradient(
                     0f to accent.copy(alpha = 0.30f),
@@ -671,6 +668,7 @@ private fun DetailHeader(
                     1f to background,
                 ),
             )
+            .statusBarsPadding()
             .padding(bottom = 2.dp),
     ) {
         Row(

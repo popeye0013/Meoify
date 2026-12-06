@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +52,7 @@ import com.meoify.music.MeoifyApplication
 import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.SectionHeader
-import com.meoify.music.ui.components.TrackRow
+import com.meoify.music.ui.components.TrackCard
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalPlayerState
@@ -156,7 +157,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
         } else {
             item { SectionHeader(title = "Saved songs") }
             items(downloads, key = { "download_${it.track.id}" }) { entry ->
-                TrackRow(
+                TrackCard(
                     track = entry.track,
                     isCurrent = currentTrackId == entry.track.id,
                     onClick = {
@@ -256,56 +257,64 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
         }
 
         items(queue, key = { "${it.track.id}_${it.enqueuedAt}" }) { item ->
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = when (item.state) {
-                            DownloadState.COMPLETED -> Icons.Filled.CheckCircle
-                            DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Filled.ErrorOutline
-                            DownloadState.PAUSED -> Icons.Filled.Pause
-                            else -> Icons.Filled.Download
-                        },
-                        contentDescription = null,
-                        tint = when (item.state) {
-                            DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text(
-                            when (item.state) {
-                                DownloadState.QUEUED -> "Queued"
-                                DownloadState.RUNNING -> formatDownloadBytes(item.downloadedBytes)
-                                DownloadState.PAUSED -> "Paused"
-                                DownloadState.FAILED -> item.lastError.orEmpty()
-                                DownloadState.COMPLETED -> "Downloaded"
-                                DownloadState.CANCELLED -> "Cancelled"
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 3.dp),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = when (item.state) {
+                                DownloadState.COMPLETED -> Icons.Filled.CheckCircle
+                                DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Filled.ErrorOutline
+                                DownloadState.PAUSED -> Icons.Filled.Pause
+                                else -> Icons.Filled.Download
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            contentDescription = null,
+                            tint = when (item.state) {
+                                DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(20.dp),
                         )
-                    }
-                    if (item.state == DownloadState.FAILED) {
-                        IconButton(onClick = { manager.retry(item.track.id) }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Retry")
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.track.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(
+                                when (item.state) {
+                                    DownloadState.QUEUED -> "Queued"
+                                    DownloadState.RUNNING -> formatDownloadBytes(item.downloadedBytes)
+                                    DownloadState.PAUSED -> "Paused"
+                                    DownloadState.FAILED -> item.lastError.orEmpty()
+                                    DownloadState.COMPLETED -> "Downloaded"
+                                    DownloadState.CANCELLED -> "Cancelled"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                            )
+                        }
+                        if (item.state == DownloadState.FAILED) {
+                            IconButton(onClick = { manager.retry(item.track.id) }) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Retry")
+                            }
+                        }
+                        IconButton(onClick = { manager.dismiss(item.track.id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Dismiss")
                         }
                     }
-                    IconButton(onClick = { manager.dismiss(item.track.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Dismiss")
+                    if (item.state == DownloadState.RUNNING && (item.totalBytes ?: 0L) > 0L) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                (item.downloadedBytes.toFloat() / item.totalBytes!!.toFloat()).coerceIn(0f, 1f)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                        )
                     }
-                }
-                if (item.state == DownloadState.RUNNING && (item.totalBytes ?: 0L) > 0L) {
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = {
-                            (item.downloadedBytes.toFloat() / item.totalBytes!!.toFloat()).coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier.fillMaxWidth().height(4.dp),
-                    )
                 }
             }
         }

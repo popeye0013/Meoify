@@ -187,6 +187,27 @@ fun PlayerScreen(
     var accent by remember(track?.id) { mutableStateOf(ArtworkColorCache.fallbackColor(track?.title ?: "meoify")) }
     LaunchedEffect(cover, track?.title) { accent = ArtworkColorCache.extract(cover, track?.title ?: "meoify") }
 
+    // Preload adjacent queue tracks' artwork so skipping next/previous shows art immediately.
+    val preloadContext = LocalContext.current
+    LaunchedEffect(state.queueIndex, state.queue) {
+        val loader = coil3.SingletonImageLoader.get(preloadContext)
+        val indices = listOf(state.queueIndex + 1, state.queueIndex + 2, state.queueIndex - 1)
+        for (i in indices) {
+            val upcoming = state.queue.getOrNull(i) ?: continue
+            val raw = Artwork.songArt(upcoming.thumbnailUrl) ?: upcoming.thumbnailUrl
+            val urls = (Artwork.candidates(raw) + listOfNotNull(raw, upcoming.thumbnailUrl)).distinct().take(4)
+            for (u in urls) {
+                if (u.isNotBlank()) {
+                    loader.enqueue(
+                        coil3.request.ImageRequest.Builder(preloadContext)
+                            .data(u)
+                            .build(),
+                    )
+                }
+            }
+        }
+    }
+
     val appSettings by app.container.settings.settings.collectAsStateWithLifecycle()
     val lyricsPreview = appSettings.lyricsPreview
     val blurPlayerBackground = appSettings.blurPlayerBackground && !cover.isNullOrBlank()
@@ -924,10 +945,9 @@ private fun PlayerControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (state.isPreparing || state.isBuffering) {
-                        CircularProgressIndicator(
+                        com.meoify.music.ui.components.ExpressiveLoadingIndicator(
                             color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.5.dp,
                         )
                         Spacer(Modifier.width(10.dp))
                     } else {
@@ -957,96 +977,125 @@ private fun PlayerControls(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
+        // Material 3 Expressive icon pills: Shuffle | Audio Output | Repeat
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            PillButton(
-                active = state.shuffle,
-                contentDescription = "Shuffle",
+            val shuffleActive = state.shuffle
+            Surface(
                 onClick = actions.toggleShuffle,
-                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                color = if (shuffleActive) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp),
             ) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = null,
-                    tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            PillButton(
-                active = state.muted,
-                contentDescription = "Volume and output device: ${outputLabel(state.outputType)}",
-                onClick = onShowVolume,
-                modifier = Modifier.weight(1f),
-            ) {
-                if (state.muted) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.VolumeOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        Icons.Rounded.Shuffle,
+                        contentDescription = "Shuffle",
+                        tint = if (shuffleActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+                        },
                         modifier = Modifier.size(22.dp),
                     )
+                }
+            }
+
+            val isBt = !state.muted && state.outputType.isBluetoothAudio()
+            val outputActive = state.muted || isBt
+            Surface(
+                onClick = onShowVolume,
+                shape = CircleShape,
+                color = if (outputActive) {
+                    MaterialTheme.colorScheme.secondaryContainer
                 } else {
-                    val isBt = state.outputType.isBluetoothAudio()
-                    val icon = if (isBt) Icons.Rounded.BluetoothAudio else when (state.outputType) {
-                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Icons.Rounded.Headphones
-                        android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> Icons.Rounded.Usb
-                        else -> Icons.Rounded.Speaker
-                    }
-                    BadgedBox(
-                        badge = {
-                            if (isBt && state.bluetoothBattery != null) {
-                                Badge(
-                                    containerColor = batteryColor(state.bluetoothBattery),
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ) {
-                                    Text("${state.bluetoothBattery}%", style = MaterialTheme.typography.labelSmall)
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (state.muted) {
+                        Icon(
+                            imageVector = Icons.Filled.VolumeOff,
+                            contentDescription = "Muted",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    } else {
+                        val icon = if (isBt) Icons.Rounded.BluetoothAudio else when (state.outputType) {
+                            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Icons.Rounded.Headphones
+                            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> Icons.Rounded.Usb
+                            else -> Icons.Rounded.Speaker
+                        }
+                        BadgedBox(
+                            badge = {
+                                if (isBt && state.bluetoothBattery != null) {
+                                    Badge(
+                                        containerColor = batteryColor(state.bluetoothBattery),
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ) {
+                                        Text("${state.bluetoothBattery}%", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
-                            }
-                        },
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isBt) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                            modifier = if (isBt) Modifier.size(30.dp) else Modifier,
+                            },
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = if (isBt) Modifier.size(30.dp) else Modifier) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isBt) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = "Volume and output device: ${outputLabel(state.outputType)}",
+                                tint = if (isBt) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
                 }
             }
 
-            PillButton(
-                active = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF,
-                contentDescription = "Repeat",
+            val repeatActive = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF
+            Surface(
                 onClick = actions.cycleRepeat,
-                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                color = if (repeatActive) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp),
             ) {
-                Icon(
-                    imageVector = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
-                        Icons.Rounded.RepeatOne
-                    } else {
-                        Icons.Rounded.Repeat
-                    },
-                    contentDescription = null,
-                    tint = if (state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
+                            Icons.Rounded.RepeatOne
+                        } else {
+                            Icons.Rounded.Repeat
+                        },
+                        contentDescription = "Repeat",
+                        tint = if (repeatActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+                        },
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
@@ -1447,7 +1496,7 @@ private fun LyricsView(
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when {
                 loading && !pickerMode -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurface)
+                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 pickerMode -> LazyColumn(

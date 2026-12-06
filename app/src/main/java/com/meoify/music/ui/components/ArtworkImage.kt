@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.meoify.music.R
 import com.meoify.music.data.remote.Artwork
 
@@ -59,10 +59,14 @@ fun ArtworkImage(
         return
     }
 
-    val request = remember(context, model) {
+    val request = remember(context, model, fallbackUrl) {
         ImageRequest.Builder(context)
             .data(model)
-            .crossfade(180)
+            .apply {
+                if (!fallbackUrl.isNullOrBlank() && fallbackUrl != model) {
+                    placeholderMemoryCacheKey(fallbackUrl)
+                }
+            }
             .build()
     }
     val painter = rememberAsyncImagePainter(
@@ -71,7 +75,8 @@ fun ArtworkImage(
             if (index < candidates.lastIndex) index++ else exhausted = true
         },
     )
-    val isLoading = painter.state.value is AsyncImagePainter.State.Loading
+    val painterState by painter.state.collectAsState()
+    val isLoading = painterState is AsyncImagePainter.State.Loading
 
     Box(modifier = modifier) {
         if (isLoading) {

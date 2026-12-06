@@ -111,6 +111,7 @@ data class SearchResults(
     val playlists: List<MediaCard> = emptyList(),
 )
 
+@Serializable
 data class DetailPage(
     val id: String,
     val kind: MediaKind,
@@ -137,6 +138,7 @@ data class PlaylistEdit(
     val comments: String = "ON",
 )
 
+@Serializable
 data class DetailSection(
     val title: String,
     val items: List<MediaCard> = emptyList(),

@@ -31,12 +31,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Mood
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,13 +54,17 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -97,6 +106,7 @@ fun SearchScreen(
     val library = LocalLibrary.current
     val actions = LocalAppActions.current
     val focusRequester = remember { FocusRequester() }
+    var searchFocused by remember { mutableStateOf(false) }
 
     val voiceSearch = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -143,6 +153,7 @@ fun SearchScreen(
             onBack = onBack,
             onVoice = ::startVoiceSearch,
             focusRequester = focusRequester,
+            onFocusChanged = { searchFocused = it },
         )
 
         FilterRow(
@@ -153,7 +164,9 @@ fun SearchScreen(
         when {
             query.isBlank() -> BrowseAll(
                 recentSearches = library.recentSearches,
+                showRecent = searchFocused,
                 onSearch = { viewModel.runSearch(it) },
+                onRemoveRecent = actions.removeRecentSearch,
                 onClearRecent = actions.clearRecentSearches,
             )
 
@@ -192,6 +205,7 @@ private fun SearchHeader(
     onBack: () -> Unit,
     onVoice: () -> Unit,
     focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -248,7 +262,8 @@ private fun SearchHeader(
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             modifier = Modifier
                 .weight(1f)
-                .focusRequester(focusRequester),
+                .focusRequester(focusRequester)
+                .onFocusChanged { onFocusChanged(it.isFocused) },
         )
         Spacer(Modifier.width(10.dp))
         Surface(
@@ -330,31 +345,46 @@ private fun SearchChip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrowseAll(
     recentSearches: List<String>,
+    showRecent: Boolean,
     onSearch: (String) -> Unit,
+    onRemoveRecent: (String) -> Unit,
     onClearRecent: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val genres = listOf(
-        "Pop", "Rock", "Hip-Hop", "Lo-Fi", "Electronic", "Indie", "R&B", "Bollywood",
-        "Jazz", "Metal", "Acoustic", "Chill", "Anime", "Classical", "Synthwave",
+        "Pop" to scheme.primary,
+        "Rock" to scheme.tertiary,
+        "Hip-Hop" to scheme.secondary,
+        "Lo-Fi" to scheme.primary,
+        "Electronic" to scheme.tertiary,
+        "Indie" to scheme.secondary,
+        "R&B" to scheme.primary,
+        "Bollywood" to scheme.tertiary,
+        "Jazz" to scheme.secondary,
+        "Metal" to scheme.primary,
+        "Acoustic" to scheme.tertiary,
+        "Chill" to scheme.secondary,
+        "Anime" to scheme.primary,
+        "Classical" to scheme.tertiary,
     )
 
     LazyColumn(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
+            top = 10.dp,
             bottom = 28.dp + LocalBottomContentInset.current,
         ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (recentSearches.isNotEmpty()) {
+        if (showRecent && recentSearches.isNotEmpty()) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -363,53 +393,74 @@ private fun BrowseAll(
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClearRecent) { Text("Clear") }
+                    TextButton(onClick = onClearRecent) { Text("Clear all") }
                 }
             }
-            items(recentSearches) { recent ->
+            items(recentSearches, key = { it }) { recent ->
                 Surface(
                     onClick = { onSearch(recent) },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Filled.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Filled.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             text = recent,
                             style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                        IconButton(
+                            onClick = { onRemoveRecent(recent) },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Remove $recent",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
-            item { Spacer(Modifier.height(10.dp)) }
+            item { Spacer(Modifier.height(4.dp)) }
         }
 
         item {
             Row(
-                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Filled.Explore,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Explore genres & moods",
+                    text = "Browse",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -418,37 +469,176 @@ private fun BrowseAll(
         }
 
         item {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                genres.forEach { genre ->
-                    GenreChip(label = genre, onClick = { onSearch("$genre music") })
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExploreCategoryCard(
+                        title = "New releases",
+                        subtitle = "Fresh drops",
+                        icon = Icons.Rounded.NewReleases,
+                        iconBg = scheme.primaryContainer,
+                        iconTint = scheme.onPrimaryContainer,
+                        onClick = { onSearch("New releases") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExploreCategoryCard(
+                        title = "Charts",
+                        subtitle = "Top trending",
+                        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                        iconBg = scheme.tertiaryContainer,
+                        iconTint = scheme.onTertiaryContainer,
+                        onClick = { onSearch("Top charts") },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExploreCategoryCard(
+                        title = "Moods & genres",
+                        subtitle = "Every vibe",
+                        icon = Icons.Rounded.Mood,
+                        iconBg = scheme.secondaryContainer,
+                        iconTint = scheme.onSecondaryContainer,
+                        onClick = { onSearch("Moods and genres") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExploreCategoryCard(
+                        title = "Podcasts",
+                        subtitle = "Shows & talk",
+                        icon = Icons.Rounded.Podcasts,
+                        iconBg = scheme.primaryContainer,
+                        iconTint = scheme.primary,
+                        onClick = { onSearch("Podcasts") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Genres & moods",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+            )
+        }
+
+        items(genres.chunked(2)) { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { (genre, accent) ->
+                    GenreTile(
+                        label = genre,
+                        accent = accent,
+                        onClick = { onSearch("$genre music") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun GenreChip(label: String, onClick: () -> Unit) {
+private fun ExploreCategoryCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-        ),
+        modifier = modifier,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 13.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GenreTile(
+    label: String,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.height(54.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .height(26.dp)
+                    .padding(start = 0.dp)
+                    .clip(RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))
+                    .background(accent),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -458,53 +648,66 @@ private fun Suggestions(query: String, suggestions: List<String>, onPick: (Strin
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 8.dp,
-            bottom = 8.dp + LocalBottomContentInset.current,
+            top = 10.dp,
+            bottom = 16.dp + LocalBottomContentInset.current,
         ),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(query) }
-                    .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                onClick = { onPick(query) },
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "Search for “$query”",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Search for “$query”",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         items(suggestions) { suggestion ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(suggestion) }
-                    .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                onClick = { onPick(suggestion) },
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = suggestion,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = suggestion,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -522,20 +725,63 @@ private fun SearchResultsBody(
     Box(modifier = Modifier.fillMaxSize()) {
         when (results) {
             UiState.Loading -> {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    repeat(6) { ShimmerBox(Modifier.fillMaxWidth().height(56.dp).padding(vertical = 4.dp)) }
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    repeat(7) {
+                        ShimmerBox(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                        )
+                    }
                 }
             }
 
             is UiState.Error -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(results.message, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = onRetry) { Text("Try again") }
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Icon(
+                                Icons.Rounded.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(34.dp),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = results.message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Surface(
+                                onClick = onRetry,
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primary,
+                            ) {
+                                Text(
+                                    text = "Try again",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -545,21 +791,40 @@ private fun SearchResultsBody(
                     data.artists.isEmpty() && data.playlists.isEmpty()
                 if (isEmpty) {
                     Box(
-                        Modifier.fillMaxSize().padding(32.dp),
+                        Modifier.fillMaxSize().padding(24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            "No results for “$query”",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.SearchOff,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    "No results for “$query”",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                     return@Box
                 }
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = LocalBottomContentInset.current),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomContentInset.current),
                 ) {
                     when (filter) {
                         SearchFilter.SONGS -> itemsIndexed(
@@ -584,12 +849,18 @@ private fun SearchResultsBody(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 row.forEach { card ->
-                                    MediaCard(
-                                        card = card,
-                                        onClick = { actions.openAlbum(card.id) },
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier.weight(1f),
-                                        width = null,
-                                    )
+                                    ) {
+                                        MediaCard(
+                                            card = card,
+                                            onClick = { actions.openAlbum(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                            width = null,
+                                        )
+                                    }
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -601,12 +872,18 @@ private fun SearchResultsBody(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 row.forEach { card ->
-                                    MediaCard(
-                                        card = card,
-                                        onClick = { actions.openPlaylist(card.id) },
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier.weight(1f),
-                                        width = null,
-                                    )
+                                    ) {
+                                        MediaCard(
+                                            card = card,
+                                            onClick = { actions.openPlaylist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                            width = null,
+                                        )
+                                    }
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -618,12 +895,19 @@ private fun SearchResultsBody(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 row.forEach { card ->
-                                    ArtistCard(
-                                        card = card,
-                                        onClick = { actions.openArtist(card.id) },
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier.weight(1f),
-                                    )
+                                    ) {
+                                        ArtistCard(
+                                            card = card,
+                                            onClick = { actions.openArtist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                        )
+                                    }
                                 }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }

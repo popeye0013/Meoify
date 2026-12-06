@@ -1,27 +1,34 @@
 package com.meoify.music.ui.components
 
+import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,17 +36,25 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.model.Track
+import com.meoify.music.data.remote.Artwork
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalDownloads
 import com.meoify.music.ui.navigation.LocalLibrary
@@ -57,65 +72,159 @@ fun TrackMenuSheet(
     val library = LocalLibrary.current
     val downloads by LocalDownloads.current.collectAsStateWithLifecycle()
     val isDownloaded = downloads.any { it.track.id == track.id }
+    val liked = library.isLiked(track.id)
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cover = rememberTrackCover(track)
+    val scheme = MaterialTheme.colorScheme
+    var artworkAccent by remember(track.id) {
+        mutableStateOf(ArtworkColorCache.fallbackColor(track.title))
+    }
+    LaunchedEffect(cover, track.title) {
+        artworkAccent = ArtworkColorCache.extract(cover, track.title)
+    }
+    val accent by animateColorAsState(
+        targetValue = artworkAccent,
+        animationSpec = tween(320),
+        label = "trackMenuAccent",
+    )
+    val primaryBg = lerp(scheme.primaryContainer, accent, 0.28f)
+    val secondaryBg = lerp(scheme.secondaryContainer, accent, 0.22f)
+    val tertiaryBg = lerp(scheme.tertiaryContainer, accent, 0.22f)
+    val neutralBg = lerp(scheme.surfaceContainerHighest, accent, 0.18f)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
-        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+        ) {
             Row(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.foundation.layout.Box(
+                Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(scheme.surfaceContainerHigh),
                 ) {
                     ArtworkImage(
                         url = cover,
-                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
+                        fallbackUrl = Artwork.songArt(track.thumbnailUrl),
                         contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     )
                 }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            MenuItem(Icons.Filled.Favorite, if (library.isLiked(track.id)) "Remove from Liked Songs" else "Add to Liked Songs") {
-                actions.toggleLike(track); onDismiss()
+
+            MenuItem(
+                icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
+                iconBg = primaryBg,
+                iconTint = if (liked) accent else scheme.onPrimaryContainer,
+            ) {
+                actions.toggleLike(track)
+                onDismiss()
             }
             MenuItem(
-                if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
-                if (isDownloaded) "Remove download" else "Download song",
+                icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
+                label = if (isDownloaded) "Remove download" else "Download song",
+                iconBg = tertiaryBg,
+                iconTint = scheme.onTertiaryContainer,
             ) {
                 actions.toggleDownload(track)
                 onDismiss()
             }
-            MenuItem(Icons.Filled.QueueMusic, "Play next") { actions.playNext(track); onDismiss() }
-            MenuItem(Icons.Filled.Add, "Add to queue") { actions.addToQueue(track); onDismiss() }
-            MenuItem(Icons.Filled.LibraryMusic, "Add to playlist") { onAddToPlaylist(); onDismiss() }
+            MenuItem(
+                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                label = "Play next",
+                iconBg = secondaryBg,
+                iconTint = scheme.onSecondaryContainer,
+            ) {
+                actions.playNext(track)
+                onDismiss()
+            }
+            MenuItem(
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                label = "Add to queue",
+                iconBg = neutralBg,
+                iconTint = accent,
+            ) {
+                actions.addToQueue(track)
+                onDismiss()
+            }
+            MenuItem(
+                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                label = "Add to playlist",
+                iconBg = primaryBg,
+                iconTint = scheme.onPrimaryContainer,
+            ) {
+                onAddToPlaylist()
+                onDismiss()
+            }
             if (!playlistId.isNullOrBlank() && playlistId != "liked") {
-                MenuItem(Icons.Filled.Delete, "Remove from this playlist") {
+                MenuItem(
+                    icon = Icons.Filled.Delete,
+                    label = "Remove from this playlist",
+                    iconBg = scheme.errorContainer,
+                    iconTint = scheme.error,
+                    labelColor = scheme.error,
+                ) {
                     actions.removeFromPlaylist(playlistId, track)
                     onDismiss()
                 }
             }
             track.albumId?.let { id ->
-                MenuItem(Icons.Filled.LibraryMusic, "Go to album") { actions.openAlbum(id); onDismiss() }
+                MenuItem(
+                    icon = Icons.Filled.Album,
+                    label = "Go to album",
+                    iconBg = secondaryBg,
+                    iconTint = scheme.onSecondaryContainer,
+                ) {
+                    actions.openAlbum(id)
+                    onDismiss()
+                }
             }
             track.artistId?.let { id ->
-                MenuItem(Icons.Filled.Person, "Go to artist") { actions.openArtist(id); onDismiss() }
+                MenuItem(
+                    icon = Icons.Filled.Person,
+                    label = "Go to artist",
+                    iconBg = tertiaryBg,
+                    iconTint = scheme.onTertiaryContainer,
+                ) {
+                    actions.openArtist(id)
+                    onDismiss()
+                }
             }
-            MenuItem(Icons.Filled.MoreHoriz, "Share") {
+            MenuItem(
+                icon = Icons.Filled.Share,
+                label = "Share",
+                iconBg = neutralBg,
+                iconTint = accent,
+            ) {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(
@@ -131,16 +240,41 @@ fun TrackMenuSheet(
 }
 
 @Composable
-private fun MenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun MenuItem(
+    icon: ImageVector,
+    label: String,
+    iconBg: Color,
+    iconTint: Color,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(16.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = labelColor,
+        )
     }
 }

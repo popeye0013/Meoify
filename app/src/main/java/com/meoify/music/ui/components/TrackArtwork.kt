@@ -25,10 +25,18 @@ fun rememberTrackCover(track: Track?): String? {
     val context = LocalContext.current
     val app = remember(context) { context.applicationContext as MeoifyApplication }
     var cover by remember(track?.id, track?.thumbnailUrl) {
-        mutableStateOf(Artwork.songArt(track?.thumbnailUrl))
+        mutableStateOf(
+            track?.let { app.container.downloadManager.coverUri(it) }
+                ?: Artwork.songArt(track?.thumbnailUrl),
+        )
     }
     LaunchedEffect(track?.id, track?.thumbnailUrl) {
         val current = track ?: return@LaunchedEffect
+        val localCover = app.container.downloadManager.coverUri(current)
+        if (!localCover.isNullOrBlank()) {
+            cover = localCover
+            return@LaunchedEffect
+        }
         val resolved = app.container.coverArt.cover(current)
         if (!resolved.isNullOrBlank()) cover = resolved
     }

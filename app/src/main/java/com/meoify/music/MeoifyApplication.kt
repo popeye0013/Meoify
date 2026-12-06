@@ -42,12 +42,17 @@ class AppContainer(context: Context) {
     val settings = SettingsStore(appContext)
     val library = LibraryStore(appContext)
     val playback = PlaybackStore(appContext)
-    val repository = MusicRepository(settings, library)
+    val repository = MusicRepository(settings, library, offlineDir = appContext.filesDir)
     val coverArt = CoverArtResolver(repository, appContext)
     val ytLibrary = YtLibrarySync(repository, library)
     val streamResolver = StreamResolver(appContext, settings)
     val downloadStore = DownloadStore(appContext)
-    val downloadManager = DownloadManager(appContext, downloadStore, streamResolver)
+    val downloadManager = DownloadManager(
+        context = appContext,
+        store = downloadStore,
+        resolver = streamResolver,
+        onTrackDownloaded = { track -> runCatching { repository.trackLyrics(track) } },
+    )
     val player = PlayerConnection(
         appContext,
         streamResolver,

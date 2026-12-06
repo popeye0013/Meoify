@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.player
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -41,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -64,6 +71,7 @@ import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.rememberTrackCover
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalLibrary
+import com.meoify.music.ui.theme.ArtworkColorCache
 import com.meoify.music.util.formatDuration
 
 /**
@@ -93,6 +101,22 @@ internal fun NowPlayingSheet(
     val liked = library.isLiked(track.id)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDetails by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    var artworkAccent by remember(track.id) {
+        mutableStateOf(ArtworkColorCache.fallbackColor(track.title))
+    }
+    LaunchedEffect(cover, track.title) {
+        artworkAccent = ArtworkColorCache.extract(cover, track.title)
+    }
+    val accent by animateColorAsState(
+        targetValue = artworkAccent,
+        animationSpec = tween(320),
+        label = "nowPlayingSheetAccent",
+    )
+    val primaryBg = lerp(scheme.primaryContainer, accent, 0.28f)
+    val secondaryBg = lerp(scheme.secondaryContainer, accent, 0.22f)
+    val tertiaryBg = lerp(scheme.tertiaryContainer, accent, 0.22f)
+    val neutralBg = lerp(scheme.surfaceContainerHighest, accent, 0.18f)
 
     // Close the sheet first so the next surface (queue, timer, link) opens on a
     // clean stack rather than behind a still-animating sheet.
@@ -139,7 +163,7 @@ internal fun NowPlayingSheet(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.6.sp,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = accent,
                     )
                     Text(
                         text = track.title,
@@ -169,6 +193,8 @@ internal fun NowPlayingSheet(
                     icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     label = if (liked) "Liked" else "Like",
                     active = liked,
+                    accent = accent,
+                    iconBg = primaryBg,
                     modifier = Modifier.weight(1f),
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -177,6 +203,8 @@ internal fun NowPlayingSheet(
                 QuickAction(
                     icon = Icons.Filled.LibraryMusic,
                     label = "Add to playlist",
+                    accent = accent,
+                    iconBg = secondaryBg,
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onAddToPlaylist)
@@ -184,6 +212,8 @@ internal fun NowPlayingSheet(
                 QuickAction(
                     icon = Icons.Filled.Share,
                     label = "Share",
+                    accent = accent,
+                    iconBg = neutralBg,
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onShare)
@@ -192,6 +222,8 @@ internal fun NowPlayingSheet(
                     icon = Icons.Filled.Timer,
                     label = "Sleep",
                     active = sleepLeftMinutes != null,
+                    accent = accent,
+                    iconBg = tertiaryBg,
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onSleepTimer)
@@ -205,16 +237,20 @@ internal fun NowPlayingSheet(
             )
 
             SheetAction(
-                icon = Icons.Filled.PlayArrow,
+                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                 label = "Play next",
                 supporting = "Queue this song right after the current one",
+                iconBg = primaryBg,
+                tint = scheme.onPrimaryContainer,
             ) {
                 closeThen { actions.playNext(track) }
             }
             SheetAction(
-                icon = Icons.Filled.Add,
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
                 label = "Add to queue",
                 supporting = "Put this song at the end of the queue",
+                iconBg = secondaryBg,
+                tint = scheme.onSecondaryContainer,
             ) {
                 closeThen { actions.addToQueue(track) }
             }
@@ -222,6 +258,8 @@ internal fun NowPlayingSheet(
                 icon = Icons.Filled.VideoLibrary,
                 label = "Open video",
                 supporting = "Watch on YouTube Music",
+                iconBg = tertiaryBg,
+                tint = scheme.onTertiaryContainer,
             ) {
                 closeThen(onOpenVideo)
             }
@@ -229,6 +267,8 @@ internal fun NowPlayingSheet(
                 icon = Icons.Filled.Lyrics,
                 label = if (lyricsPreviewEnabled) "Lyrics on" else "Lyrics off",
                 supporting = "Show synced lyrics on Now Playing",
+                iconBg = primaryBg,
+                tint = if (lyricsPreviewEnabled) accent else scheme.onPrimaryContainer,
             ) {
                 closeThen(onToggleLyricsPreview)
             }
@@ -237,11 +277,8 @@ internal fun NowPlayingSheet(
                 label = "Sleep timer",
                 supporting = sleepLeftMinutes?.let { "$it min left" }
                     ?: "Stop playback automatically",
-                tint = if (sleepLeftMinutes != null) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                iconBg = tertiaryBg,
+                tint = if (sleepLeftMinutes != null) accent else scheme.onTertiaryContainer,
             ) {
                 closeThen(onSleepTimer)
             }
@@ -256,6 +293,8 @@ internal fun NowPlayingSheet(
                 icon = Icons.Filled.Info,
                 label = "Song details",
                 supporting = "Title, artist, album and more",
+                iconBg = neutralBg,
+                tint = accent,
             ) {
                 showDetails = true
             }
@@ -315,6 +354,8 @@ private fun QuickAction(
     icon: ImageVector,
     label: String,
     active: Boolean = false,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -335,9 +376,9 @@ private fun QuickAction(
                 .clip(CircleShape)
                 .background(
                     if (active) {
-                        MaterialTheme.colorScheme.primary
+                        accent
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                        iconBg
                     },
                 ),
             contentAlignment = Alignment.Center,
@@ -358,7 +399,7 @@ private fun QuickAction(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -370,6 +411,7 @@ private fun SheetAction(
     icon: ImageVector,
     label: String,
     supporting: String,
+    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
@@ -390,7 +432,7 @@ private fun SheetAction(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(tint.copy(alpha = 0.10f)),
+                .background(iconBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

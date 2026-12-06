@@ -576,6 +576,10 @@ object YTMusicParser {
                 ?.readText()
             if (!token.isNullOrBlank()) return token
         }
+        root.findAll("nextContinuationData").forEach { element ->
+            val token = element.asObjectOrNull()?.get("continuation")?.readText()
+            if (!token.isNullOrBlank()) return token
+        }
         return root.findAll("continuationCommand")
             .mapNotNull { it.asObjectOrNull()?.get("token")?.readText() }
             .firstOrNull { it.isNotBlank() }

@@ -471,7 +471,7 @@ fun ShareLyricsStorySheet(
                     .height(48.dp),
             ) {
                 if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(modifier = Modifier.size(18.dp), color = Color.White)
                     Spacer(Modifier.width(10.dp))
                 } else {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))

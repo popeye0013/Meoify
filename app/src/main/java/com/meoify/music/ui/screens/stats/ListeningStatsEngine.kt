@@ -372,14 +372,18 @@ object ListeningStatsEngine {
 
     private const val DEFAULT_TRACK_MS = 180_000L
 
-    /** "2h 14m", "47m", "<1m" or "0m". */
+    /** "2d 4h", "2h 14m", "47m", "<1m" or "0m". */
     fun formatListening(ms: Long): String {
         if (ms <= 0L) return "0m"
         val minutes = ms / 60_000L
         if (minutes <= 0L) return "<1m"
         val hours = minutes / 60L
+        val days = hours / 24L
+        val remHours = hours % 24L
         val rest = minutes % 60L
         return when {
+            days > 0L && remHours > 0L -> "${days}d ${remHours}h"
+            days > 0L -> "${days}d"
             hours > 0L && rest > 0L -> "${hours}h ${rest}m"
             hours > 0L -> "${hours}h"
             else -> "${rest}m"

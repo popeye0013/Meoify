@@ -95,6 +95,13 @@ class ListeningStatsEngineTest {
         assertEquals("<1m", stats.totalLabel)
     }
 
+    @Test
+    fun formatListeningShowsDaysAfter24Hours() {
+        assertEquals("23h 30m", ListeningStatsEngine.formatListening(TimeUnit.HOURS.toMillis(23) + TimeUnit.MINUTES.toMillis(30)))
+        assertEquals("1d", ListeningStatsEngine.formatListening(TimeUnit.HOURS.toMillis(24)))
+        assertEquals("2d 4h", ListeningStatsEngine.formatListening(TimeUnit.HOURS.toMillis(52)))
+    }
+
     private fun todayAtNoon(): Long = Calendar.getInstance().apply {
         timeInMillis = now
         set(Calendar.HOUR_OF_DAY, 12)

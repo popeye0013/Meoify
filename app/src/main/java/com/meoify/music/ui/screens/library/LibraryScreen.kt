@@ -1,5 +1,6 @@
 package com.meoify.music.ui.screens.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,8 +65,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,6 +138,15 @@ fun LibraryScreen(
         sortLocalPlaylists(library.playlists, sortMode)
             .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
     }
+    val trackedPlaylists by app.container.downloadManager.trackedPlaylists.collectAsStateWithLifecycle()
+    val downloadedPlaylistIds = remember(trackedPlaylists, downloads, library.playlists) {
+        val trackedIds = trackedPlaylists.map { it.id }.toSet()
+        val downloadedTrackIds = downloads.map { it.track.id }.toSet()
+        val localDownloadedIds = library.playlists
+            .filter { it.tracks.isNotEmpty() && it.tracks.all { t -> t.id in downloadedTrackIds } }
+            .map { it.id }
+        trackedIds + localDownloadedIds
+    }
     val filteredLiked = remember(library.liked, query) {
         if (query.isBlank()) library.liked
         else library.liked.filter {
@@ -176,13 +189,29 @@ fun LibraryScreen(
     var importUrlDraft by remember { mutableStateOf("") }
     var importingPlaylist by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
+    var selectedPlaylistIds by remember { mutableStateOf(emptySet<String>()) }
+    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
     LaunchedEffect(filterName) {
+        selectedPlaylistIds = emptySet()
         if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
             listState.scrollToItem(0)
+        }
+    }
+
+    BackHandler(enabled = selectedPlaylistIds.isNotEmpty()) {
+        selectedPlaylistIds = emptySet()
+    }
+
+    fun togglePlaylistSelection(id: String) {
+        selectedPlaylistIds = if (id in selectedPlaylistIds) {
+            selectedPlaylistIds - id
+        } else {
+            selectedPlaylistIds + id
         }
     }
 
@@ -289,19 +318,15 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(visibleFilters, key = { it.name }) { f ->
-                        FilterChip(
+                        com.meoify.music.ui.components.PillChip(
+                            label = when (f) {
+                                LibraryFilter.Playlists -> "Playlists"
+                                LibraryFilter.Songs -> "Songs"
+                                LibraryFilter.Albums -> "Albums"
+                                LibraryFilter.Downloads -> "Downloads"
+                            },
                             selected = filter == f,
                             onClick = { filterName = f.name },
-                            label = {
-                                Text(
-                                    when (f) {
-                                        LibraryFilter.Playlists -> "Playlists"
-                                        LibraryFilter.Songs -> "Songs"
-                                        LibraryFilter.Albums -> "Albums"
-                                        LibraryFilter.Downloads -> "Downloads"
-                                    },
-                                )
-                            },
                         )
                     }
                 }
@@ -363,6 +388,78 @@ fun LibraryScreen(
                     )
                 }
 
+                if (selectedPlaylistIds.isNotEmpty() && filter == LibraryFilter.Playlists) {
+                    item(key = "playlist_selection_bar") {
+                        val allIds = if (signedIn) {
+                            filteredPlaylists.map { it.id }.toSet()
+                        } else {
+                            sortedLocalPlaylists.map { it.id }.toSet()
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconButton(
+                                    onClick = { selectedPlaylistIds = emptySet() },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Cancel selection")
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${selectedPlaylistIds.size} selected",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    onClick = {
+                                        selectedPlaylistIds = if (selectedPlaylistIds.size == allIds.size) {
+                                            emptySet()
+                                        } else {
+                                            allIds
+                                        }
+                                    },
+                                ) {
+                                    Text(if (selectedPlaylistIds.size == allIds.size) "None" else "All")
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                Surface(
+                                    onClick = { showBulkDeleteConfirm = true },
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Delete",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (signedIn) {
                     item {
                         SectionHeader(
@@ -394,13 +491,40 @@ fun LibraryScreen(
                             items = filteredPlaylists.chunked(2).toList(),
                             key = { row -> "yt_" + row.joinToString("|") { it.id } },
                         ) { row ->
-                            PlaylistGridRow(row = row, onOpen = { actions.openPlaylist(it.id) })
+                            PlaylistGridRow(
+                                row = row,
+                                selectedIds = selectedPlaylistIds,
+                                downloadedIds = downloadedPlaylistIds,
+                                onOpen = { card ->
+                                    if (selectedPlaylistIds.isNotEmpty()) {
+                                        togglePlaylistSelection(card.id)
+                                    } else {
+                                        actions.openPlaylist(card.id)
+                                    }
+                                },
+                                onLongPress = { card ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    togglePlaylistSelection(card.id)
+                                },
+                            )
                         }
 
                         else -> items(filteredPlaylists, key = { it.id }) { card ->
                             PlaylistListCard(
                                 card = card,
-                                onClick = { actions.openPlaylist(card.id) },
+                                selected = card.id in selectedPlaylistIds,
+                                downloaded = card.id in downloadedPlaylistIds,
+                                onClick = {
+                                    if (selectedPlaylistIds.isNotEmpty()) {
+                                        togglePlaylistSelection(card.id)
+                                    } else {
+                                        actions.openPlaylist(card.id)
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    togglePlaylistSelection(card.id)
+                                },
                             )
                         }
                     }
@@ -437,14 +561,38 @@ fun LibraryScreen(
                                         thumbnailUrl = playlist.artworkUrl,
                                     )
                                 },
-                                onOpen = { actions.openLocalPlaylist(it.id) },
+                                selectedIds = selectedPlaylistIds,
+                                downloadedIds = downloadedPlaylistIds,
+                                onOpen = { card ->
+                                    if (selectedPlaylistIds.isNotEmpty()) {
+                                        togglePlaylistSelection(card.id)
+                                    } else {
+                                        actions.openLocalPlaylist(card.id)
+                                    }
+                                },
+                                onLongPress = { card ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    togglePlaylistSelection(card.id)
+                                },
                             )
                         }
                     } else {
                         items(sortedLocalPlaylists, key = { it.id }) { playlist ->
                             PlaylistListCard(
                                 card = playlist.toCard(),
-                                onClick = { actions.openLocalPlaylist(playlist.id) },
+                                selected = playlist.id in selectedPlaylistIds,
+                                downloaded = playlist.id in downloadedPlaylistIds,
+                                onClick = {
+                                    if (selectedPlaylistIds.isNotEmpty()) {
+                                        togglePlaylistSelection(playlist.id)
+                                    } else {
+                                        actions.openLocalPlaylist(playlist.id)
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    togglePlaylistSelection(playlist.id)
+                                },
                             )
                         }
                     }
@@ -466,12 +614,12 @@ fun LibraryScreen(
                         )
                     }
                 } else {
-                    items(filteredLiked, key = { it.id }) { track ->
-                        TrackRow(
+                    itemsIndexed(filteredLiked, key = { idx, track -> "${track.id}_$idx" }) { idx, track ->
+                        TrackCard(
                             track = track,
                             isCurrent = currentTrackId == track.id,
                             onClick = {
-                                actions.playTracks(filteredLiked, filteredLiked.indexOf(track), "Liked Songs")
+                                actions.playTracks(filteredLiked, idx, "Liked Songs")
                             },
                             onMoreClick = { actions.openTrackMenu(track, null) },
                         )
@@ -480,9 +628,23 @@ fun LibraryScreen(
             }
 
             LibraryFilter.Albums -> {
+                data class LibraryAlbumEntry(
+                    val id: String,
+                    val title: String,
+                    val fallbackArt: String?,
+                )
                 val albums = (filteredLiked + filteredRecent)
-                    .mapNotNull { track -> track.albumId?.let { id -> track.album to id } }
-                    .distinctBy { it.second }
+                    .mapNotNull { track ->
+                        track.albumId?.let { id ->
+                            LibraryAlbumEntry(
+                                id = id,
+                                title = track.album ?: "Album",
+                                fallbackArt = com.meoify.music.data.remote.Artwork.songArt(track.thumbnailUrl)
+                                    ?: track.thumbnailUrl,
+                            )
+                        }
+                    }
+                    .distinctBy { it.id }
                 if (albums.isEmpty()) {
                     item {
                         EmptyLibrary(
@@ -506,14 +668,22 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            row.forEach { (title, id) ->
+                            row.forEach { album ->
+                                val originalArt by androidx.compose.runtime.produceState(
+                                    initialValue = album.fallbackArt,
+                                    key1 = album.id,
+                                ) {
+                                    val resolved = app.container.repository.albumArtwork(album.id)
+                                    if (!resolved.isNullOrBlank()) value = resolved
+                                }
                                 MediaCard(
                                     card = MediaCardModel(
-                                        id = id,
+                                        id = album.id,
                                         kind = MediaKind.ALBUM,
-                                        title = title ?: "Album",
+                                        title = album.title,
+                                        thumbnailUrl = originalArt,
                                     ),
-                                    onClick = { actions.openAlbum(id) },
+                                    onClick = { actions.openAlbum(album.id) },
                                     modifier = Modifier.weight(1f),
                                     width = null,
                                 )
@@ -555,14 +725,14 @@ fun LibraryScreen(
                             TextButton(onClick = { actions.openDownloadQueue() }) { Text("Queue") }
                         }
                     }
-                    items(filteredDownloads, key = { "download_${it.track.id}" }) { entry ->
-                        TrackRow(
+                    itemsIndexed(filteredDownloads, key = { idx, entry -> "download_${entry.track.id}_$idx" }) { idx, entry ->
+                        TrackCard(
                             track = entry.track,
                             isCurrent = currentTrackId == entry.track.id,
                             onClick = {
                                 actions.playTracks(
                                     filteredDownloads.map { it.track },
-                                    filteredDownloads.indexOf(entry),
+                                    idx,
                                     "Downloads",
                                 )
                             },
@@ -662,6 +832,38 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showBulkDeleteConfirm && selectedPlaylistIds.isNotEmpty()) {
+        val count = selectedPlaylistIds.size
+        AlertDialog(
+            onDismissRequest = { showBulkDeleteConfirm = false },
+            title = { Text(if (count == 1) "Delete playlist?" else "Delete $count playlists?") },
+            text = {
+                Text(
+                    if (count == 1) {
+                        "This playlist will be permanently deleted."
+                    } else {
+                        "These $count playlists will be permanently deleted."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val toDelete = selectedPlaylistIds.toList()
+                        showBulkDeleteConfirm = false
+                        selectedPlaylistIds = emptySet()
+                        toDelete.forEach { actions.deletePlaylist(it) }
+                    },
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Cancel") }
+            },
+        )
     }
 
     menuTarget?.let { target ->
@@ -899,22 +1101,29 @@ fun LibraryScreen(
     }
 
     if (showImportDialog) {
+        var analysis by remember { mutableStateOf<com.meoify.music.data.MusicRepository.PlaylistAnalysis?>(null) }
+        var analyzingPlaylist by remember { mutableStateOf(false) }
+
         AlertDialog(
-            onDismissRequest = { if (!importingPlaylist) showImportDialog = false },
+            onDismissRequest = {
+                if (!importingPlaylist && !analyzingPlaylist) showImportDialog = false
+            },
             icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
             title = { Text("Import playlist") },
             text = {
                 Column {
                     Text(
-                        "Paste a Spotify or YouTube Music playlist link. Spotify songs " +
-                            "are matched to YouTube Music.",
+                        "Paste a Spotify or YouTube Music playlist link and tap Analyze to preview details before importing.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = importUrlDraft,
-                        onValueChange = { importUrlDraft = it },
+                        onValueChange = {
+                            importUrlDraft = it
+                            analysis = null
+                        },
                         label = { Text("Playlist URL") },
                         placeholder = {
                             Text("open.spotify.com/playlist/… or music.youtube.com/playlist?list=…")
@@ -923,9 +1132,10 @@ fun LibraryScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !importingPlaylist,
+                        enabled = !importingPlaylist && !analyzingPlaylist,
                     )
-                    if (importingPlaylist) {
+
+                    if (analyzingPlaylist || importingPlaylist) {
                         Spacer(Modifier.height(10.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         importStatus?.let { status ->
@@ -937,73 +1147,204 @@ fun LibraryScreen(
                             )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val raw = importUrlDraft.trim()
-                        if (raw.isBlank()) {
-                            actions.showSnackbar("Paste a playlist link first")
-                            return@TextButton
-                        }
-                        val spotify = raw.contains("spotify", ignoreCase = true) ||
-                            raw.startsWith("spotify:", ignoreCase = true)
-                        importingPlaylist = true
-                        importStatus = if (spotify) {
-                            "Reading the Spotify playlist…"
-                        } else {
-                            "Loading the playlist…"
-                        }
-                        scope.launch {
-                            val result = runCatching {
-                                app.container.repository.importPlaylist(raw) { done, total ->
-                                    if (total > 0) {
-                                        scope.launch {
-                                            importStatus = "Matching songs… $done of $total"
+
+                    analysis?.let { info ->
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = info.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Text(
+                                            text = info.source,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = "Visibility",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = info.privacy,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = "Tracks",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = "${info.trackCount}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = "Play time",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            val totalSec = info.totalDurationMs / 1000L
+                                            val hrs = totalSec / 3600L
+                                            val mins = (totalSec % 3600L) / 60L
+                                            val secs = totalSec % 60L
+                                            val durLabel = when {
+                                                info.totalDurationMs <= 0L -> "—"
+                                                hrs > 0L -> "${hrs}h ${mins}m"
+                                                else -> "${mins}m ${secs}s"
+                                            }
+                                            Text(
+                                                text = durLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                            )
                                         }
                                     }
                                 }
                             }
-                            importingPlaylist = false
-                            importStatus = null
-                            result.fold(
-                                onSuccess = { playlist ->
-                                    showImportDialog = false
-                                    val count = playlist.tracks.size
-                                    val imported = "Imported “${playlist.title}” " +
-                                        "($count track${if (count == 1) "" else "s"})"
-                                    if (signedIn) {
-                                        // Creating playlists on YouTube Music is
-                                        // what the Library's Create action does,
-                                        // so an import stays visible in the list.
-                                        val id = app.container.ytLibrary
-                                            .createPlaylist(playlist.title, playlist.tracks)
-                                        if (id != null) {
-                                            app.container.ytLibrary.refresh()
-                                            actions.showSnackbar("$imported on YouTube Music")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                val currentAnalysis = analysis
+                if (currentAnalysis == null) {
+                    TextButton(
+                        onClick = {
+                            val raw = importUrlDraft.trim()
+                            if (raw.isBlank()) {
+                                actions.showSnackbar("Paste a playlist link first")
+                                return@TextButton
+                            }
+                            analyzingPlaylist = true
+                            importStatus = "Analyzing playlist…"
+                            scope.launch {
+                                val result = runCatching { app.container.repository.analyzePlaylist(raw) }
+                                analyzingPlaylist = false
+                                importStatus = null
+                                result.fold(
+                                    onSuccess = { analysis = it },
+                                    onFailure = { error ->
+                                        actions.showSnackbar(
+                                            error.message?.takeIf { it.isNotBlank() }
+                                                ?: "Couldn't analyze that playlist",
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                        enabled = !analyzingPlaylist && !importingPlaylist,
+                    ) { Text(if (analyzingPlaylist) "Analyzing…" else "Analyze") }
+                } else {
+                    TextButton(
+                        onClick = {
+                            importingPlaylist = true
+                            importStatus = if (currentAnalysis.isSpotify) {
+                                "Matching songs… 0 of ${currentAnalysis.trackCount}"
+                            } else {
+                                "Saving playlist…"
+                            }
+                            scope.launch {
+                                val result = runCatching {
+                                    app.container.repository.completePlaylistImport(currentAnalysis) { done, total ->
+                                        if (total > 0) {
+                                            scope.launch {
+                                                importStatus = "Matching songs… $done of $total"
+                                            }
+                                        }
+                                    }
+                                }
+                                importingPlaylist = false
+                                importStatus = null
+                                result.fold(
+                                    onSuccess = { playlist ->
+                                        showImportDialog = false
+                                        val count = playlist.tracks.size
+                                        val imported = "Imported “${playlist.title}” " +
+                                            "($count track${if (count == 1) "" else "s"})"
+                                        if (signedIn) {
+                                            val id = app.container.ytLibrary
+                                                .createPlaylist(playlist.title, playlist.tracks)
+                                            if (id != null) {
+                                                app.container.ytLibrary.refresh()
+                                                actions.showSnackbar("$imported on YouTube Music")
+                                            } else {
+                                                app.container.library
+                                                    .savePlaylist(playlist.title, playlist.tracks)
+                                                actions.showSnackbar("$imported on this device")
+                                            }
                                         } else {
                                             app.container.library
                                                 .savePlaylist(playlist.title, playlist.tracks)
-                                            actions.showSnackbar("$imported on this device")
+                                            actions.showSnackbar(imported)
                                         }
-                                    } else {
-                                        app.container.library
-                                            .savePlaylist(playlist.title, playlist.tracks)
-                                        actions.showSnackbar(imported)
-                                    }
-                                },
-                                onFailure = { error ->
-                                    actions.showSnackbar(
-                                        error.message?.takeIf { it.isNotBlank() }
-                                            ?: "Couldn't import that playlist",
-                                    )
-                                },
-                            )
-                        }
-                    },
-                    enabled = !importingPlaylist,
-                ) { Text(if (importingPlaylist) "Importing…" else "Import") }
+                                    },
+                                    onFailure = { error ->
+                                        actions.showSnackbar(
+                                            error.message?.takeIf { it.isNotBlank() }
+                                                ?: "Couldn't import that playlist",
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                        enabled = !importingPlaylist,
+                    ) { Text(if (importingPlaylist) "Importing…" else "Import") }
+                }
             },
             dismissButton = {
                 TextButton(
@@ -1129,7 +1470,10 @@ private fun songCount(subtitle: String?): Int =
 @Composable
 private fun PlaylistGridRow(
     row: List<MediaCardModel>,
+    selectedIds: Set<String> = emptySet(),
+    downloadedIds: Set<String> = emptySet(),
     onOpen: (MediaCardModel) -> Unit,
+    onLongPress: (MediaCardModel) -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -1141,6 +1485,9 @@ private fun PlaylistGridRow(
             MediaCard(
                 card = card,
                 onClick = { onOpen(card) },
+                onLongClick = { onLongPress(card) },
+                selected = card.id in selectedIds,
+                downloaded = card.id in downloadedIds,
                 modifier = Modifier.weight(1f),
                 width = null,
             )

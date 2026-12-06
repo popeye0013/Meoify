@@ -49,6 +49,15 @@ class SpotifyPlaylistClient(private val client: OkHttpClient) {
     suspend fun playlist(raw: String): SpotifyPlaylist = withContext(Dispatchers.IO) {
         val id = playlistId(raw)
             ?: throw MusicApiException("Couldn't find a Spotify playlist id in that link.")
+
+        // Try paginated Spotify Web API using the anonymous web-player token first
+        // so playlists with 250-900+ tracks fetch every page (limit=100) instead of
+        // stopping at the ~100-track embed preview cap.
+        val apiResult = runCatching { fetchViaWebApi(id) }.getOrNull()
+        if (apiResult != null && apiResult.tracks.isNotEmpty()) {
+            return@withContext apiResult
+        }
+
         val request = Request.Builder()
             .url("https://open.spotify.com/embed/playlist/$id?utm_source=generator")
             .header("User-Agent", InnerTube.USER_AGENT)
@@ -57,18 +66,7 @@ class SpotifyPlaylistClient(private val client: OkHttpClient) {
             .build()
 
         val html = try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw MusicApiException(
-                        when (response.code) {
-                            404 -> "That Spotify playlist doesn't exist."
-                            401, 403 -> "That Spotify playlist is private."
-                            else -> "Spotify returned ${response.code}."
-                        },
-                    )
-                }
-                response.body?.string().orEmpty()
-            }
+            executeWithRetry(request)
         } catch (e: MusicApiException) {
             throw e
         } catch (e: IOException) {
@@ -77,6 +75,103 @@ class SpotifyPlaylistClient(private val client: OkHttpClient) {
 
         parse(html)
     }
+
+    private fun fetchViaWebApi(id: String): SpotifyPlaylist? {
+        val tokenReq = Request.Builder()
+            .url("https://open.spotify.com/get_access_token?reason=transport&productType=web_player")
+            .header("User-Agent", InnerTube.USER_AGENT)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        val tokenBody = executeWithRetry(tokenReq)
+        val token = runCatching {
+            Json.parseToJsonElement(tokenBody).jsonObject["accessToken"].readString()
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+
+        val metaReq = Request.Builder()
+            .url("https://api.spotify.com/v1/playlists/$id?fields=name")
+            .header("Authorization", "Bearer $token")
+            .header("User-Agent", InnerTube.USER_AGENT)
+            .get()
+            .build()
+        val name = runCatching {
+            val metaJson = executeWithRetry(metaReq)
+            Json.parseToJsonElement(metaJson).jsonObject["name"].readString()
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Spotify playlist"
+
+        val tracks = mutableListOf<SpotifyTrack>()
+        var nextUrl: String? =
+            "https://api.spotify.com/v1/playlists/$id/tracks?offset=0&limit=100&additional_types=track"
+        var pages = 0
+        while (nextUrl != null && pages < 50) {
+            val pageReq = Request.Builder()
+                .url(nextUrl)
+                .header("Authorization", "Bearer $token")
+                .header("User-Agent", InnerTube.USER_AGENT)
+                .get()
+                .build()
+            val pageJson = executeWithRetry(pageReq)
+            val obj = Json.parseToJsonElement(pageJson).jsonObject
+            val items = (obj["items"] as? JsonArray).orEmpty()
+            for (item in items) {
+                val entry = item.asObject() ?: continue
+                if (entry["is_local"]?.asBooleanOrFalse() == true) continue
+                val trackObj = entry["track"].asObject() ?: continue
+                trackObj.toWebApiTrack()?.let(tracks::add)
+            }
+            nextUrl = obj["next"].readString()?.takeIf { it.isNotBlank() }
+            if (items.isEmpty() && nextUrl == null) break
+            pages++
+        }
+
+        return SpotifyPlaylist(
+            name = name,
+            tracks = tracks.distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}" },
+        )
+    }
+
+    private fun executeWithRetry(request: Request, maxAttempts: Int = 4): String {
+        var attempt = 0
+        var backoffMs = 500L
+        while (true) {
+            attempt++
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    return response.body?.string().orEmpty()
+                }
+                if (response.code == 429 && attempt < maxAttempts) {
+                    val retryAfterSec = response.header("Retry-After")?.toLongOrNull() ?: 1L
+                    Thread.sleep((retryAfterSec * 1000L).coerceIn(500L, 10_000L))
+                    backoffMs *= 2
+                    return@use
+                }
+                if (response.code in 500..599 && attempt < maxAttempts) {
+                    Thread.sleep(backoffMs)
+                    backoffMs *= 2
+                    return@use
+                }
+                throw MusicApiException(
+                    when (response.code) {
+                        404 -> "That Spotify playlist doesn't exist."
+                        401, 403 -> "That Spotify playlist is private."
+                        429 -> "Spotify rate limit reached. Try again in a moment."
+                        else -> "Spotify returned ${response.code}."
+                    },
+                )
+            }
+        }
+    }
+
+    private fun JsonObject.toWebApiTrack(): SpotifyTrack? {
+        val title = this["name"].readString()?.trim().orEmpty()
+        if (title.isBlank()) return null
+        val artist = artistsText()
+        val durationMs = this["duration_ms"]?.asLong() ?: 0L
+        return SpotifyTrack(title = title, artist = artist, durationMs = durationMs)
+    }
+
+    private fun JsonElement.asBooleanOrFalse(): Boolean =
+        (this as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false
 
     /** Visible for tests: turns an embed page into a playlist. */
     fun parse(html: String): SpotifyPlaylist {

@@ -69,7 +69,7 @@ class LibraryStore(private val context: Context) {
      */
     suspend fun setLiked(tracks: List<Track>) {
         context.libraryStore.edit { prefs ->
-            prefs[Keys.liked] = json.encodeToString(tracks.distinctBy { it.id }.take(500))
+            prefs[Keys.liked] = json.encodeToString(tracks.distinctBy { it.id }.take(2500))
         }
     }
 
@@ -81,7 +81,7 @@ class LibraryStore(private val context: Context) {
             } else {
                 listOf(track) + current
             }
-            prefs[Keys.liked] = json.encodeToString(updated.take(500))
+            prefs[Keys.liked] = json.encodeToString(updated.take(2500))
         }
     }
 
@@ -139,6 +139,14 @@ class LibraryStore(private val context: Context) {
 
     fun clearRecentSearches() = scope.launch {
         context.libraryStore.edit { it[Keys.searches] = "[]" }
+    }
+
+    /** Removes a single query from recent search history. */
+    fun removeRecentSearch(query: String) = scope.launch {
+        context.libraryStore.edit { prefs ->
+            val updated = decodeStrings(prefs[Keys.searches]).filterNot { it.equals(query, ignoreCase = true) }
+            prefs[Keys.searches] = json.encodeToString(updated)
+        }
     }
 
     fun createPlaylist(name: String): String {

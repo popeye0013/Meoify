@@ -24,8 +24,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
@@ -58,7 +60,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
@@ -78,6 +83,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -91,8 +97,13 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -171,8 +182,16 @@ fun MeoifyScaffold(
             onDetailDismissed(detailStack.removeAt(detailStack.lastIndex))
         }
     }
+
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.meoify.music.MeoifyApplication
     val settings by app.container.settings.settings.collectAsStateWithLifecycle()
+    val ltSession by app.container.listenTogether.session.collectAsStateWithLifecycle()
+    var showBubbleChat by remember { mutableStateOf(false) }
+    LaunchedEffect(ltSession.connected, ltSession.chatBubbleEnabled) {
+        if (!ltSession.connected || !ltSession.chatBubbleEnabled) {
+            showBubbleChat = false
+        }
+    }
     val playerState = LocalPlayerState.current
     val library = LocalLibrary.current
 
@@ -189,7 +208,8 @@ fun MeoifyScaffold(
         if (!statsVisible && tab == Tab.Stats) onTabChange(Tab.Home)
     }
 
-    val hasBack = showPlayer || trackMenuTrack != null || detailStack.isNotEmpty() || tab != Tab.Home || settingsOpen || loginOpen
+    val hasBack =
+        showPlayer || trackMenuTrack != null || detailStack.isNotEmpty() || tab != Tab.Home || settingsOpen || loginOpen
     BackHandler(enabled = hasBack) {
         when {
             showPlayer -> onShowPlayerChange(false)
@@ -249,7 +269,7 @@ fun MeoifyScaffold(
     }
 
     val onHome = settings.onboardingCompleted && !loginOpen && !settingsOpen &&
-        !showPlayer && detailStack.isEmpty() && tab == Tab.Home
+            !showPlayer && detailStack.isEmpty() && tab == Tab.Home
 
     LaunchedEffect(onHome, latestRelease?.version) {
         val release = latestRelease ?: return@LaunchedEffect
@@ -283,7 +303,7 @@ fun MeoifyScaffold(
 
     Box(modifier = Modifier.fillMaxSize()) {
         val blurExpansion = (showPlayer && settings.blurPlayerExpansion) ||
-            (settings.blurSheetsAndDialogs && (trackMenuTrack != null || addToPlaylistTrack != null || showCreatePlaylist))
+                (settings.blurSheetsAndDialogs && (trackMenuTrack != null || addToPlaylistTrack != null || showCreatePlaylist))
         val blurRadius = (settings.blurIntensity * 0.5f).coerceIn(6f, 32f).dp
         Scaffold(
             modifier = Modifier.then(if (blurExpansion) Modifier.blur(blurRadius) else Modifier),
@@ -317,8 +337,10 @@ fun MeoifyScaffold(
                     AnimatedContent(
                         targetState = screenTarget,
                         transitionSpec = {
-                            val targetIsSubPage = targetState is ShellScreen.Detail || targetState is ShellScreen.Settings
-                            val initialIsSubPage = initialState is ShellScreen.Detail || initialState is ShellScreen.Settings
+                            val targetIsSubPage =
+                                targetState is ShellScreen.Detail || targetState is ShellScreen.Settings
+                            val initialIsSubPage =
+                                initialState is ShellScreen.Detail || initialState is ShellScreen.Settings
                             when {
                                 // Opening Equalizer, Playlists, Settings, or other sub-pages:
                                 // snappy 250ms ease-out slide-and-fade from right.
@@ -430,10 +452,12 @@ fun MeoifyScaffold(
                                             onConsumedPending = onConsumedPending,
                                             onBack = { onTabChange(Tab.Home) },
                                         )
+
                                         Tab.Library -> LibraryScreen(
                                             onShowCreatePlaylist = onShowCreatePlaylist,
                                             onAddToPlaylist = onAddToPlaylist,
                                         )
+
                                         Tab.Stats -> ListeningStatsScreen()
                                     }
                                 }
@@ -479,7 +503,7 @@ fun MeoifyScaffold(
                     AnimatedVisibility(
                         visible = showNavBar,
                         enter = fadeIn(tween(200)) +
-                            scaleIn(tween(240), initialScale = 0.94f),
+                                scaleIn(tween(240), initialScale = 0.94f),
                         exit = fadeOut(tween(120)),
                     ) {
                         val selectTab: (Tab) -> Unit = { selected ->
@@ -518,11 +542,11 @@ fun MeoifyScaffold(
     AnimatedVisibility(
         visible = showPlayer,
         enter = fadeIn(tween(240)) +
-            scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.95f) +
-            slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 3 },
+                scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.95f) +
+                slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 3 },
         exit = fadeOut(tween(220)) +
-            scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.95f) +
-            slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 },
+                scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.95f) +
+                slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 },
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -532,6 +556,211 @@ fun MeoifyScaffold(
                 onClose = { onShowPlayerChange(false) },
                 onAddToPlaylist = onAddToPlaylist,
             )
+        }
+    }
+
+    if (ltSession.connected && ltSession.chatBubbleEnabled) {
+        var bubbleOffsetX by remember { mutableFloatStateOf(0f) }
+        var bubbleOffsetY by remember { mutableFloatStateOf(0f) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                onClick = { showBubbleChat = !showBubbleChat },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 18.dp, bottom = 152.dp)
+                    .offset { IntOffset(bubbleOffsetX.roundToInt(), bubbleOffsetY.roundToInt()) }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            bubbleOffsetX += dragAmount.x
+                            bubbleOffsetY += dragAmount.y
+                        }
+                    }
+                    .size(54.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(com.meoify.music.R.drawable.ic_missing_artwork),
+                        contentDescription = "Open MeoJam chat",
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (ltSession.isHost && ltSession.pendingJoinRequests.isNotEmpty()) {
+        val req = ltSession.pendingJoinRequests.first()
+        AlertDialog(
+            onDismissRequest = { app.container.listenTogether.ignoreJoinRequest(req.requesterId) },
+            title = { Text("Join request", fontWeight = FontWeight.Bold) },
+            text = { Text("${req.requesterName} wants to join your MeoJam session.") },
+            confirmButton = {
+                TextButton(onClick = { app.container.listenTogether.acceptJoinRequest(req.requesterId) }) {
+                    Text("Accept")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { app.container.listenTogether.ignoreJoinRequest(req.requesterId) }) {
+                        Text("Ignore")
+                    }
+                    TextButton(onClick = { app.container.listenTogether.rejectJoinRequest(req.requesterId) }) {
+                        Text("Reject", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+        )
+    }
+
+    if (showBubbleChat && ltSession.connected) {
+        var draft by remember { mutableStateOf("") }
+        Dialog(onDismissRequest = { showBubbleChat = false }) {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "MeoJam Chat",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            ltSession.roomCode?.let { code ->
+                                Text(
+                                    text = "Room $code",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        androidx.compose.material3.IconButton(
+                            onClick = { showBubbleChat = false },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Close chat")
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 160.dp, max = 260.dp),
+                    ) {
+                        val msgs = ltSession.messages.takeLast(30)
+                        if (msgs.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "No messages yet — say hi!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                msgs.forEach { msg ->
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Text(
+                                            text = if (msg.isSystem) "•" else "${msg.senderName}:",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (msg.isSystem) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = msg.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (msg.isSystem) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.OutlinedTextField(
+                            value = draft,
+                            onValueChange = { if (it.length <= 160) draft = it },
+                            placeholder = { Text("Message room…") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Surface(
+                            onClick = {
+                                if (draft.isNotBlank()) {
+                                    app.container.listenTogether.sendChatMessage(draft)
+                                    draft = ""
+                                }
+                            },
+                            shape = CircleShape,
+                            color = if (draft.isNotBlank()) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.size(46.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = "Send",
+                                    tint = if (draft.isNotBlank()) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -585,7 +814,7 @@ fun MeoifyScaffold(
                 ) {
                     Text(
                         text = "Meoify ${pending.version} is ready. You are on " +
-                            "${BuildConfig.VERSION_NAME}.",
+                                "${BuildConfig.VERSION_NAME}.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     pending.notes.forEach { note ->

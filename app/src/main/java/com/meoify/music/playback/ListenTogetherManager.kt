@@ -39,6 +39,9 @@ enum class SyncAction {
     /** The shared play queue was reordered, trimmed or extended. */
     QUEUE,
     SYNC_STATE,
+    JOIN_REQUEST,
+    JOIN_ACCEPT,
+    JOIN_REJECT,
     JOIN,
     LEAVE,
     PING,
@@ -98,6 +101,8 @@ data class SyncPayload(
     val message: String? = null,
     /** Optional room playback permission flag (true = host only). */
     val hostControlsOnly: Boolean? = null,
+    /** Target client ID for targeted actions like JOIN_ACCEPT / JOIN_REJECT. */
+    val targetId: String? = null,
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
@@ -134,6 +139,11 @@ data class SessionReaction(
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
+data class JoinRequest(
+    val requesterId: String,
+    val requesterName: String,
+)
+
 data class SessionState(
     val connected: Boolean = false,
     val isConnecting: Boolean = false,
@@ -151,6 +161,8 @@ data class SessionState(
     val messages: List<SessionChatMessage> = emptyList(),
     val latestReaction: SessionReaction? = null,
     val latencyMs: Long? = null,
+    val chatBubbleEnabled: Boolean = false,
+    val pendingJoinRequests: List<JoinRequest> = emptyList(),
 )
 
 class ListenTogetherManager(
@@ -260,25 +272,31 @@ class ListenTogetherManager(
         activeWebSocket = http.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 scope.launch {
-                    _session.update {
-                        it.copy(
-                            connected = true,
-                            isConnecting = false,
-                            statusMessage = if (isHost) "Hosting session $code. Waiting for friends…" else "Joined session $code!",
-                            error = null,
-                        )
-                    }
-
                     if (isHost) {
+                        _session.update {
+                            it.copy(
+                                connected = true,
+                                isConnecting = false,
+                                statusMessage = "Hosting session $code. Waiting for friends…",
+                                error = null,
+                            )
+                        }
                         val state = player.state.value
                         broadcast(buildSyncPayload(SyncAction.SYNC_STATE, state))
                         startHostHeartbeat()
                     } else {
-                        // Ask host to send current state
+                        _session.update {
+                            it.copy(
+                                connected = false,
+                                isConnecting = true,
+                                statusMessage = "Waiting for host approval…",
+                                error = null,
+                            )
+                        }
                         broadcast(
                             SyncPayload(
                                 senderId = clientId,
-                                action = SyncAction.JOIN,
+                                action = SyncAction.JOIN_REQUEST,
                             )
                         )
                     }
@@ -361,6 +379,59 @@ class ListenTogetherManager(
     fun canControlPlayback(): Boolean {
         val s = _session.value
         return !s.connected || !s.hostControlsOnly || s.isHost
+    }
+
+    fun acceptJoinRequest(requesterId: String) {
+        val s = _session.value
+        if (!s.connected || !s.isHost) return
+        _session.update { current ->
+            current.copy(
+                pendingJoinRequests = current.pendingJoinRequests.filterNot { it.requesterId == requesterId },
+            )
+        }
+        scope.launch {
+            broadcast(
+                SyncPayload(
+                    senderId = clientId,
+                    action = SyncAction.JOIN_ACCEPT,
+                    targetId = requesterId,
+                )
+            )
+            broadcast(buildSyncPayload(SyncAction.SYNC_STATE, player.state.value))
+        }
+    }
+
+    fun rejectJoinRequest(requesterId: String) {
+        val s = _session.value
+        if (!s.connected || !s.isHost) return
+        _session.update { current ->
+            current.copy(
+                pendingJoinRequests = current.pendingJoinRequests.filterNot { it.requesterId == requesterId },
+            )
+        }
+        scope.launch {
+            broadcast(
+                SyncPayload(
+                    senderId = clientId,
+                    action = SyncAction.JOIN_REJECT,
+                    targetId = requesterId,
+                )
+            )
+        }
+    }
+
+    fun ignoreJoinRequest(requesterId: String) {
+        _session.update { current ->
+            current.copy(
+                pendingJoinRequests = current.pendingJoinRequests.filterNot { it.requesterId == requesterId },
+            )
+        }
+    }
+
+    fun setChatBubbleEnabled(enabled: Boolean) {
+        val s = _session.value
+        if (!s.connected) return
+        _session.update { it.copy(chatBubbleEnabled = enabled) }
     }
 
     fun setHostControlsOnly(enabled: Boolean) {
@@ -490,27 +561,32 @@ class ListenTogetherManager(
         } else null
 
         _session.update { current ->
-            val updatedPeers = if (payload.action == SyncAction.LEAVE) {
-                current.peers.filterNot { it.id == payload.senderId }
-            } else {
-                val peerName = payload.senderName?.takeIf { it.isNotBlank() }
-                    ?: current.peers.find { it.id == payload.senderId }?.name
-                    ?: "Listener"
-                val existing = current.peers.find { it.id == payload.senderId }
-                val isHostPeer = existing?.isHost == true ||
-                    (!current.isHost && (payload.action == SyncAction.SYNC_STATE || payload.action == SyncAction.PING || payload.action == SyncAction.PERMISSIONS))
-                val updated = SessionPeer(
-                    id = payload.senderId,
-                    name = peerName,
-                    avatarUrl = payload.senderAvatarUrl ?: existing?.avatarUrl,
-                    isHost = isHostPeer,
-                    lastSeenMs = now,
-                )
-                current.peers.filterNot { it.id == payload.senderId } + updated
+            val skipPeerUpdate = payload.action == SyncAction.JOIN_REQUEST ||
+                payload.action == SyncAction.JOIN_ACCEPT ||
+                payload.action == SyncAction.JOIN_REJECT
+            val updatedPeers = when {
+                skipPeerUpdate -> current.peers
+                payload.action == SyncAction.LEAVE -> current.peers.filterNot { it.id == payload.senderId }
+                else -> {
+                    val peerName = payload.senderName?.takeIf { it.isNotBlank() }
+                        ?: current.peers.find { it.id == payload.senderId }?.name
+                        ?: "Listener"
+                    val existing = current.peers.find { it.id == payload.senderId }
+                    val isHostPeer = existing?.isHost == true ||
+                        (!current.isHost && (payload.action == SyncAction.SYNC_STATE || payload.action == SyncAction.PING || payload.action == SyncAction.PERMISSIONS))
+                    val updated = SessionPeer(
+                        id = payload.senderId,
+                        name = peerName,
+                        avatarUrl = payload.senderAvatarUrl ?: existing?.avatarUrl,
+                        isHost = isHostPeer,
+                        lastSeenMs = now,
+                    )
+                    current.peers.filterNot { it.id == payload.senderId } + updated
+                }
             }
             current.copy(
-                peerName = payload.senderName?.takeIf { it.isNotBlank() } ?: current.peerName,
-                peerAvatarUrl = payload.senderAvatarUrl ?: current.peerAvatarUrl,
+                peerName = if (skipPeerUpdate) current.peerName else (payload.senderName?.takeIf { it.isNotBlank() } ?: current.peerName),
+                peerAvatarUrl = if (skipPeerUpdate) current.peerAvatarUrl else (payload.senderAvatarUrl ?: current.peerAvatarUrl),
                 peers = updatedPeers,
                 latencyMs = measuredLatency ?: current.latencyMs,
             )
@@ -574,6 +650,45 @@ class ListenTogetherManager(
         scope.launch {
             try {
                 when (payload.action) {
+                    SyncAction.JOIN_REQUEST -> {
+                        if (_session.value.isHost) {
+                            val requesterName = payload.senderName?.takeIf { it.isNotBlank() } ?: "Someone"
+                            _session.update { current ->
+                                val filtered = current.pendingJoinRequests.filterNot { it.requesterId == payload.senderId }
+                                current.copy(
+                                    pendingJoinRequests = filtered + JoinRequest(payload.senderId, requesterName),
+                                )
+                            }
+                        }
+                    }
+
+                    SyncAction.JOIN_ACCEPT -> {
+                        if (!_session.value.isHost && payload.targetId == clientId) {
+                            _session.update {
+                                it.copy(
+                                    connected = true,
+                                    isConnecting = false,
+                                    statusMessage = "Joined session ${it.roomCode}!",
+                                    error = null,
+                                )
+                            }
+                            broadcast(
+                                SyncPayload(
+                                    senderId = clientId,
+                                    action = SyncAction.JOIN,
+                                )
+                            )
+                        }
+                    }
+
+                    SyncAction.JOIN_REJECT -> {
+                        if (!_session.value.isHost && payload.targetId == clientId) {
+                            activeWebSocket?.close(1000, "Rejected")
+                            activeWebSocket = null
+                            _session.update { SessionState(error = "Host declined your request to join") }
+                        }
+                    }
+
                     SyncAction.JOIN -> {
                         val sender = payload.senderName?.takeIf { it.isNotBlank() } ?: "A friend"
                         appendMessage(
@@ -754,7 +869,7 @@ class ListenTogetherManager(
             player.applySyncedQueue(
                 tracks = remoteQueue,
                 startIndex = index,
-                sourceTitle = "Listen Together",
+                sourceTitle = "MeoJam",
                 startPositionMs = payload.positionMs,
                 isPlaying = payload.isPlaying,
             )
@@ -775,7 +890,7 @@ class ListenTogetherManager(
             player.playTracks(
                 tracks = listOf(target),
                 startIndex = 0,
-                sourceTitle = "Listen Together",
+                sourceTitle = "MeoJam",
                 startPositionMs = payload.positionMs,
             )
             if (!payload.isPlaying) {

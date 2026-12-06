@@ -398,6 +398,7 @@ fun MeoifyApp(
                 }
             },
             clearRecentSearches = { container.library.clearRecentSearches() },
+            removeRecentSearch = { container.library.removeRecentSearch(it) },
             clearRecent = {
                 container.library.clearRecent()
                 container.library.clearListeningHistory()

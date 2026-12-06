@@ -3,6 +3,7 @@ package com.meoify.music.data.remote
 import com.meoify.music.data.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -14,11 +15,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 
+@Serializable
 data class LyricLine(
     val timeMs: Long,
     val text: String,
 )
 
+@Serializable
 data class TrackLyrics(
     val lines: List<LyricLine> = emptyList(),
     val plain: String? = null,

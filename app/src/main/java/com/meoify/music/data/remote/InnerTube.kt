@@ -238,19 +238,71 @@ class InnerTube(private val client: OkHttpClient) {
 
     /** Creates a private playlist in the account and returns its id. */
     suspend fun createPlaylist(title: String, videoIds: List<String> = emptyList()): String? {
-        val root = post(
-            "playlist/create",
+        val cleanIds = videoIds.filter { it.isNotBlank() }.distinct()
+        val initialBatch = cleanIds.take(50)
+        var root = runCatching {
+            post(
+                "playlist/create",
+                buildJsonObject {
+                    put("title", title)
+                    put("description", "")
+                    put("privacyStatus", "PRIVATE")
+                    if (initialBatch.isNotEmpty()) {
+                        putJsonArray("videoIds") { initialBatch.forEach { add(it) } }
+                    }
+                },
+            )
+        }.getOrNull()
+        var playlistId = root?.get("playlistId")?.jsonPrimitive?.contentOrNull
+        val addedInitial = playlistId != null
+        if (playlistId == null && initialBatch.isNotEmpty()) {
+            root = runCatching {
+                post(
+                    "playlist/create",
+                    buildJsonObject {
+                        put("title", title)
+                        put("description", "")
+                        put("privacyStatus", "PRIVATE")
+                    },
+                )
+            }.getOrNull()
+            playlistId = root?.get("playlistId")?.jsonPrimitive?.contentOrNull
+        }
+        val finalId = playlistId ?: return null
+        val remaining = if (addedInitial) cleanIds.drop(50) else cleanIds
+        if (remaining.isNotEmpty()) {
+            for (chunk in remaining.chunked(25)) {
+                val ok = addVideosBatch(finalId, chunk)
+                if (!ok && chunk.size > 1) {
+                    for (sub in chunk.chunked(5)) {
+                        addVideosBatch(finalId, sub)
+                        kotlinx.coroutines.delay(80L)
+                    }
+                } else {
+                    kotlinx.coroutines.delay(120L)
+                }
+            }
+        }
+        return finalId
+    }
+
+    private suspend fun addVideosBatch(playlistId: String, videoIds: List<String>): Boolean = runCatching {
+        post(
+            "browse/edit_playlist",
             buildJsonObject {
-                put("title", title)
-                put("description", "")
-                put("privacyStatus", "PRIVATE")
-                if (videoIds.isNotEmpty()) {
-                    putJsonArray("videoIds") { videoIds.forEach { add(it) } }
+                put("playlistId", playlistId.removePrefix("VL"))
+                putJsonArray("actions") {
+                    videoIds.forEach { vid ->
+                        addJsonObject {
+                            put("action", "ACTION_ADD_VIDEO")
+                            put("addedVideoId", vid)
+                        }
+                    }
                 }
             },
         )
-        return root["playlistId"]?.jsonPrimitive?.contentOrNull
-    }
+        true
+    }.getOrDefault(false)
 
     suspend fun deletePlaylist(playlistId: String): Boolean = runCatching {
         post(

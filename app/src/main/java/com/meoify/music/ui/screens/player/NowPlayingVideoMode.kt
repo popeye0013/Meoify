@@ -665,9 +665,8 @@ fun SyncedCoverVideoPlayer(
         // Center loading / error / paused play state
         when {
             isLoading || (isBuffering && !hasRenderedFirstFrame && errorMessage == null) -> {
-                CircularProgressIndicator(
+                com.meoify.music.ui.components.ExpressiveLoadingIndicator(
                     color = Color.White,
-                    strokeWidth = 3.dp,
                     modifier = Modifier.size(36.dp),
                 )
             }
@@ -1180,7 +1179,7 @@ private fun VideoCandidatePickerDialog(
                             .height(160.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator()
+                        com.meoify.music.ui.components.ExpressiveLoadingIndicator()
                     }
                 } else {
                     LazyColumn(

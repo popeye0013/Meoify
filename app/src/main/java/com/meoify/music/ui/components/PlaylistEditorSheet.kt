@@ -226,9 +226,8 @@ fun PlaylistEditorSheet(
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) {
                 if (saving) {
-                    CircularProgressIndicator(
+                    ExpressiveLoadingIndicator(
                         modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                 } else {

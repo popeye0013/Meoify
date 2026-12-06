@@ -46,6 +46,7 @@ class DownloadManager(
     context: Context,
     private val store: DownloadStore,
     private val resolver: StreamResolver,
+    private val onTrackDownloaded: (suspend (Track) -> Unit)? = null,
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -560,9 +561,10 @@ class DownloadManager(
         DownloadNotifications.showProgress(appContext, track.title, 0L, null, paused = false, queueSize = 1)
 
         try {
-            // Cover art uses a different host; fetching it in parallel keeps it
-            // off the audio critical path.
+            // Cover art & lyrics use separate hosts; fetching them in parallel keeps
+            // them off the audio critical path while making both available offline.
             val artworkJob = scope.launch { runCatching { artwork.ensure(track) } }
+            val lyricsJob = scope.launch { runCatching { onTrackDownloaded?.invoke(track) } }
 
             val audio = resolveForDownload(track, refresh = item.attemptCount > 0)
             val url = audio.url

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,7 +55,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,9 +144,19 @@ fun HomeScreen() {
         if (settings.ytCookies != null) profileViewModel.refresh(force = true) else profileViewModel.clear()
     }
 
+    val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = viewModel::refresh,
+        state = pullState,
+        indicator = {
+            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+            PullToRefreshDefaults.LoadingIndicator(
+                state = pullState,
+                isRefreshing = refreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        },
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
@@ -228,7 +242,7 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "Recently played",
                                 subtitle = "A collage from your recent picks",
-                                pillStyle = true,
+                                pillStyle = false,
                             )
                         }
                         item {
@@ -254,7 +268,7 @@ fun HomeScreen() {
                                 onAction = {
                                     actions.playTracks(quickTracks, 0, "Recently played")
                                 },
-                                pillStyle = true,
+                                pillStyle = false,
                             )
                         }
                         item {
@@ -285,7 +299,7 @@ fun HomeScreen() {
                                 subtitle = "Trending songs worth playing now",
                                 actionLabel = "See all",
                                 onAction = { actions.search("trending music") },
-                                pillStyle = true,
+                                pillStyle = false,
                                 topGap = 10.dp,
                             )
                         }
@@ -306,7 +320,7 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "Made for you",
                                 subtitle = "Playlists tailored to your taste",
-                                pillStyle = true,
+                                pillStyle = false,
                                 topGap = 10.dp,
                             )
                         }
@@ -332,7 +346,7 @@ fun HomeScreen() {
                                 subtitle = "What everyone is playing",
                                 actionLabel = "See all",
                                 onAction = { actions.search("trending music") },
-                                pillStyle = true,
+                                pillStyle = false,
                                 topGap = 10.dp,
                             )
                         }
@@ -370,7 +384,7 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "New releases",
                                 subtitle = "Fresh albums from the catalogue",
-                                pillStyle = true,
+                                pillStyle = false,
                                 topGap = 10.dp,
                             )
                         }
@@ -508,18 +522,21 @@ private fun HomeShelfSection(
             shelf.title.contains("biggest hits", ignoreCase = true) ||
             shelf.title.contains("trending community playlists", ignoreCase = true) ||
             shelf.title.contains("from your library", ignoreCase = true) ||
+            shelf.title.contains("listen again", ignoreCase = true) ||
+            shelf.title.contains("cosy season", ignoreCase = true) ||
+            shelf.title.contains("cozy season", ignoreCase = true) ||
             shelf.title.contains("fresh finds", ignoreCase = true) ||
             shelf.title.contains("band baaja baraat", ignoreCase = true)
         )
     val resolvedSubtitle = shelf.subtitle?.takeIf { it.isNotBlank() } ?: "Curated picks for you"
     if (useCatalogCards) {
-        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
+        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = false, topGap = 10.dp)
         CatalogCardRail(cards = shelf.items) { card -> openCard(card, actions) }
         return
     }
 
     if (shelf.tracks.isNotEmpty()) {
-        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
+        SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = false, topGap = 10.dp)
         QuickPicksRail(
             tracks = shelf.tracks,
             currentTrackId = currentTrackId,
@@ -529,7 +546,7 @@ private fun HomeShelfSection(
     }
     if (shelf.items.isNotEmpty()) {
         if (shelf.tracks.isEmpty()) {
-            SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = true, topGap = 10.dp)
+            SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = false, topGap = 10.dp)
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -649,6 +666,7 @@ private fun CatalogCardRail(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeHeader(
     account: AccountInfo?,
@@ -713,18 +731,18 @@ private fun HomeHeader(
                         size = 38.dp,
                         ring = signedIn,
                     )
-                    if (listenTogetherActive) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.background)
-                                .padding(2.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF10B981)),
-                        )
-                    }
+                }
+                if (listenTogetherActive) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF10B981)),
+                    )
                 }
                 if (profileMenuOpen) {
                     val scheme = MaterialTheme.colorScheme
@@ -741,180 +759,169 @@ private fun HomeHeader(
                         ?.let { "@$it" }
                         ?: "@xkxexe"
 
-                    Dialog(
+                    val prefsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ModalBottomSheet(
                         onDismissRequest = { profileMenuOpen = false },
+                        sheetState = prefsSheetState,
+                        containerColor = modalBg,
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = modalBg,
-                            tonalElevation = 8.dp,
-                            modifier = Modifier.fillMaxWidth(),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            // Header: Preferences + circular close (X)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                    // Header: Preferences + circular close (X)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
+                                Text(
+                                    text = "Preferences",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = modalText,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Surface(
+                                    onClick = { profileMenuOpen = false },
+                                    shape = CircleShape,
+                                    color = modalCloseBg,
+                                    modifier = Modifier.size(34.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = "Close preferences",
+                                            tint = modalText,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Profile Card
+                            Surface(
+                                onClick = {
+                                    profileMenuOpen = false
+                                    onOpenProfile()
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                color = modalCard,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ProfileAvatar(
+                                        name = profileName,
+                                        url = avatarUrl,
+                                        initials = initials ?: profileName.take(1).uppercase(),
+                                        size = 48.dp,
+                                        ring = signedIn,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Preferences",
-                                            style = MaterialTheme.typography.titleLarge,
+                                            text = profileName,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = modalText,
-                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        Surface(
-                                            onClick = { profileMenuOpen = false },
-                                            shape = CircleShape,
-                                            color = modalCloseBg,
-                                            modifier = Modifier.size(34.dp),
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Close,
-                                                    contentDescription = "Close preferences",
-                                                    tint = modalText,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
+                                        Text(
+                                            text = profileHandle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = modalSubtext,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
-
-                                    // Profile Card
-                                    Surface(
-                                        onClick = {
-                                            profileMenuOpen = false
-                                            onOpenProfile()
-                                        },
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = modalCard,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(14.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            ProfileAvatar(
-                                                name = profileName,
-                                                url = avatarUrl,
-                                                initials = initials ?: profileName.take(1).uppercase(),
-                                                size = 48.dp,
-                                                ring = signedIn,
-                                            )
-                                            Spacer(Modifier.width(12.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = profileName,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = modalText,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    text = profileHandle,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = modalSubtext,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = "Open profile",
-                                                tint = modalSubtext,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(2.dp))
-
-                                    // 1. Listen together
-                                    PreferencesMenuRow(
-                                        icon = Icons.Filled.Group,
-                                        title = "Listen together",
-                                        subtitle = if (listenTogetherActive) {
-                                            "Live session active"
-                                        } else {
-                                            "Sync playback, vibes & chat"
-                                        },
-                                        iconBg = if (listenTogetherActive) {
-                                            Color(0xFF10B981).copy(alpha = 0.18f)
-                                        } else {
-                                            scheme.primaryContainer
-                                        },
-                                        iconTint = if (listenTogetherActive) {
-                                            Color(0xFF10B981)
-                                        } else {
-                                            scheme.onPrimaryContainer
-                                        },
-                                        titleColor = modalText,
-                                        subtitleColor = modalSubtext,
-                                        badgeDot = listenTogetherActive,
-                                        onClick = {
-                                            profileMenuOpen = false
-                                            onOpenListenTogether()
-                                        },
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "Open profile",
+                                        tint = modalSubtext,
+                                        modifier = Modifier.size(20.dp),
                                     )
-
-                                    // 2. Equalizer
-                                    PreferencesMenuRow(
-                                        icon = Icons.Filled.GraphicEq,
-                                        title = "Equalizer",
-                                        subtitle = "Spatial audio, 10/31-band EQ & LUFS",
-                                        iconBg = scheme.secondaryContainer,
-                                        iconTint = scheme.onSecondaryContainer,
-                                        titleColor = modalText,
-                                        subtitleColor = modalSubtext,
-                                        onClick = {
-                                            profileMenuOpen = false
-                                            onOpenEqualizer()
-                                        },
-                                    )
-
-                                    // 3. Offline mode (with working toggle switch)
-                                    PreferencesMenuRow(
-                                        icon = Icons.Filled.CloudOff,
-                                        title = "Offline mode",
-                                        subtitle = if (offlineMode) {
-                                            "Playing downloaded tracks only"
-                                        } else {
-                                            "Stream & download normally"
-                                        },
-                                        iconBg = scheme.tertiaryContainer,
-                                        iconTint = scheme.onTertiaryContainer,
-                                        titleColor = modalText,
-                                        subtitleColor = modalSubtext,
-                                        trailing = {
-                                            Switch(
-                                                checked = offlineMode,
-                                                onCheckedChange = onToggleOfflineMode,
-                                            )
-                                        },
-                                        onClick = { onToggleOfflineMode(!offlineMode) },
-                                    )
-
-                                    // 4. Settings
-                                    PreferencesMenuRow(
-                                        icon = Icons.Filled.Settings,
-                                        title = "Settings",
-                                        subtitle = "Audio quality, theme & backup",
-                                        iconBg = scheme.surfaceContainerHighest,
-                                        iconTint = scheme.primary,
-                                        titleColor = modalText,
-                                        subtitleColor = modalSubtext,
-                                        onClick = {
-                                            profileMenuOpen = false
-                                            onOpenSettings()
-                                        },
-                                    )
+                                }
                             }
+
+                            Spacer(Modifier.height(2.dp))
+
+                            // 1. MeoJam (BETA)
+                            PreferencesMenuRow(
+                                icon = Icons.Filled.Group,
+                                title = "MeoJam (BETA)",
+                                subtitle = if (listenTogetherActive) {
+                                    "Live session active"
+                                } else {
+                                    "Sync playback, vibes & chat"
+                                },
+                                iconBg = scheme.primaryContainer,
+                                iconTint = if (listenTogetherActive) scheme.primary else scheme.onPrimaryContainer,
+                                titleColor = modalText,
+                                subtitleColor = modalSubtext,
+                                badgeDot = listenTogetherActive,
+                                onClick = {
+                                    profileMenuOpen = false
+                                    onOpenListenTogether()
+                                },
+                            )
+
+                            // 2. Equalizer
+                            PreferencesMenuRow(
+                                icon = Icons.Filled.GraphicEq,
+                                title = "Equalizer",
+                                subtitle = "Spatial audio, 10/31-band EQ & LUFS",
+                                iconBg = scheme.secondaryContainer,
+                                iconTint = scheme.onSecondaryContainer,
+                                titleColor = modalText,
+                                subtitleColor = modalSubtext,
+                                onClick = {
+                                    profileMenuOpen = false
+                                    onOpenEqualizer()
+                                },
+                            )
+
+                            // 3. Offline mode (with working toggle switch)
+                            PreferencesMenuRow(
+                                icon = Icons.Filled.CloudOff,
+                                title = "Offline mode",
+                                subtitle = if (offlineMode) {
+                                    "Playing downloaded tracks only"
+                                } else {
+                                    "Stream & download normally"
+                                },
+                                iconBg = scheme.tertiaryContainer,
+                                iconTint = scheme.onTertiaryContainer,
+                                titleColor = modalText,
+                                subtitleColor = modalSubtext,
+                                trailing = {
+                                    Switch(
+                                        checked = offlineMode,
+                                        onCheckedChange = onToggleOfflineMode,
+                                    )
+                                },
+                                onClick = { onToggleOfflineMode(!offlineMode) },
+                            )
+
+                            // 4. Settings
+                            PreferencesMenuRow(
+                                icon = Icons.Filled.Settings,
+                                title = "Settings",
+                                subtitle = "Audio quality, theme & backup",
+                                iconBg = scheme.surfaceContainerHighest,
+                                iconTint = scheme.primary,
+                                titleColor = modalText,
+                                subtitleColor = modalSubtext,
+                                onClick = {
+                                    profileMenuOpen = false
+                                    onOpenSettings()
+                                },
+                            )
                         }
                     }
                 }
@@ -953,10 +960,10 @@ private fun HomeHeader(
         ) {
             val chips = listOf("All", "Pop", "Chill", "Workout", "Focus", "Party")
             items(chips) { chip ->
-                FilterChip(
+                com.meoify.music.ui.components.PillChip(
+                    label = chip,
                     selected = chip == "All",
                     onClick = { onSearch(if (chip == "All") "" else "$chip music") },
-                    label = { Text(chip) },
                 )
             }
         }
@@ -1252,13 +1259,13 @@ private fun PreferencesMenuRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = titleColor,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = subtitleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
