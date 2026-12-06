@@ -43,20 +43,19 @@
 
 ## <img src="docs/icons/screenshots.svg" width="24" height="24" alt="" />&nbsp;Screenshots
 
-<p align="center">
-  <sub>Scroll sideways to browse screenshots. Tap any image to open it full size.</sub>
-</p>
+
 
 <div align="center">
   <table>
-    <tr>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img1.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img1.png" width="240" alt="Meoify screenshot 1" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img2.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img2.png" width="240" alt="Meoify screenshot 2" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img3.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img3.png" width="240" alt="Meoify screenshot 3" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img4.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img4.png" width="240" alt="Meoify screenshot 4" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img5.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img5.png" width="240" alt="Meoify screenshot 5" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img6.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img6.png" width="240" alt="Meoify screenshot 6" /></a></td>
-      <td><a href="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img7.png"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/img7.png" width="240" alt="Meoify screenshot 7" /></a></td>
+  <tr>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-home.png" alt="Home screen" width="220" /></a><br><sub><b>🏠 Home</b></sub></td>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-library.png" alt="Library screen" width="220" /></a><br><sub><b>📚 Library</b></sub></td>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-now-playing.png" alt="Now playing screen" width="220" /></a><br><sub><b>🎵 Now Playing</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-search.png" alt="Search screen" width="220" /></a><br><sub><b>🔍 Search</b></sub></td>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-stats.png" alt="Statistics screen" width="220" /></a><br><sub><b>📊 Statistics</b></sub></td>
+    <td align="center"><a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots"><img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-login.png" alt="Sign in screen" width="220" /></a><br><sub><b>🔐 Sign In</b></sub></td>
     </tr>
   </table>
 </div>
