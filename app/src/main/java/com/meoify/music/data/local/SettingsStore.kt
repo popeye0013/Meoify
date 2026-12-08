@@ -126,7 +126,7 @@ class SettingsStore(private val context: Context) {
                 transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
                 navBarTransparency = (prefs[Keys.navBarTransparency] ?: 90).coerceIn(0, 100),
                 highRefreshRate = prefs[Keys.highRefreshRate] ?: true,
-                showCollage = prefs[Keys.showCollage] ?: true,
+                showCollage = true,
                 hapticsEnabled = prefs[Keys.hapticsEnabled] ?: true,
                 quality = when (prefs[Keys.quality]) {
                     // Legacy names from older pickers, mapped to the nearest tier.

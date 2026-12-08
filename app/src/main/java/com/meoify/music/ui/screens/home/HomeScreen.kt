@@ -240,7 +240,7 @@ fun HomeScreen() {
                         feed.quickPicks.take(10)
                     }
 
-                    if (settings.showCollage && quickTracks.isNotEmpty()) {
+                    if (quickTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
                                 title = "Recently played",
@@ -262,53 +262,66 @@ fun HomeScreen() {
                         }
                     }
 
-                    if (quickTracks.isNotEmpty() && !settings.showCollage) {
-                        item {
-                            SectionHeader(
-                                title = "Recently played",
-                                subtitle = "Pick up where you left off",
-                                actionLabel = "Play all",
-                                onAction = {
-                                    actions.playTracks(quickTracks, 0, "Recently played")
-                                },
-                                pillStyle = false,
-                            )
-                        }
-                        item {
-                            QuickAccessGrid(
-                                tracks = quickTracks,
-                                currentTrackId = currentTrackId,
-                                onPlay = { track ->
-                                    actions.playTracks(quickTracks, quickTracks.indexOf(track), "Recently played")
-                                },
-                            )
-                        }
-                    }
-
                     val rawShelves = feed.shelves.filterNot {
-                        it.isEmpty || it.title.contains("listen again", ignoreCase = true)
-                    }
-                    val featuredMixShelves = rawShelves.filter { shelf ->
-                        shelf.title.equals("Made for you", ignoreCase = true) ||
-                            shelf.title.contains("from the community", ignoreCase = true) ||
-                            shelf.title.contains("community playlists", ignoreCase = true) ||
-                            shelf.title.contains("mix", ignoreCase = true)
+                        it.isEmpty ||
+                            it.title.isBlank() ||
+                            it.title.contains("listen again", ignoreCase = true) ||
+                            it.title.contains("song mixes", ignoreCase = true)
                     }
                     val featuredQuickPicksShelf = rawShelves.firstOrNull {
                         it.title.equals("Quick picks", ignoreCase = true)
                     }
-                    val shownFeaturedTitles = (featuredMixShelves.map { it.title } +
-                        listOfNotNull(featuredQuickPicksShelf?.title)).map { it.lowercase() }.toSet()
+                    val featuredMadeForYouShelf = rawShelves.firstOrNull {
+                        it.title.equals("Made for you", ignoreCase = true) ||
+                            it.title.contains("from the community", ignoreCase = true) ||
+                            it.title.contains("community playlists", ignoreCase = true)
+                    }
+                    val shownTitles = mutableSetOf<String>()
 
-                    if (featuredMixShelves.isNotEmpty()) {
-                        items(featuredMixShelves, key = { "featured_${it.title}" }) { shelf ->
+                    if (featuredQuickPicksShelf != null) {
+                        shownTitles += featuredQuickPicksShelf.title.lowercase()
+                        item(key = "featured_quick_picks") {
                             HomeShelfSection(
-                                shelf = shelf,
+                                shelf = featuredQuickPicksShelf,
+                                currentTrackId = currentTrackId,
+                                actions = actions,
+                            )
+                        }
+                    } else if (quickPicks.isNotEmpty()) {
+                        shownTitles += "quick picks"
+                        item {
+                            SectionHeader(
+                                title = "Quick picks",
+                                subtitle = "Trending songs worth playing now",
+                                actionLabel = "See all",
+                                onAction = { actions.search("trending music") },
+                                pillStyle = false,
+                                topGap = 10.dp,
+                            )
+                        }
+                        item {
+                            QuickPicksRail(
+                                tracks = quickPicks,
+                                currentTrackId = currentTrackId,
+                                onPlay = { index ->
+                                    actions.playTracks(quickPicks, index, "Quick picks")
+                                },
+                                onMore = { track -> actions.openTrackMenu(track, null) },
+                            )
+                        }
+                    }
+
+                    if (featuredMadeForYouShelf != null) {
+                        shownTitles += featuredMadeForYouShelf.title.lowercase()
+                        item(key = "featured_made_for_you") {
+                            HomeShelfSection(
+                                shelf = featuredMadeForYouShelf,
                                 currentTrackId = currentTrackId,
                                 actions = actions,
                             )
                         }
                     } else if (madeForYou.isNotEmpty()) {
+                        shownTitles += "made for you"
                         item {
                             SectionHeader(
                                 title = "Made for you",
@@ -332,48 +345,20 @@ fun HomeScreen() {
                         }
                     }
 
-                    if (featuredQuickPicksShelf != null) {
-                        item(key = "featured_quick_picks") {
-                            HomeShelfSection(
-                                shelf = featuredQuickPicksShelf,
-                                currentTrackId = currentTrackId,
-                                actions = actions,
-                            )
-                        }
-                    } else if (quickPicks.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "Quick picks",
-                                subtitle = "Trending songs worth playing now",
-                                actionLabel = "See all",
-                                onAction = { actions.search("trending music") },
-                                pillStyle = false,
-                                topGap = 10.dp,
-                            )
-                        }
-                        item {
-                            QuickPicksRail(
-                                tracks = quickPicks,
-                                currentTrackId = currentTrackId,
-                                onPlay = { index ->
-                                    actions.playTracks(quickPicks, index, "Quick picks")
-                                },
-                                onMore = { track -> actions.openTrackMenu(track, null) },
-                            )
-                        }
-                    }
-
-                    val shelves = rawShelves.filterNot { it.title.lowercase() in shownFeaturedTitles }
+                    val shelves = rawShelves.filterNot { it.title.lowercase() in shownTitles }
+                    shelves.forEach { shownTitles += it.title.lowercase() }
                     if (shelves.isNotEmpty()) {
-                        items(shelves, key = { "shelf_${it.title}" }) { shelf ->
+                        itemsIndexed(shelves, key = { idx, it -> "shelf_${idx}_${it.title}" }) { _, shelf ->
                             HomeShelfSection(
                                 shelf = shelf,
                                 currentTrackId = currentTrackId,
                                 actions = actions,
                             )
                         }
-                    } else {
-                    if (trendingTracks.isNotEmpty()) {
+                    }
+
+                    if ("trending now" !in shownTitles && trendingTracks.isNotEmpty()) {
+                        shownTitles += "trending now"
                         item {
                             SectionHeader(
                                 title = "Trending now",
@@ -411,9 +396,9 @@ fun HomeScreen() {
                             }
                         }
                     }
-                    }
 
-                    if (feed.newReleases.isNotEmpty()) {
+                    if ("new releases" !in shownTitles && feed.newReleases.isNotEmpty()) {
+                        shownTitles += "new releases"
                         item {
                             SectionHeader(
                                 title = "New releases",
@@ -433,10 +418,12 @@ fun HomeScreen() {
 
                     val personal = feed.personalShelves.filterNot {
                         it.isEmpty ||
+                            it.title.isBlank() ||
                             it.title.contains("listen again", ignoreCase = true) ||
-                            it.title.lowercase() in shownFeaturedTitles
+                            it.title.contains("song mixes", ignoreCase = true) ||
+                            it.title.lowercase() in shownTitles
                     }
-                    items(personal, key = { "personal_${it.title}" }) { shelf ->
+                    itemsIndexed(personal, key = { idx, it -> "personal_${idx}_${it.title}" }) { _, shelf ->
                         HomeShelfSection(
                             shelf = shelf,
                             currentTrackId = currentTrackId,

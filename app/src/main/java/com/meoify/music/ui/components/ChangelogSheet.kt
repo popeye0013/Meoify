@@ -270,7 +270,7 @@ private val LOCAL_3_7_6_RELEASE = UpdateChecker.Release(
         "Download queue fix: Fixed queued downloads getting stuck on \"Queued\" so transfers start immediately and resume automatically across restarts.",
         "Now Playing polish: Added horizontal swipe-to-skip/previous on the album cover and refined the Now Playing lyrics preview so full lyric lines remain visible.",
         "Dynamic 3-dot menus & playlist sync: Switched Now Playing and track 3-dot menus to pure Material 3 dynamic colors, added concise descriptions to playlist song menu actions, and made YouTube Music playlist song removals refresh silently without manual reloading.",
-        "Stats & Home improvements: Persisted the selected Listening Stats time period across restarts, added card backgrounds to Top artists 2–5, removed \"Listen again\" from Home while surfacing \"Made for you\" and \"Quick picks\" after \"Recently played\", and limited Recent updates to the last 5 releases.",
+        "Stats & Home improvements: Persisted the selected Listening Stats time period across restarts, added card backgrounds to Top artists 2–5, kept the Home collage always enabled, removed \"Listen again\" and \"Song mixes\" from Home, placed \"Quick picks\" right after \"Recently played\" with all Home section titles visible, and limited Recent updates to the last 5 releases.",
         "Android 18 support: Updated targetSdk to 38 for Android 18 compatibility.",
     ),
 )

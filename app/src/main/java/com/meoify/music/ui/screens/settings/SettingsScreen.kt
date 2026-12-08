@@ -319,7 +319,7 @@ fun SettingsScreen(
         "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
         "smooth corners", "liquid glass", "glass", "blur", "high refresh rate",
-        "refresh", "show collage", "collage", "haptic feedback", "haptics",
+        "refresh", "haptic feedback", "haptics",
     )
     val playbackKeys = arrayOf(
         "Playback", "audio", "quality", "low", "normal", "high", "always high",
@@ -621,13 +621,6 @@ fun SettingsScreen(
                             subtitle = "Request the fastest refresh rate your display supports",
                             checked = settings.highRefreshRate,
                             onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.GridView,
-                            title = "Show Collage",
-                            subtitle = "Display the shape collage in Recently played on Home",
-                            checked = settings.showCollage,
-                            onCheckedChange = { app.container.settings.setShowCollage(it) },
                         )
                         ToggleRow(
                             icon = Icons.Filled.Vibration,
