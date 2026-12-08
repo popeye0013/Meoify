@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.6
+- **Full playlist imports & cover artwork**: Updated Spotify, YouTube Music, Apple Music, Deezer, Tidal, Amazon Music, and File/Text (CSV, TSV, M3U, M3U8, JSON) importers to load all tracks beyond 100 songs, import original playlist cover photos, and show an accurate redesigned Analyze preview card in Library.
+- **Offline Home modal**: Added a Material 3 Expressive offline popup over the preloaded Home screen featuring an animated cable-chewing cat illustration, **Play Offline Songs**, and **Retry Connection**.
+- **Download queue fix**: Fixed queued downloads getting stuck on "Queued" so transfers start immediately and resume automatically across restarts.
+- **Now Playing polish**: Added horizontal swipe-to-skip/previous on the album cover and refined the Now Playing lyrics preview so full lyric lines remain visible.
+- **Dynamic 3-dot menus & playlist sync**: Switched Now Playing and track 3-dot menus to pure Material 3 dynamic colors, added concise descriptions to playlist song menu actions, and made YouTube Music playlist song removals refresh silently without manual reloading.
+- **Stats & Home improvements**: Persisted the selected Listening Stats time period across restarts, added card backgrounds to Top artists 2–5, removed "Listen again" from Home while surfacing "Made for you" and "Quick picks" after "Recently played", and limited Recent updates to the last 5 releases.
+- **Android 18 support**: Updated `targetSdk` to 38 for Android 18 compatibility.
+
 ## 3.7.5
 - **MeoJam (BETA)**: Renamed Listen Together to MeoJam with a floating chat bubble, auto-scrolling chat, MeoJam settings dialog, animated sync button, and host Accept/Reject/Ignore join approvals.
 - **Material 3 Expressive loaders**: Replaced standard spinners and pull-to-refresh indicators with Material 3 Expressive loading indicators.

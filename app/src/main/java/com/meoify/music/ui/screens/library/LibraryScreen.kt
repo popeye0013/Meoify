@@ -1,6 +1,8 @@
 package com.meoify.music.ui.screens.library
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,21 +27,27 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -185,8 +193,12 @@ fun LibraryScreen(
     var selectedMoods by remember { mutableStateOf(moodOptions.toSet()) }
     var selectedArtists by remember { mutableStateOf(emptySet<String>()) }
     var generatingMixes by remember { mutableStateOf(false) }
+    var showImportSourceSheet by remember { mutableStateOf(false) }
+    var selectedImportSource by remember { mutableStateOf(ImportSource.SPOTIFY) }
     var showImportDialog by remember { mutableStateOf(false) }
     var importUrlDraft by remember { mutableStateOf("") }
+    var importTitleDraft by remember { mutableStateOf("") }
+    var importFileName by remember { mutableStateOf<String?>(null) }
     var importingPlaylist by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
     var selectedPlaylistIds by remember { mutableStateOf(emptySet<String>()) }
@@ -811,12 +823,10 @@ fun LibraryScreen(
                 LibraryCreateOption(
                     icon = Icons.Filled.LibraryMusic,
                     title = "Import playlist",
-                    description = "Import playlist from Spotify or YouTube Music.",
+                    description = "Import from Spotify, Apple Music, YouTube, Deezer, Tidal, Amazon or files.",
                 ) {
                     showCreateMenu = false
-                    importUrlDraft = ""
-                    importStatus = null
-                    showImportDialog = true
+                    showImportSourceSheet = true
                 }
                 LibraryCreateOption(
                     icon = Icons.Filled.AutoAwesome,
@@ -1100,36 +1110,207 @@ fun LibraryScreen(
         )
     }
 
+    if (showImportSourceSheet) {
+        val importSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scheme = MaterialTheme.colorScheme
+        ModalBottomSheet(
+            onDismissRequest = { showImportSourceSheet = false },
+            sheetState = importSheetState,
+            containerColor = scheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Import playlist",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose a platform link or playlist file to import",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                ImportSource.entries.forEachIndexed { idx, source ->
+                    val (bg, tint) = when (idx % 4) {
+                        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+                        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+                        2 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+                        else -> scheme.surfaceContainerHighest to scheme.primary
+                    }
+                    Surface(
+                        onClick = {
+                            selectedImportSource = source
+                            importUrlDraft = ""
+                            importTitleDraft = ""
+                            importFileName = null
+                            importStatus = null
+                            showImportSourceSheet = false
+                            showImportDialog = true
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = scheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(bg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = source.icon,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = source.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = source.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (showImportDialog) {
         var analysis by remember { mutableStateOf<com.meoify.music.data.MusicRepository.PlaylistAnalysis?>(null) }
         var analyzingPlaylist by remember { mutableStateOf(false) }
+        val filePicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                val resolver = context.contentResolver
+                val name = runCatching {
+                    resolver.query(uri, null, null, null, null)?.use { c ->
+                        val col = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (c.moveToFirst() && col >= 0) c.getString(col) else null
+                    }
+                }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+                val content = runCatching {
+                    resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+                if (!content.isNullOrBlank()) {
+                    importFileName = name
+                    if (importTitleDraft.isBlank() && !name.isNullOrBlank()) {
+                        importTitleDraft = name.substringBeforeLast('.')
+                    }
+                    importUrlDraft = content
+                    analysis = null
+                } else {
+                    actions.showSnackbar("Couldn't read that file")
+                }
+            }
+        }
 
         AlertDialog(
             onDismissRequest = {
                 if (!importingPlaylist && !analyzingPlaylist) showImportDialog = false
             },
-            icon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-            title = { Text("Import playlist") },
+            icon = { Icon(selectedImportSource.icon, contentDescription = null) },
+            title = { Text("Import from ${selectedImportSource.title}") },
             text = {
                 Column {
                     Text(
-                        "Paste a Spotify or YouTube Music playlist link and tap Analyze to preview details before importing.",
+                        if (selectedImportSource == ImportSource.FILE_OR_TEXT) {
+                            "Choose a CSV, TSV, M3U, M3U8, or JSON file, or paste your playlist text below."
+                        } else {
+                            "Paste a ${selectedImportSource.title} link and tap Analyze to preview details before importing."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
+                    if (selectedImportSource == ImportSource.FILE_OR_TEXT) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                onClick = {
+                                    filePicker.launch(
+                                        arrayOf("text/*", "application/json", "audio/x-mpegurl", "*/*"),
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Folder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = importFileName ?: "Choose file",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = importTitleDraft,
+                            onValueChange = {
+                                importTitleDraft = it
+                                analysis = null
+                            },
+                            label = { Text("Playlist name (optional)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !importingPlaylist && !analyzingPlaylist,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     OutlinedTextField(
                         value = importUrlDraft,
                         onValueChange = {
                             importUrlDraft = it
                             analysis = null
                         },
-                        label = { Text("Playlist URL") },
-                        placeholder = {
-                            Text("open.spotify.com/playlist/… or music.youtube.com/playlist?list=…")
+                        label = {
+                            Text(if (selectedImportSource == ImportSource.FILE_OR_TEXT) "Playlist text" else "Playlist link")
                         },
-                        leadingIcon = { Icon(Icons.Filled.LibraryMusic, contentDescription = null) },
-                        singleLine = true,
+                        placeholder = { Text(selectedImportSource.placeholder) },
+                        leadingIcon = { Icon(selectedImportSource.icon, contentDescription = null) },
+                        singleLine = selectedImportSource != ImportSource.FILE_OR_TEXT,
+                        maxLines = if (selectedImportSource == ImportSource.FILE_OR_TEXT) 5 else 1,
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !importingPlaylist && !analyzingPlaylist,
@@ -1151,93 +1332,99 @@ fun LibraryScreen(
                     analysis?.let { info ->
                         Spacer(Modifier.height(12.dp))
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = info.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                        contentAlignment = Alignment.Center,
                                     ) {
+                                        if (!info.coverUrl.isNullOrBlank()) {
+                                            ArtworkImage(
+                                                url = info.coverUrl,
+                                                contentDescription = info.title,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.PlaylistAdd,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(26.dp),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = info.source,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = info.title,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
+                                        Spacer(Modifier.height(4.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                        ) {
+                                            Text(
+                                                text = info.source,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            Text(
-                                                text = "Visibility",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                text = info.privacy,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
                                             Text(
                                                 text = "Tracks",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = "${info.trackCount}",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
                                             )
                                         }
                                     }
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
                                             Text(
-                                                text = "Play time",
+                                                text = "Duration",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            Spacer(Modifier.height(2.dp))
                                             val totalSec = info.totalDurationMs / 1000L
                                             val hrs = totalSec / 3600L
                                             val mins = (totalSec % 3600L) / 60L
@@ -1249,8 +1436,29 @@ fun LibraryScreen(
                                             }
                                             Text(
                                                 text = durLabel,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                                            Text(
+                                                text = "Visibility",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = info.privacy,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
@@ -1267,13 +1475,29 @@ fun LibraryScreen(
                         onClick = {
                             val raw = importUrlDraft.trim()
                             if (raw.isBlank()) {
-                                actions.showSnackbar("Paste a playlist link first")
+                                actions.showSnackbar(
+                                    if (selectedImportSource == ImportSource.FILE_OR_TEXT) {
+                                        "Choose a file or paste playlist text first"
+                                    } else {
+                                        "Paste a playlist link first"
+                                    },
+                                )
                                 return@TextButton
                             }
                             analyzingPlaylist = true
                             importStatus = "Analyzing playlist…"
                             scope.launch {
-                                val result = runCatching { app.container.repository.analyzePlaylist(raw) }
+                                val result = runCatching {
+                                    if (selectedImportSource == ImportSource.FILE_OR_TEXT) {
+                                        app.container.repository.analyzePlaylistText(
+                                            text = raw,
+                                            title = importTitleDraft,
+                                            fileName = importFileName,
+                                        )
+                                    } else {
+                                        app.container.repository.analyzePlaylist(raw)
+                                    }
+                                }
                                 analyzingPlaylist = false
                                 importStatus = null
                                 result.fold(
@@ -1293,7 +1517,7 @@ fun LibraryScreen(
                     TextButton(
                         onClick = {
                             importingPlaylist = true
-                            importStatus = if (currentAnalysis.isSpotify) {
+                            importStatus = if (currentAnalysis.isSpotify || currentAnalysis.externalTracks.isNotEmpty()) {
                                 "Matching songs… 0 of ${currentAnalysis.trackCount}"
                             } else {
                                 "Saving playlist…"
@@ -1324,12 +1548,12 @@ fun LibraryScreen(
                                                 actions.showSnackbar("$imported on YouTube Music")
                                             } else {
                                                 app.container.library
-                                                    .savePlaylist(playlist.title, playlist.tracks)
+                                                    .savePlaylist(playlist.title, playlist.tracks, playlist.coverUrl)
                                                 actions.showSnackbar("$imported on this device")
                                             }
                                         } else {
                                             app.container.library
-                                                .savePlaylist(playlist.title, playlist.tracks)
+                                                .savePlaylist(playlist.title, playlist.tracks, playlist.coverUrl)
                                             actions.showSnackbar(imported)
                                         }
                                     },
@@ -1436,6 +1660,56 @@ private data class PlaylistTarget(
 )
 
 enum class LibraryFilter { Playlists, Songs, Albums, Downloads }
+
+private enum class ImportSource(
+    val title: String,
+    val subtitle: String,
+    val placeholder: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    SPOTIFY(
+        title = "Spotify",
+        subtitle = "Paste a Spotify link",
+        placeholder = "open.spotify.com/playlist/…",
+        icon = Icons.Filled.LibraryMusic,
+    ),
+    APPLE_MUSIC(
+        title = "Apple Music",
+        subtitle = "Paste an Apple Music link",
+        placeholder = "music.apple.com/…/playlist/pl.…",
+        icon = Icons.Filled.Album,
+    ),
+    YOUTUBE_MUSIC(
+        title = "YouTube Music",
+        subtitle = "Import public playlists from YouTube or YouTube Music links",
+        placeholder = "music.youtube.com/playlist?list=…",
+        icon = Icons.Filled.MusicNote,
+    ),
+    DEEZER(
+        title = "Deezer",
+        subtitle = "Paste a Deezer link",
+        placeholder = "deezer.com/playlist/…",
+        icon = Icons.Filled.GraphicEq,
+    ),
+    TIDAL(
+        title = "Tidal",
+        subtitle = "Paste a Tidal link",
+        placeholder = "tidal.com/browse/playlist/…",
+        icon = Icons.Filled.Waves,
+    ),
+    AMAZON_MUSIC(
+        title = "Amazon Music",
+        subtitle = "Paste an Amazon Music link",
+        placeholder = "music.amazon.com/playlists/…",
+        icon = Icons.Filled.Podcasts,
+    ),
+    FILE_OR_TEXT(
+        title = "File or text",
+        subtitle = "Import playlist files (CSV, TSV, M3U, M3U8, JSON)",
+        placeholder = "Artist - Song Title",
+        icon = Icons.Filled.Description,
+    ),
+}
 
 enum class LibrarySort(
     val label: String,

@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -25,10 +27,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -229,14 +233,23 @@ fun PlayerScreen(
     // keeps the content glued to the finger while dragging and gives a soft
     // spring-back when the gesture is released before the threshold.
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val dismissThreshold = with(density) { 96.dp.toPx() }
+    val skipThreshold = with(density) { 84.dp.toPx() }
     val dismissOffset = remember { Animatable(0f) }
+    val coverSwipeOffset = remember { Animatable(0f) }
     var dismissTriggered by remember { mutableStateOf(false) }
 
     fun settleDismissSwipe() {
         if (dismissTriggered) return
         swipeScope.launch {
             dismissOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
+        }
+    }
+
+    fun settleCoverSwipe() {
+        swipeScope.launch {
+            coverSwipeOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
         }
     }
 
@@ -388,7 +401,10 @@ fun PlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (showLyrics) Modifier.navigationBarsPadding() else Modifier.statusBarsPadding().navigationBarsPadding())
+                .then(
+                    if (showLyrics) Modifier.navigationBarsPadding() else Modifier.statusBarsPadding()
+                        .navigationBarsPadding()
+                )
                 .graphicsLayer {
                     val progress = (dismissOffset.value / dismissThreshold).coerceIn(0f, 1f)
                     translationY = dismissOffset.value
@@ -441,24 +457,72 @@ fun PlayerScreen(
                         onShowLyrics = { showLyrics = true },
                         onShowQueue = { showQueue = true },
                         onShowVolume = { showVolume = true },
+                        coverOffsetX = coverSwipeOffset.value,
+                        coverSkipThreshold = skipThreshold,
                         artworkSwipeModifier = Modifier.pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragStart = { dismissTriggered = false },
-                                onVerticalDrag = { change, delta ->
-                                    if (delta > 0f && !dismissTriggered) {
-                                        change.consume()
-                                        val next = (dismissOffset.value + delta)
-                                            .coerceAtMost(dismissThreshold * 1.6f)
-                                        swipeScope.launch { dismissOffset.snapTo(next) }
-                                        // Same action as tapping the down arrow - no extra delay.
-                                        if (next >= dismissThreshold) {
-                                            dismissTriggered = true
-                                            onClose()
+                            var dragAxisHorizontal: Boolean? = null
+                            detectDragGestures(
+                                onDragStart = {
+                                    dismissTriggered = false
+                                    dragAxisHorizontal = null
+                                },
+                                onDrag = { change, dragAmount ->
+                                    if (dragAxisHorizontal == null) {
+                                        val dx = kotlin.math.abs(dragAmount.x)
+                                        val dy = kotlin.math.abs(dragAmount.y)
+                                        if (dx > 4f || dy > 4f) {
+                                            dragAxisHorizontal = dx > dy
                                         }
                                     }
+                                    when (dragAxisHorizontal) {
+                                        true -> {
+                                            change.consume()
+                                            val nextX = (coverSwipeOffset.value + dragAmount.x)
+                                                .coerceIn(-skipThreshold * 1.6f, skipThreshold * 1.6f)
+                                            swipeScope.launch { coverSwipeOffset.snapTo(nextX) }
+                                        }
+
+                                        false -> {
+                                            if (dragAmount.y > 0f && !dismissTriggered) {
+                                                change.consume()
+                                                val next = (dismissOffset.value + dragAmount.y)
+                                                    .coerceAtMost(dismissThreshold * 1.6f)
+                                                swipeScope.launch { dismissOffset.snapTo(next) }
+                                                if (next >= dismissThreshold) {
+                                                    dismissTriggered = true
+                                                    onClose()
+                                                }
+                                            }
+                                        }
+
+                                        null -> Unit
+                                    }
                                 },
-                                onDragEnd = { settleDismissSwipe() },
-                                onDragCancel = { settleDismissSwipe() },
+                                onDragEnd = {
+                                    if (dragAxisHorizontal == true) {
+                                        val offset = coverSwipeOffset.value
+                                        when {
+                                            offset <= -skipThreshold -> {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                actions.skipNext()
+                                            }
+
+                                            offset >= skipThreshold -> {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                actions.skipPrevious()
+                                            }
+                                        }
+                                        settleCoverSwipe()
+                                    } else {
+                                        settleDismissSwipe()
+                                    }
+                                    dragAxisHorizontal = null
+                                },
+                                onDragCancel = {
+                                    settleCoverSwipe()
+                                    settleDismissSwipe()
+                                    dragAxisHorizontal = null
+                                },
                             )
                         },
                     )
@@ -651,6 +715,7 @@ private fun PlayerMenuItem(
         )
     }
 }
+
 @Composable
 private fun PlayerMainContent(
     state: PlayerUiState,
@@ -662,6 +727,8 @@ private fun PlayerMainContent(
     onShowLyrics: () -> Unit,
     onShowQueue: () -> Unit,
     onShowVolume: () -> Unit,
+    coverOffsetX: Float = 0f,
+    coverSkipThreshold: Float = 1f,
     artworkSwipeModifier: Modifier = Modifier,
 ) {
     val cover = rememberTrackCover(track)
@@ -687,6 +754,11 @@ private fun PlayerMainContent(
                     accent = accent,
                     modifier = Modifier
                         .size(side)
+                        .graphicsLayer {
+                            translationX = coverOffsetX
+                            alpha =
+                                1f - (kotlin.math.abs(coverOffsetX) / (coverSkipThreshold * 2.4f)).coerceIn(0f, 0.35f)
+                        }
                         .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
                     cornerRadius = 28.dp,
                 )
@@ -737,6 +809,11 @@ private fun PlayerMainContent(
                     accent = accent,
                     modifier = Modifier
                         .size(side)
+                        .graphicsLayer {
+                            translationX = coverOffsetX
+                            alpha =
+                                1f - (kotlin.math.abs(coverOffsetX) / (coverSkipThreshold * 2.4f)).coerceIn(0f, 0.35f)
+                        }
                         .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
                     cornerRadius = 28.dp,
                 )
@@ -1341,7 +1418,7 @@ private fun LyricsPreview(
         if (current.isNotBlank()) {
             Text(
                 text = current,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
@@ -1396,8 +1473,10 @@ private fun LyricsView(
         when {
             lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty() ->
                 lyrics.lines.map { it.text.ifBlank { "♪" } }
+
             lyrics != null && !lyrics.plain.isNullOrBlank() ->
                 lyrics.plain.lines().map { it.trim() }.filter { it.isNotBlank() }
+
             else -> listOf(
                 "Turn up the night, let the rhythm take hold",
                 "Every beat echoing stories untold",
@@ -1427,302 +1506,304 @@ private fun LyricsView(
                 .statusBarsPadding()
                 .padding(horizontal = 22.dp),
         ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                onClick = onBack,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                modifier = Modifier.size(44.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.KeyboardArrowDown,
-                        contentDescription = "Back to player",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (pickerMode) "PICK UP TO 4 LINES" else "LYRICS",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (pickerMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 1.6.sp,
-                )
-                Text(
-                    text = trackTitle.ifBlank { "Now playing" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    pickerMode = !pickerMode
-                    if (!pickerMode) selectedIndices = emptySet()
-                },
-                shape = CircleShape,
-                color = if (pickerMode) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                },
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (pickerMode) Icons.Filled.Close else Icons.Filled.Share,
-                        contentDescription = if (pickerMode) "Cancel lyric selection" else "Select lyrics to share",
-                        tint = if (pickerMode) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                loading && !pickerMode -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(color = MaterialTheme.colorScheme.onSurface)
-                }
-
-                pickerMode -> LazyColumn(
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.size(44.dp),
                 ) {
-                    items(selectableLines.size) { index ->
-                        val lineText = selectableLines[index]
-                        val selected = index in selectedIndices
-                        val bg = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "Back to player",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (pickerMode) "PICK UP TO 4 LINES" else "LYRICS",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (pickerMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 1.6.sp,
+                    )
+                    Text(
+                        text = trackTitle.ifBlank { "Now playing" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        pickerMode = !pickerMode
+                        if (!pickerMode) selectedIndices = emptySet()
+                    },
+                    shape = CircleShape,
+                    color = if (pickerMode) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (pickerMode) Icons.Filled.Close else Icons.Filled.Share,
+                            contentDescription = if (pickerMode) "Cancel lyric selection" else "Select lyrics to share",
+                            tint = if (pickerMode) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    loading && !pickerMode -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        com.meoify.music.ui.components.ExpressiveLoadingIndicator(color = MaterialTheme.colorScheme.onSurface)
+                    }
+
+                    pickerMode -> LazyColumn(
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(selectableLines.size) { index ->
+                            val lineText = selectableLines[index]
+                            val selected = index in selectedIndices
+                            val bg = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                            }
+                            val fg = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                            }
+                            Surface(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedIndices = if (selected) {
+                                        selectedIndices - index
+                                    } else if (selectedIndices.size < 4) {
+                                        selectedIndices + index
+                                    } else {
+                                        onFeedback("You can select up to 4 lines")
+                                        selectedIndices
+                                    }
+                                },
+                                shape = RoundedCornerShape(18.dp),
+                                color = bg,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = lineText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                    color = fg,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                )
+                            }
                         }
-                        val fg = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-                        }
-                        Surface(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedIndices = if (selected) {
-                                    selectedIndices - index
-                                } else if (selectedIndices.size < 4) {
-                                    selectedIndices + index
-                                } else {
-                                    onFeedback("You can select up to 4 lines")
-                                    selectedIndices
-                                }
-                            },
-                            shape = RoundedCornerShape(18.dp),
-                            color = bg,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
+                    }
+
+                    lyrics == null || lyrics.isEmpty -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Lyrics aren't available for this track.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    lyrics.synced && lyrics.lines.isNotEmpty() -> LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = 70.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(lyrics.lines.size) { index ->
+                            val line = lyrics.lines[index]
+                            val active = index == currentIndex
                             Text(
-                                text = lineText,
+                                text = line.text.ifBlank { "♪" },
+                                style = if (active) {
+                                    MaterialTheme.typography.headlineSmall.copy(
+                                        shadow = androidx.compose.ui.graphics.Shadow(
+                                            color = accent.copy(alpha = 0.85f),
+                                            blurRadius = 22f,
+                                        ),
+                                    )
+                                } else {
+                                    MaterialTheme.typography.titleMedium
+                                },
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(
+                                    alpha = 0.38f
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        interactionSource = tapInteraction,
+                                        indication = null,
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSeek(line.timeMs)
+                                    }
+                                    .padding(vertical = 9.dp),
+                            )
+                        }
+                    }
+
+                    else -> LazyColumn(
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        item {
+                            Text(
+                                text = lyrics.plain.orEmpty(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = fg,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
                             )
                         }
                     }
                 }
 
-                lyrics == null || lyrics.isEmpty -> Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = pickerMode && selectedIndices.isNotEmpty(),
+                    enter = fadeIn() + androidx.compose.animation.scaleIn(
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        initialScale = 0.85f,
+                    ),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp),
                 ) {
-                    Text(
-                        text = "Lyrics aren't available for this track.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-
-                lyrics.synced && lyrics.lines.isNotEmpty() -> LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(vertical = 70.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(lyrics.lines.size) { index ->
-                        val line = lyrics.lines[index]
-                        val active = index == currentIndex
-                        Text(
-                            text = line.text.ifBlank { "♪" },
-                            style = if (active) {
-                                MaterialTheme.typography.headlineSmall.copy(
-                                    shadow = androidx.compose.ui.graphics.Shadow(
-                                        color = accent.copy(alpha = 0.85f),
-                                        blurRadius = 22f,
-                                    ),
-                                )
-                            } else {
-                                MaterialTheme.typography.titleMedium
-                            },
-                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = tapInteraction,
-                                    indication = null,
-                                ) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSeek(line.timeMs)
-                                }
-                                .padding(vertical = 9.dp),
-                        )
-                    }
-                }
-
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    item {
-                        Text(
-                            text = lyrics.plain.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                            lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
-                        )
-                    }
-                }
-            }
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = pickerMode && selectedIndices.isNotEmpty(),
-                enter = fadeIn() + androidx.compose.animation.scaleIn(
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    initialScale = 0.85f,
-                ),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 14.dp),
-            ) {
-                Surface(
-                    onClick = { showShareLyricsSheet = true },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    tonalElevation = 8.dp,
-                    shadowElevation = 10.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        onClick = { showShareLyricsSheet = true },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        tonalElevation = 8.dp,
+                        shadowElevation = 10.dp,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "Share Lyrics (${selectedIndices.size}/4)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "Share Lyrics (${selectedIndices.size}/4)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(4.dp))
 
-        WavySeekBar(
-            progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
-            durationMs = durationMs,
-            onSeek = onSeek,
-            modifier = Modifier.fillMaxWidth(),
-            playing = isPlaying,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = formatDuration(positionMs),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(56.dp),
+            WavySeekBar(
+                progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+                durationMs = durationMs,
+                onSeek = onSeek,
+                modifier = Modifier.fillMaxWidth(),
+                playing = isPlaying,
             )
 
             Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleAction(
-                    icon = Icons.Filled.SkipPrevious,
-                    contentDescription = "Previous",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    size = 48.dp,
-                    background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    onClick = onPrevious,
+                Text(
+                    text = formatDuration(positionMs),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(56.dp),
                 )
-                Spacer(Modifier.width(14.dp))
-                Surface(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onTogglePlay()
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(64.dp),
+
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(30.dp),
-                        )
+                    CircleAction(
+                        icon = Icons.Filled.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        size = 48.dp,
+                        background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        onClick = onPrevious,
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Surface(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onTogglePlay()
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(64.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(14.dp))
+                    CircleAction(
+                        icon = Icons.Filled.SkipNext,
+                        contentDescription = "Next",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        size = 48.dp,
+                        background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        onClick = onNext,
+                    )
                 }
-                Spacer(Modifier.width(14.dp))
-                CircleAction(
-                    icon = Icons.Filled.SkipNext,
-                    contentDescription = "Next",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    size = 48.dp,
-                    background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    onClick = onNext,
+
+                Text(
+                    text = if (durationMs > 0) "-${formatDuration((durationMs - positionMs).coerceAtLeast(0L))}" else "--:--",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(56.dp),
                 )
             }
 
-            Text(
-                text = if (durationMs > 0) "-${formatDuration((durationMs - positionMs).coerceAtLeast(0L))}" else "--:--",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(56.dp),
-            )
-        }
-
-        Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(6.dp))
         }
 
         if (showShareLyricsSheet && selectedIndices.isNotEmpty()) {
@@ -1759,7 +1840,7 @@ private fun QueueSheet(
     val fallbackRowHeight = with(density) { 72.dp.toPx() }
     var rowHeight by remember { mutableStateOf(fallbackRowHeight) }
     val hasUpcoming = state.queueIndex in state.queue.indices &&
-        state.queueIndex < state.queue.lastIndex
+            state.queueIndex < state.queue.lastIndex
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1863,7 +1944,7 @@ private fun QueueSheet(
                         enableDismissFromEndToStart = false,
                         backgroundContent = {
                             val dismissing = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd ||
-                                dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                                    dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
                             val dismissFraction = if (dismissing) dismissState.progress.coerceIn(0f, 1f) else 0f
                             Box(
                                 modifier = Modifier

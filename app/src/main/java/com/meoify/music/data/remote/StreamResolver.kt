@@ -231,7 +231,7 @@ class StreamResolver(
                 StreamInfo.getInfo(ServiceList.YouTube, "https://music.youtube.com/watch?v=$targetId")
             }
 
-            // Tier 1: YouTube Music /next counterpart OMV lookup (same mechanism as LastWave-Native).
+            // Tier 1: YouTube Music /next counterpart OMV lookup.
             // Tier 2: Scored YouTube video search when the track is an Art Track (- Topic / auto-generated).
             var info = baseInfo
             if (overrideVideoId.isNullOrBlank()) {

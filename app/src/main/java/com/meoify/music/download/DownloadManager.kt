@@ -51,6 +51,7 @@ class DownloadManager(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val downloadsDir = File(appContext.filesDir, "downloads")
     private val tempDir = File(appContext.cacheDir, "download-export")
@@ -108,6 +109,9 @@ class DownloadManager(
                         item
                     }
                 }
+            }
+            if (store.currentQueue().any { it.state.isRunnable }) {
+                startQueue()
             }
         }
     }
@@ -167,6 +171,7 @@ class DownloadManager(
                 )
             }
             DownloadNotifications.showQueued(appContext, track.title)
+            DownloadService.start(appContext)
             startQueue()
         }
     }
@@ -204,6 +209,7 @@ class DownloadManager(
                 additions.first().track.title,
                 count = additions.size,
             )
+            DownloadService.start(appContext)
             startQueue()
         }
     }
@@ -280,6 +286,7 @@ class DownloadManager(
                     }
                 }
             }
+            DownloadService.start(appContext)
             startQueue()
         }
     }
@@ -319,6 +326,7 @@ class DownloadManager(
                 }
             }
             DownloadNotifications.cancel(appContext)
+            DownloadService.start(appContext)
             startQueue()
         }
     }
@@ -369,7 +377,7 @@ class DownloadManager(
             queueNeedsRestart = true
             return
         }
-        queueJob = worker.launch {
+        queueJob = queueScope.launch {
             do {
                 queueNeedsRestart = false
                 while (isActive) {

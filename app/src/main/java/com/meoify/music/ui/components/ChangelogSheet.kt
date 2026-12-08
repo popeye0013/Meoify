@@ -44,7 +44,7 @@ import com.meoify.music.data.UpdateChecker
 import com.meoify.music.util.openUrl
 
 /**
- * Bottom sheet listing the changelogs of the 10 most recent releases. It fetches
+ * Bottom sheet listing the changelogs of the 5 most recent releases. It fetches
  * the history on first composition so every caller (update prompt and Settings)
  * shares the same behaviour. Each entry can download its own APK.
  */
@@ -58,11 +58,12 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        releases = if (remote.any { it.version == "3.7.5" }) {
+        val combined = if (remote.any { it.version == "3.7.6" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_5_RELEASE) + remote
+            listOf(LOCAL_3_7_6_RELEASE) + remote
         }
+        releases = combined.take(5)
         loading = false
     }
 
@@ -259,6 +260,20 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_6_RELEASE = UpdateChecker.Release(
+    version = "3.7.6",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.6",
+    notes = listOf(
+        "Full playlist imports & cover artwork: Updated Spotify, YouTube Music, Apple Music, Deezer, Tidal, Amazon Music, and File/Text (CSV, TSV, M3U, M3U8, JSON) importers to load all tracks beyond 100 songs, import original playlist cover photos, and show an accurate redesigned Analyze preview card in Library.",
+        "Offline Home modal: Added a Material 3 Expressive offline popup over the preloaded Home screen featuring an animated cable-chewing cat illustration, Play Offline Songs, and Retry Connection.",
+        "Download queue fix: Fixed queued downloads getting stuck on \"Queued\" so transfers start immediately and resume automatically across restarts.",
+        "Now Playing polish: Added horizontal swipe-to-skip/previous on the album cover and refined the Now Playing lyrics preview so full lyric lines remain visible.",
+        "Dynamic 3-dot menus & playlist sync: Switched Now Playing and track 3-dot menus to pure Material 3 dynamic colors, added concise descriptions to playlist song menu actions, and made YouTube Music playlist song removals refresh silently without manual reloading.",
+        "Stats & Home improvements: Persisted the selected Listening Stats time period across restarts, added card backgrounds to Top artists 2–5, removed \"Listen again\" from Home while surfacing \"Made for you\" and \"Quick picks\" after \"Recently played\", and limited Recent updates to the last 5 releases.",
+        "Android 18 support: Updated targetSdk to 38 for Android 18 compatibility.",
+    ),
+)
 
 private val LOCAL_3_7_5_RELEASE = UpdateChecker.Release(
     version = "3.7.5",

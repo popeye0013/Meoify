@@ -93,6 +93,7 @@ class SettingsStore(private val context: Context) {
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
         val offlineMode = booleanPreferencesKey("offline_mode")
         val videoQuality = stringPreferencesKey("video_quality")
+        val statsRange = stringPreferencesKey("stats_range")
     }
 
     val settings: StateFlow<AppSettings> = context.settingsStore.data
@@ -153,6 +154,7 @@ class SettingsStore(private val context: Context) {
                 offlineMode = prefs[Keys.offlineMode] ?: false,
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
                     .getOrDefault(VideoQuality.AUTO),
+                statsRange = prefs[Keys.statsRange] ?: "ALL",
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -323,6 +325,10 @@ class SettingsStore(private val context: Context) {
 
     fun setVideoQuality(quality: VideoQuality) = scope.launch {
         context.settingsStore.edit { it[Keys.videoQuality] = quality.name }
+    }
+
+    fun setStatsRange(range: String) = scope.launch {
+        context.settingsStore.edit { it[Keys.statsRange] = range }
     }
 
     suspend fun current(): AppSettings = settings.first()

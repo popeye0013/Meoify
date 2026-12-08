@@ -11,6 +11,8 @@ import com.meoify.music.data.model.SearchResults
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.ArtworkCandidate
+import com.meoify.music.data.remote.ExternalPlaylistImporters
+import com.meoify.music.data.remote.ExternalTrack
 import com.meoify.music.data.remote.InnerTube
 import com.meoify.music.data.remote.MusicArtworkMatch
 import com.meoify.music.data.remote.MusicApiException
@@ -60,6 +62,7 @@ class MusicRepository(
     private val spotifyArtwork = com.meoify.music.data.remote.SpotifyArtwork(http)
     private val appleArtwork = com.meoify.music.data.remote.AppleArtwork(http)
     private val spotifyPlaylists = SpotifyPlaylistClient(http)
+    private val externalImporters = ExternalPlaylistImporters(http)
     private val settingsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Network results are cached in memory so reopening a screen, pulling to
@@ -330,26 +333,49 @@ class MusicRepository(
         val source: String,
         val privacy: String,
         val isSpotify: Boolean,
+        val coverUrl: String? = null,
         val spotifyTracks: List<SpotifyTrack> = emptyList(),
+        val externalTracks: List<ExternalTrack> = emptyList(),
         val tracks: List<Track> = emptyList(),
     ) {
-        val trackCount: Int get() = if (isSpotify) spotifyTracks.size else tracks.size
-        val totalDurationMs: Long
-            get() = if (isSpotify) {
-                spotifyTracks.sumOf { it.durationMs.coerceAtLeast(0L) }
-            } else {
-                tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+        val trackCount: Int
+            get() = when {
+                isSpotify -> spotifyTracks.size
+                externalTracks.isNotEmpty() -> externalTracks.size
+                else -> tracks.size
             }
+        val totalDurationMs: Long
+            get() = when {
+                isSpotify -> spotifyTracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+                externalTracks.isNotEmpty() -> externalTracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+                else -> tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+            }
+    }
+
+    fun analyzePlaylistText(
+        text: String,
+        title: String = "Imported playlist",
+        fileName: String? = null,
+    ): PlaylistAnalysis {
+        val parsed = externalImporters.parseTextOrFile(text, title, fileName)
+        return PlaylistAnalysis(
+            title = parsed.title,
+            source = parsed.source,
+            privacy = "Local",
+            isSpotify = false,
+            externalTracks = parsed.tracks,
+        )
     }
 
     suspend fun analyzePlaylist(rawUrl: String): PlaylistAnalysis {
         val value = rawUrl.trim()
         if (value.isBlank()) {
-            throw MusicApiException("Paste a Spotify or YouTube playlist link.")
+            throw MusicApiException("Paste a playlist link.")
         }
 
         if (value.contains("spotify", ignoreCase = true) ||
-            value.startsWith("spotify:", ignoreCase = true)
+            value.startsWith("spotify:", ignoreCase = true) ||
+            spotifyPlaylists.parseTarget(value) != null
         ) {
             val spotify = spotifyPlaylists.playlist(value)
             if (spotify.tracks.isEmpty()) {
@@ -360,7 +386,27 @@ class MusicRepository(
                 source = "Spotify",
                 privacy = "Public",
                 isSpotify = true,
+                coverUrl = spotify.coverUrl,
                 spotifyTracks = spotify.tracks,
+            )
+        }
+
+        if (externalImporters.isAppleMusicUrl(value) ||
+            externalImporters.isDeezerUrl(value) ||
+            externalImporters.isTidalUrl(value) ||
+            externalImporters.isAmazonMusicUrl(value)
+        ) {
+            val external = externalImporters.importFromLink(value)
+            if (external.tracks.isEmpty()) {
+                throw MusicApiException("That ${external.source} playlist is empty or unavailable.")
+            }
+            return PlaylistAnalysis(
+                title = external.title.ifBlank { "Imported playlist" },
+                source = external.source,
+                privacy = "Public",
+                isSpotify = false,
+                coverUrl = external.coverUrl,
+                externalTracks = external.tracks,
             )
         }
 
@@ -381,6 +427,7 @@ class MusicRepository(
             source = "YouTube Music",
             privacy = privacyLabel,
             isSpotify = false,
+            coverUrl = page.thumbnailUrl,
             tracks = page.tracks,
         )
     }
@@ -389,14 +436,62 @@ class MusicRepository(
         analysis: PlaylistAnalysis,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): ImportedPlaylist {
-        if (!analysis.isSpotify) {
-            return ImportedPlaylist(title = analysis.title, tracks = analysis.tracks)
+        if (analysis.isSpotify) {
+            val tracks = resolveSpotifyTracks(analysis.spotifyTracks, onProgress)
+            if (tracks.isEmpty()) {
+                throw MusicApiException("Couldn't match any songs from that Spotify playlist.")
+            }
+            return ImportedPlaylist(title = analysis.title, tracks = tracks, coverUrl = analysis.coverUrl)
         }
-        val tracks = resolveSpotifyTracks(analysis.spotifyTracks, onProgress)
-        if (tracks.isEmpty()) {
-            throw MusicApiException("Couldn't match any songs from that Spotify playlist.")
+        if (analysis.externalTracks.isNotEmpty()) {
+            val tracks = resolveExternalTracks(analysis.externalTracks, onProgress)
+            if (tracks.isEmpty()) {
+                throw MusicApiException("Couldn't match any songs from that ${analysis.source} playlist.")
+            }
+            return ImportedPlaylist(title = analysis.title, tracks = tracks, coverUrl = analysis.coverUrl)
         }
-        return ImportedPlaylist(title = analysis.title, tracks = tracks)
+        return ImportedPlaylist(title = analysis.title, tracks = analysis.tracks, coverUrl = analysis.coverUrl)
+    }
+
+    private suspend fun resolveExternalTracks(
+        songs: List<ExternalTrack>,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): List<Track> = coroutineScope {
+        val total = songs.size
+        val gate = Semaphore(6)
+        var done = 0
+        val progressLock = Mutex()
+
+        songs.map { song ->
+            async(Dispatchers.IO) {
+                gate.withPermit {
+                    val match = when {
+                        !song.videoId.isNullOrBlank() && song.title.isNotBlank() -> Track(
+                            id = song.videoId,
+                            title = song.title,
+                            artist = song.artist,
+                            durationMs = song.durationMs,
+                            thumbnailUrl = "https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg",
+                        )
+                        !song.videoId.isNullOrBlank() -> Track(
+                            id = song.videoId,
+                            title = song.videoId,
+                            artist = song.artist,
+                            durationMs = song.durationMs,
+                            thumbnailUrl = "https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg",
+                        )
+                        else -> runCatching {
+                            matchSpotifyTrack(SpotifyTrack(song.title, song.artist, song.durationMs))
+                        }.getOrNull()
+                    }
+                    progressLock.withLock {
+                        done++
+                        onProgress(done, total)
+                    }
+                    match
+                }
+            }
+        }.awaitAll().filterNotNull().distinctBy { it.id }
     }
 
     suspend fun importPlaylist(
@@ -413,7 +508,7 @@ class MusicRepository(
         onProgress: (done: Int, total: Int) -> Unit,
     ): List<Track> = coroutineScope {
         val total = songs.size
-        val gate = Semaphore(4)
+        val gate = Semaphore(6)
         var done = 0
         val progressLock = Mutex()
 
@@ -487,12 +582,12 @@ class MusicRepository(
     private suspend fun withContinuations(
         firstPage: JsonObject,
         initial: List<Track>,
-        max: Int = 5000,
+        max: Int = 10_000,
     ): List<Track> {
         val tracks = initial.toMutableList()
         var token = YTMusicParser.nextContinuation(firstPage)
         var rounds = 0
-        while (token != null && tracks.size < max && rounds < 100) {
+        while (token != null && tracks.size < max && rounds < 200) {
             var next: JsonObject? = null
             for (attempt in 1..3) {
                 next = runCatching { innerTube.browseContinuation(token) }.getOrNull()
@@ -871,7 +966,9 @@ class MusicRepository(
             val (ok, reason) = runCatching { innerTube.removeFromPlaylist(playlistId, videoId, id) }
                 .getOrDefault(false to "exception")
             if (ok) {
-                pageCache.remove("playlist" to playlistId)
+                val bareId = playlistId.removePrefix("VL")
+                pageCache.remove("playlist" to bareId)
+                pageCache.remove("playlist" to "VL$bareId")
                 return true to (reason.ifBlank { "ok (setVideoId=$id)" })
             }
             reasons += "$id -> $reason"
@@ -879,7 +976,9 @@ class MusicRepository(
         val (ok, reason) = runCatching { innerTube.removeFromPlaylist(playlistId, videoId, null) }
             .getOrDefault(false to "exception")
         if (ok) {
-            pageCache.remove("playlist" to playlistId)
+            val bareId = playlistId.removePrefix("VL")
+            pageCache.remove("playlist" to bareId)
+            pageCache.remove("playlist" to "VL$bareId")
             return true to (reason.ifBlank { "ok (no setVideoId)" })
         }
         reasons += "none -> $reason"

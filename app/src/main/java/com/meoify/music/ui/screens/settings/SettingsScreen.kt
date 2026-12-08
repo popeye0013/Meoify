@@ -73,6 +73,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.MusicNote
@@ -1097,7 +1098,7 @@ fun SettingsScreen(
                             ActionRow(
                                 icon = Icons.Filled.History,
                                 title = "Recent updates",
-                                subtitle = "Changelogs for the last 10 releases",
+                                subtitle = "Changelogs for the last 5 releases",
                                 onClick = { showChangelog = true },
                             )
                             ActionRow(

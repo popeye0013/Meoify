@@ -101,6 +101,7 @@ data class HomeFeed(
 data class ImportedPlaylist(
     val title: String,
     val tracks: List<Track>,
+    val coverUrl: String? = null,
 )
 
 data class SearchResults(
@@ -151,8 +152,11 @@ data class LocalPlaylist(
     val name: String,
     val tracks: List<Track> = emptyList(),
     val createdAt: Long = 0L,
+    val coverUrl: String? = null,
 ) {
-    val artworkUrl: String? get() = tracks.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+    val artworkUrl: String?
+        get() = coverUrl?.takeIf { it.isNotBlank() }
+            ?: tracks.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
 }
 
 data class LibraryData(
@@ -293,6 +297,8 @@ data class AppSettings(
     val libraryGridView: Boolean = false,
     /** Persisted Library sort mode (LibrarySort.name). */
     val librarySort: String = "RECENT",
+    /** Persisted Listening Stats range (StatsRange.name). */
+    val statsRange: String = "ALL",
     /** Shows synced lyrics beside the artwork on Now Playing. */
     val lyricsPreview: Boolean = true,
     val onboardingCompleted: Boolean = false,

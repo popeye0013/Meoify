@@ -1,7 +1,11 @@
 package com.meoify.music.ui.screens.home
 
+import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -124,6 +128,7 @@ fun HomeScreen() {
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val isOfflineFromVm by viewModel.isOffline.collectAsStateWithLifecycle()
     val library = LocalLibrary.current
     val actions = LocalAppActions.current
     val playerState = LocalPlayerState.current
@@ -139,26 +144,52 @@ fun HomeScreen() {
 
     var showProfileSheet by remember { mutableStateOf(false) }
     var showListenTogether by remember { mutableStateOf(false) }
+    var deviceOffline by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(context) {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        fun checkOnline(): Boolean {
+            val net = cm?.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        deviceOffline = !checkOnline()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                deviceOffline = false
+            }
+
+            override fun onLost(network: Network) {
+                deviceOffline = !checkOnline()
+            }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose {
+            runCatching { cm?.unregisterNetworkCallback(callback) }
+        }
+    }
 
     LaunchedEffect(settings.ytCookies) {
         if (settings.ytCookies != null) profileViewModel.refresh(force = true) else profileViewModel.clear()
     }
 
+    val showOfflineModal = state is UiState.Error || isOfflineFromVm || deviceOffline || settings.offlineMode
     val pullState = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = viewModel::refresh,
-        state = pullState,
-        indicator = {
-            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-            PullToRefreshDefaults.LoadingIndicator(
-                state = pullState,
-                isRefreshing = refreshing,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = viewModel::refresh,
+            state = pullState,
+            indicator = {
+                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullState,
+                    isRefreshing = refreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             // Keep the last row scrollable above the floating mini player and
@@ -195,35 +226,7 @@ fun HomeScreen() {
                 }
 
                 is UiState.Error -> {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 32.dp, vertical = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(
-                                Icons.Outlined.WifiOff,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(40.dp),
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = "You're Offline",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = s.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            TextButton(onClick = { viewModel.load(true) }) { Text("Try again") }
-                        }
-                    }
+                    item { HomeLoading() }
                 }
 
                 is UiState.Success -> {
@@ -282,40 +285,30 @@ fun HomeScreen() {
                         }
                     }
 
-                    val shelves = feed.shelves.filterNot { it.isEmpty }
-                    if (shelves.isNotEmpty()) {
-                        items(shelves, key = { "shelf_${it.title}" }) { shelf ->
+                    val rawShelves = feed.shelves.filterNot {
+                        it.isEmpty || it.title.contains("listen again", ignoreCase = true)
+                    }
+                    val featuredMixShelves = rawShelves.filter { shelf ->
+                        shelf.title.equals("Made for you", ignoreCase = true) ||
+                            shelf.title.contains("from the community", ignoreCase = true) ||
+                            shelf.title.contains("community playlists", ignoreCase = true) ||
+                            shelf.title.contains("mix", ignoreCase = true)
+                    }
+                    val featuredQuickPicksShelf = rawShelves.firstOrNull {
+                        it.title.equals("Quick picks", ignoreCase = true)
+                    }
+                    val shownFeaturedTitles = (featuredMixShelves.map { it.title } +
+                        listOfNotNull(featuredQuickPicksShelf?.title)).map { it.lowercase() }.toSet()
+
+                    if (featuredMixShelves.isNotEmpty()) {
+                        items(featuredMixShelves, key = { "featured_${it.title}" }) { shelf ->
                             HomeShelfSection(
                                 shelf = shelf,
                                 currentTrackId = currentTrackId,
                                 actions = actions,
                             )
                         }
-                    } else {
-                    if (quickPicks.isNotEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = "Quick picks",
-                                subtitle = "Trending songs worth playing now",
-                                actionLabel = "See all",
-                                onAction = { actions.search("trending music") },
-                                pillStyle = false,
-                                topGap = 10.dp,
-                            )
-                        }
-                        item {
-                            QuickPicksRail(
-                                tracks = quickPicks,
-                                currentTrackId = currentTrackId,
-                                onPlay = { index ->
-                                    actions.playTracks(quickPicks, index, "Quick picks")
-                                },
-                                onMore = { track -> actions.openTrackMenu(track, null) },
-                            )
-                        }
-                    }
-
-                    if (madeForYou.isNotEmpty()) {
+                    } else if (madeForYou.isNotEmpty()) {
                         item {
                             SectionHeader(
                                 title = "Made for you",
@@ -339,6 +332,47 @@ fun HomeScreen() {
                         }
                     }
 
+                    if (featuredQuickPicksShelf != null) {
+                        item(key = "featured_quick_picks") {
+                            HomeShelfSection(
+                                shelf = featuredQuickPicksShelf,
+                                currentTrackId = currentTrackId,
+                                actions = actions,
+                            )
+                        }
+                    } else if (quickPicks.isNotEmpty()) {
+                        item {
+                            SectionHeader(
+                                title = "Quick picks",
+                                subtitle = "Trending songs worth playing now",
+                                actionLabel = "See all",
+                                onAction = { actions.search("trending music") },
+                                pillStyle = false,
+                                topGap = 10.dp,
+                            )
+                        }
+                        item {
+                            QuickPicksRail(
+                                tracks = quickPicks,
+                                currentTrackId = currentTrackId,
+                                onPlay = { index ->
+                                    actions.playTracks(quickPicks, index, "Quick picks")
+                                },
+                                onMore = { track -> actions.openTrackMenu(track, null) },
+                            )
+                        }
+                    }
+
+                    val shelves = rawShelves.filterNot { it.title.lowercase() in shownFeaturedTitles }
+                    if (shelves.isNotEmpty()) {
+                        items(shelves, key = { "shelf_${it.title}" }) { shelf ->
+                            HomeShelfSection(
+                                shelf = shelf,
+                                currentTrackId = currentTrackId,
+                                actions = actions,
+                            )
+                        }
+                    } else {
                     if (trendingTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
@@ -397,7 +431,11 @@ fun HomeScreen() {
                         }
                     }
 
-                    val personal = feed.personalShelves.filterNot { it.isEmpty }
+                    val personal = feed.personalShelves.filterNot {
+                        it.isEmpty ||
+                            it.title.contains("listen again", ignoreCase = true) ||
+                            it.title.lowercase() in shownFeaturedTitles
+                    }
                     items(personal, key = { "personal_${it.title}" }) { shelf ->
                         HomeShelfSection(
                             shelf = shelf,
@@ -410,6 +448,23 @@ fun HomeScreen() {
                 }
             }
         }
+        }
+
+        OfflineHomeModal(
+            visible = showOfflineModal,
+            retrying = refreshing || state is UiState.Loading,
+            onPlayOfflineSongs = { actions.openDownloads() },
+            onRetryConnection = {
+                if (settings.offlineMode) {
+                    appContainer.settings.setOfflineMode(false)
+                }
+                if (state is UiState.Success) {
+                    viewModel.refresh()
+                } else {
+                    viewModel.load(true)
+                }
+            },
+        )
     }
 
     if (showProfileSheet) {

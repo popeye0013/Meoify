@@ -401,12 +401,17 @@ fun TopArtistRow(
         animationSpec = tween(420, easing = FastOutSlowInEasing),
         label = "artistShare",
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp, horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Text(
             text = rank.toString(),
             style = MaterialTheme.typography.titleSmall,
@@ -466,6 +471,7 @@ fun TopArtistRow(
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)),
                 )
             }
+        }
         }
     }
 }

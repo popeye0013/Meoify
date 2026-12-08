@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +81,10 @@ fun ListeningStatsScreen() {
     val playerState = LocalPlayerState.current
     val signedIn = LocalSignedIn.current
 
-    var selectedRange by rememberSaveable { mutableStateOf(StatsRange.ALL) }
+    val appSettings by app.container.settings.settings.collectAsStateWithLifecycle()
+    val selectedRange = remember(appSettings.statsRange) {
+        runCatching { StatsRange.valueOf(appSettings.statsRange) }.getOrDefault(StatsRange.ALL)
+    }
     var selectedSort by rememberSaveable { mutableStateOf(StatsSort.TIME) }
     var showWeekActivity by rememberSaveable { mutableStateOf(true) }
     var showRhythm by rememberSaveable { mutableStateOf(true) }
@@ -201,7 +205,7 @@ fun ListeningStatsScreen() {
             item {
                 StatsRangeSelector(
                     selected = selectedRange,
-                    onSelect = { selectedRange = it },
+                    onSelect = { app.container.settings.setStatsRange(it.name) },
                 )
             }
 
@@ -357,7 +361,7 @@ fun ListeningStatsScreen() {
                 item {
                     if (selectedRange != StatsRange.ALL && library.listeningHistory.isNotEmpty()) {
                         NoPlaysInRangeNotice(
-                            onShowAllTime = { selectedRange = StatsRange.ALL },
+                            onShowAllTime = { app.container.settings.setStatsRange(StatsRange.ALL.name) },
                         )
                     } else {
                         StatsEmptyState()
@@ -424,7 +428,7 @@ fun ListeningStatsScreen() {
                     }
                     if (state.topArtists.size > 1) {
                         item {
-                            StatsCard(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 state.topArtists.drop(1).forEachIndexed { index, artist ->
                                     TopArtistRow(rank = index + 2, artist = artist)
                                 }
@@ -552,7 +556,7 @@ fun ListeningStatsScreen() {
                     StatsRange.entries.forEach { range ->
                         FilterChip(
                             selected = selectedRange == range,
-                            onClick = { selectedRange = range },
+                            onClick = { app.container.settings.setStatsRange(range.name) },
                             label = { Text(range.label) },
                         )
                     }

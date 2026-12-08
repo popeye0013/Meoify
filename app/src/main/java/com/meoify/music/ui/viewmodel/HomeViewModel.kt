@@ -17,10 +17,15 @@ class HomeViewModel(private val repository: MusicRepository) : ViewModel() {
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val _isOffline = MutableStateFlow(false)
+    val isOffline: StateFlow<Boolean> = _isOffline.asStateFlow()
+
     init { load() }
 
     fun load(force: Boolean = false) {
-        _state.value = UiState.Loading
+        if (_state.value !is UiState.Success) {
+            _state.value = UiState.Loading
+        }
         viewModelScope.launch {
             runCatching {
                 repository.home(force) { base ->
@@ -29,8 +34,16 @@ class HomeViewModel(private val repository: MusicRepository) : ViewModel() {
                     if (_state.value is UiState.Loading) _state.value = UiState.Success(base)
                 }
             }
-                .onSuccess { _state.value = UiState.Success(it) }
-                .onFailure { _state.value = UiState.Error(it.message ?: "Couldn't load home.") }
+                .onSuccess {
+                    _isOffline.value = false
+                    _state.value = UiState.Success(it)
+                }
+                .onFailure {
+                    _isOffline.value = true
+                    if (_state.value !is UiState.Success) {
+                        _state.value = UiState.Error(it.message ?: "No connection right now. Reconnect to get back to your music.")
+                    }
+                }
         }
     }
 
@@ -39,10 +52,14 @@ class HomeViewModel(private val repository: MusicRepository) : ViewModel() {
         _refreshing.value = true
         viewModelScope.launch {
             runCatching { repository.home(true) }
-                .onSuccess { _state.value = UiState.Success(it) }
+                .onSuccess {
+                    _isOffline.value = false
+                    _state.value = UiState.Success(it)
+                }
                 .onFailure {
+                    _isOffline.value = true
                     if (_state.value !is UiState.Success) {
-                        _state.value = UiState.Error(it.message ?: "Couldn't refresh home.")
+                        _state.value = UiState.Error(it.message ?: "No connection right now. Reconnect to get back to your music.")
                     }
                 }
             _refreshing.value = false

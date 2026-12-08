@@ -102,21 +102,11 @@ internal fun NowPlayingSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDetails by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    var artworkAccent by remember(track.id) {
-        mutableStateOf(ArtworkColorCache.fallbackColor(track.title))
-    }
-    LaunchedEffect(cover, track.title) {
-        artworkAccent = ArtworkColorCache.extract(cover, track.title)
-    }
-    val accent by animateColorAsState(
-        targetValue = artworkAccent,
-        animationSpec = tween(320),
-        label = "nowPlayingSheetAccent",
-    )
-    val primaryBg = lerp(scheme.primaryContainer, accent, 0.28f)
-    val secondaryBg = lerp(scheme.secondaryContainer, accent, 0.22f)
-    val tertiaryBg = lerp(scheme.tertiaryContainer, accent, 0.22f)
-    val neutralBg = lerp(scheme.surfaceContainerHighest, accent, 0.18f)
+    val accent = scheme.primary
+    val primaryBg = scheme.primaryContainer
+    val secondaryBg = scheme.secondaryContainer
+    val tertiaryBg = scheme.tertiaryContainer
+    val neutralBg = scheme.surfaceContainerHighest
 
     // Close the sheet first so the next surface (queue, timer, link) opens on a
     // clean stack rather than behind a still-animating sheet.
@@ -294,7 +284,7 @@ internal fun NowPlayingSheet(
                 label = "Song details",
                 supporting = "Title, artist, album and more",
                 iconBg = neutralBg,
-                tint = accent,
+                tint = scheme.onSurface,
             ) {
                 showDetails = true
             }

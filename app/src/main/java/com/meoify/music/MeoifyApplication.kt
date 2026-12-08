@@ -25,6 +25,7 @@ import coil3.disk.directory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -61,9 +62,10 @@ class AppContainer(context: Context) {
         playback,
         downloadManager,
     )
+
     // Broadcasts playlist ids whose contents changed, so open detail screens
     // can refresh instead of showing stale rows after an add/remove.
-    val playlistChanges = MutableStateFlow<String?>(null)
+    val playlistChanges = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val historySync = HistorySync(player, repository, settings) { ytLibrary.notePlayed() }
     val listenTogether = ListenTogetherManager(player, settings)
     val audioEngine = AudioEngineController(appContext)

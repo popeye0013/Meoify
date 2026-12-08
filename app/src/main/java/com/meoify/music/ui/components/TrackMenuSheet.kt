@@ -77,21 +77,11 @@ fun TrackMenuSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cover = rememberTrackCover(track)
     val scheme = MaterialTheme.colorScheme
-    var artworkAccent by remember(track.id) {
-        mutableStateOf(ArtworkColorCache.fallbackColor(track.title))
-    }
-    LaunchedEffect(cover, track.title) {
-        artworkAccent = ArtworkColorCache.extract(cover, track.title)
-    }
-    val accent by animateColorAsState(
-        targetValue = artworkAccent,
-        animationSpec = tween(320),
-        label = "trackMenuAccent",
-    )
-    val primaryBg = lerp(scheme.primaryContainer, accent, 0.28f)
-    val secondaryBg = lerp(scheme.secondaryContainer, accent, 0.22f)
-    val tertiaryBg = lerp(scheme.tertiaryContainer, accent, 0.22f)
-    val neutralBg = lerp(scheme.surfaceContainerHighest, accent, 0.18f)
+    val accent = scheme.primary
+    val primaryBg = scheme.primaryContainer
+    val secondaryBg = scheme.secondaryContainer
+    val tertiaryBg = scheme.tertiaryContainer
+    val neutralBg = scheme.surfaceContainerHighest
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -143,6 +133,7 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
+                subtitle = if (liked) "Remove this song from your liked collection" else "Save this song to your liked collection",
                 iconBg = primaryBg,
                 iconTint = if (liked) accent else scheme.onPrimaryContainer,
             ) {
@@ -152,6 +143,7 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
                 label = if (isDownloaded) "Remove download" else "Download song",
+                subtitle = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
                 iconBg = tertiaryBg,
                 iconTint = scheme.onTertiaryContainer,
             ) {
@@ -161,6 +153,7 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                 label = "Play next",
+                subtitle = "Queue right after the current track",
                 iconBg = secondaryBg,
                 iconTint = scheme.onSecondaryContainer,
             ) {
@@ -170,8 +163,9 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = Icons.AutoMirrored.Filled.QueueMusic,
                 label = "Add to queue",
+                subtitle = "Put this song at the end of the queue",
                 iconBg = neutralBg,
-                iconTint = accent,
+                iconTint = scheme.onSurface,
             ) {
                 actions.addToQueue(track)
                 onDismiss()
@@ -179,6 +173,7 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = Icons.AutoMirrored.Filled.PlaylistAdd,
                 label = "Add to playlist",
+                subtitle = "Save to one of your playlists",
                 iconBg = primaryBg,
                 iconTint = scheme.onPrimaryContainer,
             ) {
@@ -189,6 +184,7 @@ fun TrackMenuSheet(
                 MenuItem(
                     icon = Icons.Filled.Delete,
                     label = "Remove from this playlist",
+                    subtitle = "Delete this song from the playlist",
                     iconBg = scheme.errorContainer,
                     iconTint = scheme.error,
                     labelColor = scheme.error,
@@ -201,6 +197,7 @@ fun TrackMenuSheet(
                 MenuItem(
                     icon = Icons.Filled.Album,
                     label = "Go to album",
+                    subtitle = "View tracks from this release",
                     iconBg = secondaryBg,
                     iconTint = scheme.onSecondaryContainer,
                 ) {
@@ -212,6 +209,7 @@ fun TrackMenuSheet(
                 MenuItem(
                     icon = Icons.Filled.Person,
                     label = "Go to artist",
+                    subtitle = "View artist profile and releases",
                     iconBg = tertiaryBg,
                     iconTint = scheme.onTertiaryContainer,
                 ) {
@@ -222,8 +220,9 @@ fun TrackMenuSheet(
             MenuItem(
                 icon = Icons.Filled.Share,
                 label = "Share",
+                subtitle = "Send a link to this song",
                 iconBg = neutralBg,
-                iconTint = accent,
+                iconTint = scheme.onSurface,
             ) {
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -243,6 +242,7 @@ fun TrackMenuSheet(
 private fun MenuItem(
     icon: ImageVector,
     label: String,
+    subtitle: String,
     iconBg: Color,
     iconTint: Color,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -270,11 +270,20 @@ private fun MenuItem(
             )
         }
         Spacer(Modifier.width(14.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            color = labelColor,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = labelColor,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

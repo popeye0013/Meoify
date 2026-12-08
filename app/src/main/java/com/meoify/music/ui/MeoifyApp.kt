@@ -290,7 +290,7 @@ fun MeoifyApp(
             removeFromPlaylist = { id, track ->
                 if (id.startsWith("local_")) {
                     container.library.removeFromPlaylist(id, track.id)
-                    container.playlistChanges.value = id
+                    container.playlistChanges.tryEmit(id)
                     scope.launch { snackbarHostState.showSnackbar("Removed from playlist") }
                 } else {
                     scope.launch {
@@ -300,8 +300,8 @@ fun MeoifyApp(
                             track.setVideoId,
                         )
                         if (ok) {
+                            container.playlistChanges.tryEmit(id)
                             container.ytLibrary.refresh()
-                            container.playlistChanges.value = id
                         }
                     }
                 }

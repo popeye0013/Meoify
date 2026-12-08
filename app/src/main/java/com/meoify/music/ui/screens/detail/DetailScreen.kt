@@ -177,11 +177,9 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
     // Reload the page when a song is removed from this playlist elsewhere.
     LaunchedEffect(destination) {
         appContainer.playlistChanges.collect { changedId ->
-            if (changedId != null) {
-                val currentId = (viewModel.state.value as? UiState.Success)?.value?.id
-                if (currentId != null && currentId == changedId) {
-                    viewModel.refresh()
-                }
+            val currentId = (viewModel.state.value as? UiState.Success)?.value?.id
+            if (currentId != null && currentId.removePrefix("VL") == changedId.removePrefix("VL")) {
+                viewModel.refresh()
             }
         }
     }

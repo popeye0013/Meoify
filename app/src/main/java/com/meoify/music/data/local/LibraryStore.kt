@@ -166,7 +166,7 @@ class LibraryStore(private val context: Context) {
     }
 
     /** Creates a playlist with tracks in one edit (used by "Save to library"). */
-    fun savePlaylist(name: String, tracks: List<Track>): String {
+    fun savePlaylist(name: String, tracks: List<Track>, coverUrl: String? = null): String {
         val id = "local_${System.currentTimeMillis()}_${(100..999).random()}"
         scope.launch {
             context.libraryStore.edit { prefs ->
@@ -176,6 +176,7 @@ class LibraryStore(private val context: Context) {
                     name = name.trim().ifBlank { "Saved playlist" },
                     tracks = tracks,
                     createdAt = System.currentTimeMillis(),
+                    coverUrl = coverUrl?.takeIf { it.isNotBlank() },
                 )
                 prefs[Keys.playlists] = json.encodeToString(listOf(playlist) + playlists)
             }

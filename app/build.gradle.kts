@@ -14,9 +14,9 @@ android {
     defaultConfig {
         applicationId = "com.meoify.music"
         minSdk = 26
-        targetSdk = 36
-        versionCode = 84
-        versionName = "3.7.5"
+        targetSdk = 38
+        versionCode = 85
+        versionName = "3.7.6"
     }
 
     buildFeatures {
@@ -52,7 +52,8 @@ android {
         val props = rootProject.file("local.properties")
         if (props.exists()) props.inputStream().use { load(it) }
     }
-    fun signingValue(env: String, property: String, fallback: String = ""): String =
+
+        fun signingValue(env: String, property: String, fallback: String = ""): String =
         System.getenv(env)?.takeIf { it.isNotBlank() }
             ?: localSigning.getProperty(property)?.takeIf { it.isNotBlank() }
             ?: fallback
