@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -53,6 +54,8 @@ import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.SectionHeader
 import com.meoify.music.ui.components.TrackCard
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalPlayerState
@@ -101,12 +104,37 @@ fun DownloadsScreen(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { actions.openDownloadQueue() }) {
-                    Icon(Icons.Filled.QueueMusic, contentDescription = "Download queue")
+                Surface(
+                    onClick = { actions.openDownloadQueue() },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.QueueMusic,
+                            contentDescription = "Download queue",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
                 if (downloads.isNotEmpty()) {
-                    IconButton(onClick = { confirmClear = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove all downloads")
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        onClick = { confirmClear = true },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Remove all downloads",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -138,12 +166,20 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(40.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(
-                        Icons.Filled.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(42.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(72.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(34.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     Text("No offline songs yet", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
@@ -156,12 +192,13 @@ fun DownloadsScreen(onBack: () -> Unit) {
             }
         } else {
             item { SectionHeader(title = "Saved songs") }
-            items(downloads, key = { "download_${it.track.id}" }) { entry ->
+            itemsIndexed(downloads, key = { _, it -> "download_${it.track.id}" }) { idx, entry ->
                 TrackCard(
                     track = entry.track,
                     isCurrent = currentTrackId == entry.track.id,
+                    shape = connectedVerticalItemShape(idx, downloads.size),
                     onClick = {
-                        actions.playTracks(downloads.map { it.track }, downloads.indexOf(entry), "Downloads")
+                        actions.playTracks(downloads.map { it.track }, idx, "Downloads")
                     },
                     onMoreClick = { actions.openTrackMenu(entry.track, null) },
                 )
@@ -227,18 +264,20 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
             }
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 QueueButton(
                     icon = if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     label = if (active) "Pause all" else "Resume all",
                     onClick = { if (active) manager.pauseAll() else manager.resumeAll() },
+                    shape = connectedHorizontalItemShape(0, 2),
                     modifier = Modifier.weight(1f),
                 )
                 QueueButton(
                     icon = Icons.Filled.Delete,
                     label = "Cancel active",
                     onClick = { manager.cancelAll() },
+                    shape = connectedHorizontalItemShape(1, 2),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -256,30 +295,41 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
             }
         }
 
-        items(queue, key = { "${it.track.id}_${it.enqueuedAt}" }) { item ->
+        itemsIndexed(queue, key = { _, it -> "${it.track.id}_${it.enqueuedAt}" }) { idx, item ->
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = connectedVerticalItemShape(idx, queue.size),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 3.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = when (item.state) {
-                                DownloadState.COMPLETED -> Icons.Filled.CheckCircle
-                                DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Filled.ErrorOutline
-                                DownloadState.PAUSED -> Icons.Filled.Pause
-                                else -> Icons.Filled.Download
+                        Surface(
+                            shape = CircleShape,
+                            color = when (item.state) {
+                                DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.errorContainer
+                                else -> MaterialTheme.colorScheme.primaryContainer
                             },
-                            contentDescription = null,
-                            tint = when (item.state) {
-                                DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.primary
-                            },
-                            modifier = Modifier.size(20.dp),
-                        )
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = when (item.state) {
+                                        DownloadState.COMPLETED -> Icons.Filled.CheckCircle
+                                        DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Filled.ErrorOutline
+                                        DownloadState.PAUSED -> Icons.Filled.Pause
+                                        else -> Icons.Filled.Download
+                                    },
+                                    contentDescription = null,
+                                    tint = when (item.state) {
+                                        DownloadState.FAILED, DownloadState.CANCELLED -> MaterialTheme.colorScheme.onErrorContainer
+                                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(item.track.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -302,8 +352,21 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Retry")
                             }
                         }
-                        IconButton(onClick = { manager.dismiss(item.track.id) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Dismiss")
+                        Spacer(Modifier.width(6.dp))
+                        Surface(
+                            onClick = { manager.dismiss(item.track.id) },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Dismiss",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                     if (item.state == DownloadState.RUNNING && (item.totalBytes ?: 0L) > 0L) {
@@ -336,10 +399,11 @@ private fun QueueButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),

@@ -210,19 +210,27 @@ class YtLibrarySync(
         return ok
     }
 
-    /** Saves the full YouTube Music playlist editor: title, description, privacy and comments. */
+    /** Saves the full YouTube Music playlist editor: title, description, privacy, comments and cover. */
     suspend fun editPlaylist(
         id: String,
         title: String,
         description: String,
         privacy: String,
         comments: String,
+        coverPath: String? = null,
     ): Boolean {
-        val ok = repository.editPlaylist(id, title, description, privacy, comments)
+        val ok = repository.editPlaylist(id, title, description, privacy, comments, coverPath)
         if (ok) {
             _state.value = _state.value.copy(
                 playlists = _state.value.playlists.map { card ->
-                    if (matchesPlaylistId(card.id, id)) card.copy(title = title.trim()) else card
+                    if (matchesPlaylistId(card.id, id)) {
+                        card.copy(
+                            title = title.trim(),
+                            thumbnailUrl = coverPath ?: card.thumbnailUrl,
+                        )
+                    } else {
+                        card
+                    }
                 },
             )
             scope.launch { sync(force = true) }

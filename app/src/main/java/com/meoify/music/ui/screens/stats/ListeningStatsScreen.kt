@@ -597,10 +597,9 @@ fun ListeningStatsScreen() {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val ranges = StatsRange.entries
                     ranges.forEachIndexed { idx, range ->
@@ -613,8 +612,10 @@ fun ListeningStatsScreen() {
                                 outer = 18.dp,
                                 inner = 6.dp,
                             ),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { app.container.settings.setStatsRange(range.name) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -639,9 +640,10 @@ fun ListeningStatsScreen() {
                                 outer = 18.dp,
                                 inner = 6.dp,
                             ),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { selectedSort = sort },
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
                 }

@@ -330,7 +330,7 @@ private fun MenuItem(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = labelColor,
             )
             Text(

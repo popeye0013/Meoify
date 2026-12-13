@@ -216,6 +216,7 @@ fun PlaylistEditorSheet(
                             label = label,
                             selected = privacyValue == value,
                             shape = connectedHorizontalItemShape(idx, privacyOptions.size, outer = 18.dp, inner = 6.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { privacyValue = value },
                             modifier = Modifier.weight(1f),
                         )
@@ -251,6 +252,7 @@ fun PlaylistEditorSheet(
                             label = label,
                             selected = commentsValue == value,
                             shape = connectedHorizontalItemShape(idx, commentOptions.size, outer = 18.dp, inner = 6.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { commentsValue = value },
                             modifier = Modifier.weight(1f),
                         )

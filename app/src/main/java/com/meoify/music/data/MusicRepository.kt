@@ -40,8 +40,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.meoify.music.data.local.SettingsStore
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -1190,6 +1194,7 @@ class MusicRepository(
         description: String? = null,
         privacy: String? = null,
         comments: String? = null,
+        coverPath: String? = null,
     ): Boolean {
         if (!cookiesPresent) return false
         val saved = runCatching {
@@ -1200,13 +1205,56 @@ class MusicRepository(
         } else {
             false
         }
-        if (saved || commentsSaved) {
+        val coverSaved = if (!coverPath.isNullOrBlank()) {
+            val bytes = withContext(Dispatchers.IO) { readCoverJpegBytes(coverPath) }
+            if (bytes != null) {
+                runCatching { innerTube.setPlaylistCover(playlistId, bytes) }.getOrDefault(false)
+            } else {
+                false
+            }
+        } else {
+            false
+        }
+        if (saved || commentsSaved || coverSaved) {
             val bareId = playlistId.removePrefix("VL")
             pageCache.remove("playlist" to bareId)
             pageCache.remove("playlist" to "VL$bareId")
         }
-        return saved || commentsSaved
+        val metadataOk = saved || commentsSaved
+        return if (!coverPath.isNullOrBlank()) metadataOk && coverSaved else metadataOk
     }
+
+    private fun readCoverJpegBytes(path: String): ByteArray? = runCatching {
+        val file = File(path)
+        if (!file.exists()) return null
+        val decoded = BitmapFactory.decodeFile(file.absolutePath)
+        if (decoded != null) {
+            val maxDim = 1600
+            val scale = minOf(
+                1f,
+                maxDim.toFloat() / decoded.width.coerceAtLeast(1),
+                maxDim.toFloat() / decoded.height.coerceAtLeast(1),
+            )
+            val bitmap = if (scale < 1f) {
+                Bitmap.createScaledBitmap(
+                    decoded,
+                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                decoded
+            }
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (bitmap !== decoded) bitmap.recycle()
+                decoded.recycle()
+                out.toByteArray()
+            }
+        } else {
+            file.readBytes()
+        }
+    }.getOrNull()
 
     suspend fun addSongToPlaylist(playlistId: String, videoId: String): Boolean {
         if (!cookiesPresent) return false

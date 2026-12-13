@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.8
+- **Connected Button Group UI expansion**: Extended connected Button Group shapes to **Downloads**, **Download Queue** (action buttons and queued items), **Library Songs**, **Library Albums** grid, **Smart Mixes** (`Moods` and `Artists from your liked songs` pills), **Stats options** time period and sort pills, and **Edit playlist** Privacy & Comments pills with improved modal sheet contrast.
+- **Downloads UI polish**: Added circular (`CircleShape`) backgrounds to the download, download queue, and delete icons across the Downloads and Download Queue screens.
+- **Track 3-dot menu typography**: Updated track 3-dot menu item titles to bold (`SemiBold`) to match the playlist 3-dot menu.
+- **Playlist privacy & cover sync**: Fixed playlist privacy (`Private`, `Public`, `Unlisted`) parsing and pill updates when switching visibility, and implemented YouTube Music custom playlist cover upload (`playlist_custom_thumbnail` + `ACTION_SET_CUSTOM_THUMBNAIL`) so uploaded cover photos sync to YouTube Music.
+
 ## 3.7.7
 - **Connected Button Group UI**: Redesigned card, pill, and action groups across Home, Search, Library (playlists, Create menu, Import playlist, Smart mixes), Playlist actions, Track & Now Playing 3-dot menus, Queue, MeoJam (host/join & settings), Settings, Equalizer presets, Share sheets, and Listening Stats (highlights, Top artists 2–5, Top tracks 2–8, and Stats options).
 - **YouTube Music-style Browse detail pages**: Home mood chips (`Pop`, `Chill`, `Workout`, `Focus`, `Party`, `Energize`, `Romance`) and Search Browse cards/genres (`New releases`, `Charts`, `Moods & genres`, `Podcasts`) now open dedicated detail pages instead of text searches.

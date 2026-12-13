@@ -457,6 +457,29 @@ object YTMusicParser {
             part.contains("view", ignoreCase = true)
         }
 
+        val dropdownPrivacy = editHeader?.get("privacyDropdown")
+            ?.findAll("dropdownItemRenderer")
+            ?.firstOrNull { elem ->
+                elem.asObjectOrNull()?.get("isSelected")?.jsonPrimitive?.contentOrNull == "true"
+            }
+            ?.asObjectOrNull()
+            ?.get("label")
+            ?.readText()
+            ?.trim()
+            ?.uppercase()
+            ?.takeIf { it in setOf("PUBLIC", "UNLISTED", "PRIVATE") }
+
+        val subtitlePrivacy = rawMetaParts.firstOrNull { part ->
+            part.equals("PUBLIC", ignoreCase = true) ||
+                part.equals("UNLISTED", ignoreCase = true) ||
+                part.equals("PRIVATE", ignoreCase = true)
+        }?.uppercase()
+
+        val resolvedPrivacy = editHeader?.get("privacy")?.readText()?.trim()?.uppercase()
+            ?.takeIf { it in setOf("PUBLIC", "UNLISTED", "PRIVATE") }
+            ?: dropdownPrivacy
+            ?: subtitlePrivacy
+
         return DetailPage(
             id = playlistId,
             kind = MediaKind.PLAYLIST,
@@ -466,7 +489,7 @@ object YTMusicParser {
             description = description?.takeUnless(::isLikedMusicBoilerplate),
             tracks = tracks.map { it.copy(thumbnailUrl = it.thumbnailUrl ?: thumbnail) },
             owned = editableHeader != null,
-            privacy = editHeader?.get("privacy")?.readText()?.uppercase(),
+            privacy = resolvedPrivacy,
             comments = editHeader?.playlistCommentPolicy(),
             views = views,
         )

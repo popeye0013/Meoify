@@ -393,6 +393,7 @@ fun MeoifyApp(
                             description = edit.description,
                             privacy = edit.privacy,
                             comments = edit.comments,
+                            coverPath = edit.artworkUri,
                         )
                         snackbarHostState.showSnackbar(
                             if (ok) "Playlist updated" else "Couldn't update playlist",

@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.7.7" }) {
+        val combined = if (remote.any { it.version == "3.7.8" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_7_RELEASE) + remote
+            listOf(LOCAL_3_7_8_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,17 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_8_RELEASE = UpdateChecker.Release(
+    version = "3.7.8",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.8",
+    notes = listOf(
+        "Connected Button Group UI expansion: Extended connected Button Group shapes to Downloads, Download Queue (action buttons and queued items), Library Songs, Library Albums grid, Smart Mixes (Moods and Artists from your liked songs pills), Stats options time period and sort pills, and Edit playlist Privacy & Comments pills with improved modal sheet contrast.",
+        "Downloads UI polish: Added circular (CircleShape) backgrounds to the download, download queue, and delete icons across the Downloads and Download Queue screens.",
+        "Track 3-dot menu typography: Updated track 3-dot menu item titles to bold (SemiBold) to match the playlist 3-dot menu.",
+        "Playlist privacy & cover sync: Fixed playlist privacy (Private, Public, Unlisted) parsing and pill updates when switching visibility, and implemented YouTube Music custom playlist cover upload (playlist_custom_thumbnail + ACTION_SET_CUSTOM_THUMBNAIL) so uploaded cover photos sync to YouTube Music.",
+    ),
+)
 
 private val LOCAL_3_7_7_RELEASE = UpdateChecker.Release(
     version = "3.7.7",

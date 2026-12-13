@@ -408,6 +408,112 @@ class InnerTube(private val client: OkHttpClient) {
         root["status"]?.jsonPrimitive?.contentOrNull != "STATUS_FAILED"
     }.getOrDefault(false)
 
+    /**
+     * Uploads a custom cover image via YouTube Music's Scotty resumable upload
+     * endpoint and binds the resulting encrypted blob id to the playlist.
+     */
+    suspend fun setPlaylistCover(playlistId: String, imageBytes: ByteArray): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (imageBytes.isEmpty()) return@runCatching false
+                val version = clientVersion()
+                val startReq = Request.Builder()
+                    .url("https://music.youtube.com/playlist_image_upload/playlist_custom_thumbnail")
+                    .post(ByteArray(0).toRequestBody(null))
+                    .header("Origin", "https://music.youtube.com")
+                    .header("Referer", "https://music.youtube.com/")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("User-Agent", USER_AGENT)
+                    .header("X-Youtube-Client-Name", "67")
+                    .header("X-Youtube-Client-Version", version)
+                    .header("X-Goog-Upload-Command", "start")
+                    .header("X-Goog-Upload-Protocol", "resumable")
+                    .header("X-Goog-Upload-Header-Content-Length", imageBytes.size.toString())
+                    .header("X-Goog-Upload-Header-Content-Type", "image/jpeg")
+                    .header("X-Goog-Upload-Raw-Size", imageBytes.size.toString())
+                    .apply { authHeader()?.let { header("Authorization", it) } }
+                    .apply { if (cookies != null) header("X-Goog-AuthUser", "0") }
+                    .header("Cookie", cookies?.takeIf { it.isNotBlank() } ?: "SOCS=CAI")
+                    .apply { visitorData?.let { header("X-Goog-Visitor-Id", it) } }
+                    .build()
+
+                val rawUploadUrl = client.newCall(startReq).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        android.util.Log.w("InnerTube", "Cover upload start failed: ${resp.code}")
+                        return@runCatching false
+                    }
+                    resp.header("X-Goog-Upload-URL")
+                }?.takeIf { it.isNotBlank() } ?: run {
+                    android.util.Log.w("InnerTube", "Cover upload start missing X-Goog-Upload-URL")
+                    return@runCatching false
+                }
+                val uploadUrl = if (rawUploadUrl.startsWith("/")) {
+                    "https://music.youtube.com$rawUploadUrl"
+                } else {
+                    rawUploadUrl
+                }
+
+                val uploadReq = Request.Builder()
+                    .url(uploadUrl)
+                    .post(imageBytes.toRequestBody("image/jpeg".toMediaType()))
+                    .header("Origin", "https://music.youtube.com")
+                    .header("Referer", "https://music.youtube.com/")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("User-Agent", USER_AGENT)
+                    .header("X-Youtube-Client-Name", "67")
+                    .header("X-Youtube-Client-Version", version)
+                    .header("X-Goog-Upload-Command", "upload, finalize")
+                    .header("X-Goog-Upload-Offset", "0")
+                    .apply { authHeader()?.let { header("Authorization", it) } }
+                    .apply { if (cookies != null) header("X-Goog-AuthUser", "0") }
+                    .header("Cookie", cookies?.takeIf { it.isNotBlank() } ?: "SOCS=CAI")
+                    .apply { visitorData?.let { header("X-Goog-Visitor-Id", it) } }
+                    .build()
+
+                val blobId = client.newCall(uploadReq).execute().use { resp ->
+                    val rawText = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        android.util.Log.w("InnerTube", "Cover upload finalize failed: ${resp.code} $rawText")
+                        return@runCatching false
+                    }
+                    // Google Scotty endpoints often prefix JSON responses with )]}'
+                    val cleaned = rawText.trimStart().removePrefix(")]}'").trimStart()
+                    val obj = Json.parseToJsonElement(cleaned).jsonObject
+                    listOf(
+                        "encryptedBlobId",
+                        "playlistScottyEncryptedBlobId",
+                        "scottyEncryptedBlobId",
+                        "blobId",
+                    ).firstNotNullOfOrNull { key -> obj[key]?.jsonPrimitive?.contentOrNull }
+                }?.takeIf { it.isNotBlank() } ?: run {
+                    android.util.Log.w("InnerTube", "Cover upload finalize missing encryptedBlobId")
+                    return@runCatching false
+                }
+
+                val root = post(
+                    "browse/edit_playlist",
+                    buildJsonObject {
+                        put("playlistId", playlistId.removePrefix("VL"))
+                        putJsonArray("actions") {
+                            addJsonObject {
+                                put("action", "ACTION_SET_CUSTOM_THUMBNAIL")
+                                putJsonObject("addedCustomThumbnail") {
+                                    put("playlistScottyEncryptedBlobId", blobId)
+                                }
+                            }
+                        }
+                    },
+                )
+                val ok = root["status"]?.jsonPrimitive?.contentOrNull != "STATUS_FAILED"
+                if (!ok) {
+                    android.util.Log.w("InnerTube", "ACTION_SET_CUSTOM_THUMBNAIL failed: $root")
+                }
+                ok
+            }.onFailure { e ->
+                android.util.Log.w("InnerTube", "setPlaylistCover error", e)
+            }.getOrDefault(false)
+        }
+
     suspend fun addToPlaylist(playlistId: String, videoId: String): Boolean = runCatching {
         post(
             "browse/edit_playlist",

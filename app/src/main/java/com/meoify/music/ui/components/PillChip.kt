@@ -10,11 +10,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Pill filter chip matching the Search section's primary/surfaceContainerHigh pill style. */
+/** Pill filter chip matching the Search section's primary/surfaceContainerLow pill style. */
 @Composable
 fun PillChip(
     label: String,
@@ -22,6 +23,7 @@ fun PillChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(50),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
 ) {
     Surface(
@@ -30,7 +32,7 @@ fun PillChip(
         color = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor
         },
         modifier = modifier,
     ) {

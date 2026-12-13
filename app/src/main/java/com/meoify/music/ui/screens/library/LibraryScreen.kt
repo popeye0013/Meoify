@@ -651,6 +651,7 @@ fun LibraryScreen(
                         TrackCard(
                             track = track,
                             isCurrent = currentTrackId == track.id,
+                            shape = connectedVerticalItemShape(idx, filteredLiked.size),
                             onClick = {
                                 actions.playTracks(filteredLiked, idx, "Liked Songs")
                             },
@@ -696,12 +697,13 @@ fun LibraryScreen(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                         )
                     }
-                    items(albums.chunked(2)) { row ->
+                    val albumRows = albums.chunked(2)
+                    itemsIndexed(albumRows) { rowIdx, row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            row.forEach { album ->
+                            row.forEachIndexed { colIdx, album ->
                                 val originalArt by androidx.compose.runtime.produceState(
                                     initialValue = album.fallbackArt,
                                     key1 = album.id,
@@ -717,6 +719,14 @@ fun LibraryScreen(
                                         thumbnailUrl = originalArt,
                                     ),
                                     onClick = { actions.openAlbum(album.id) },
+                                    shape = connectedGridItemShape(
+                                        row = rowIdx,
+                                        col = colIdx,
+                                        rows = albumRows.size,
+                                        cols = 2,
+                                        outer = 20.dp,
+                                        inner = 6.dp,
+                                    ),
                                     modifier = Modifier.weight(1f),
                                     width = null,
                                 )
@@ -762,6 +772,7 @@ fun LibraryScreen(
                         TrackCard(
                             track = entry.track,
                             isCurrent = currentTrackId == entry.track.id,
+                            shape = connectedVerticalItemShape(idx, filteredDownloads.size),
                             onClick = {
                                 actions.playTracks(
                                     filteredDownloads.map { it.track },
@@ -1628,20 +1639,17 @@ private fun SmartMixChipRow(
     Column {
         Spacer(Modifier.height(10.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(options, key = { it }) { option ->
-                val isSelected = option in selected
-                FilterChip(
-                    selected = isSelected,
+            itemsIndexed(options, key = { _, it -> it }) { idx, option ->
+                com.meoify.music.ui.components.PillChip(
+                    label = option,
+                    selected = option in selected,
+                    shape = connectedHorizontalItemShape(idx, options.size, outer = 18.dp, inner = 6.dp),
                     onClick = { onToggle(option) },
-                    label = { Text(option, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = if (isSelected) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
