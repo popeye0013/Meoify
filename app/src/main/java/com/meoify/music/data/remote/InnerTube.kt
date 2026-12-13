@@ -338,6 +338,7 @@ class InnerTube(private val client: OkHttpClient) {
         description: String? = null,
         privacy: String? = null,
     ): Boolean = runCatching {
+        val bareId = playlistId.removePrefix("VL")
         val actions = buildJsonArray {
             if (title != null) {
                 addJsonObject {
@@ -362,11 +363,28 @@ class InnerTube(private val client: OkHttpClient) {
         val root = post(
             "browse/edit_playlist",
             buildJsonObject {
-                put("playlistId", playlistId.removePrefix("VL"))
+                put("playlistId", bareId)
                 put("actions", actions)
             },
         )
-        root["status"]?.jsonPrimitive?.contentOrNull != "STATUS_FAILED"
+        val ok = root["status"]?.jsonPrimitive?.contentOrNull != "STATUS_FAILED"
+        if (!ok && privacy != null) {
+            // Retry privacy on its own if combined edit was rejected.
+            val privacyRoot = post(
+                "browse/edit_playlist",
+                buildJsonObject {
+                    put("playlistId", bareId)
+                    putJsonArray("actions") {
+                        addJsonObject {
+                            put("action", "ACTION_SET_PLAYLIST_PRIVACY")
+                            put("playlistPrivacy", privacy.uppercase())
+                        }
+                    }
+                },
+            )
+            return@runCatching privacyRoot["status"]?.jsonPrimitive?.contentOrNull != "STATUS_FAILED"
+        }
+        ok
     }.getOrDefault(false)
 
     /**

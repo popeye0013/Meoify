@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -62,6 +63,7 @@ fun TrackCard(
     onSwipeRight: (() -> Unit)? = null,
     containerColor: Color? = null,
     horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    shape: Shape = RoundedCornerShape(18.dp),
 ) {
     if (onSwipeRight == null) {
         TrackCardBody(
@@ -74,6 +76,7 @@ fun TrackCard(
             showDuration = showDuration,
             containerColor = containerColor,
             horizontalPadding = horizontalPadding,
+            shape = shape,
         )
         return
     }
@@ -99,8 +102,8 @@ fun TrackCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 3.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .clip(shape)
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -133,6 +136,7 @@ fun TrackCard(
             showDuration = showDuration,
             containerColor = containerColor,
             horizontalPadding = horizontalPadding,
+            shape = shape,
         )
     }
 }
@@ -148,19 +152,21 @@ private fun TrackCardBody(
     showDuration: Boolean = true,
     containerColor: Color? = null,
     horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    shape: Shape = RoundedCornerShape(18.dp),
 ) {
     val cover = rememberTrackCover(track)
     val actions = LocalAppActions.current
+    val resolvedColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
     Surface(
         onClick = { if (isCurrent) actions.openPlayer() else onClick() },
-        shape = RoundedCornerShape(18.dp),
-        color = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = resolvedColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         border = null,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = 3.dp),
+            .padding(horizontal = horizontalPadding, vertical = 2.dp),
     ) {
         Row(
             modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),

@@ -251,6 +251,9 @@ fun MeoifyApp(
             openPlaylist = { id -> openDetail(Destination.Playlist(id)) },
             openLiked = { openDetail(Destination.Liked) },
             openLocalPlaylist = { id -> openDetail(Destination.LocalPlaylist(id)) },
+            openBrowse = { browseId, params, title, subtitle ->
+                openDetail(Destination.Browse(browseId, params, title, subtitle))
+            },
             openProfile = {
                 returnToSettingsFromDownloads = false
                 settingsOpen = true
@@ -379,6 +382,9 @@ fun MeoifyApp(
                 }
             },
             editPlaylist = { id, edit ->
+                if (edit.artworkUri != null) {
+                    container.library.setPlaylistCover(id, edit.artworkUri)
+                }
                 if (container.repository.signedIn && !id.startsWith("local_")) {
                     scope.launch {
                         val ok = container.ytLibrary.editPlaylist(
@@ -394,6 +400,9 @@ fun MeoifyApp(
                     }
                 } else {
                     container.library.renamePlaylist(id, edit.title)
+                    if (edit.artworkUri != null) {
+                        container.library.setPlaylistArtwork(id, edit.artworkUri)
+                    }
                     scope.launch { snackbarHostState.showSnackbar("Playlist updated") }
                 }
             },
@@ -441,7 +450,10 @@ fun MeoifyApp(
         LocalLibrary provides library,
         LocalDownloads provides container.downloadManager.downloads,
         LocalPlayerState provides playerState,
-        LocalYtPlaylists provides ytState.playlists,
+        LocalYtPlaylists provides ytState.playlists.map { card ->
+            val customCover = library.playlistCovers[card.id.removePrefix("VL")]
+            if (customCover != null) card.copy(thumbnailUrl = customCover) else card
+        },
         LocalYtLoading provides ytState.loading,
         LocalYtLikedCount provides ytState.likedCount,
         LocalSignedIn provides (settings.ytCookies != null),

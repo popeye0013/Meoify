@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.meoify.music.MeoifyApplication
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.model.UiState
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalLibrary
@@ -312,21 +313,33 @@ fun ListeningStatsScreen() {
                         val items = hs.value.filterNot { it.id == currentId }.take(10)
                         if (items.isNotEmpty()) {
                             item {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items.forEachIndexed { index, track ->
-                                        RecentPlayRow(
-                                            title = track.title,
-                                            artist = track.subtitle.ifBlank { track.artist.ifBlank { "Unknown artist" } },
-                                            artworkUrl = track.thumbnailUrl,
-                                            trailingLabel = if (track.durationMs > 0L) {
-                                                formatDuration(track.durationMs)
-                                            } else {
-                                                "YT Music"
-                                            },
-                                            onClick = {
-                                                actions.playTracks(items, index, "Recent listening activity")
-                                            },
+                                        val rowShape = connectedVerticalItemShape(
+                                            index = index,
+                                            count = items.size,
+                                            outer = 20.dp,
+                                            inner = 6.dp,
                                         )
+                                        Surface(
+                                            shape = rowShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            RecentPlayRow(
+                                                title = track.title,
+                                                artist = track.subtitle.ifBlank { track.artist.ifBlank { "Unknown artist" } },
+                                                artworkUrl = track.thumbnailUrl,
+                                                trailingLabel = if (track.durationMs > 0L) {
+                                                    formatDuration(track.durationMs)
+                                                } else {
+                                                    "YT Music"
+                                                },
+                                                onClick = {
+                                                    actions.playTracks(items, index, "Recent listening activity")
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -427,10 +440,20 @@ fun ListeningStatsScreen() {
                         TopArtistSpotlight(artist = state.topArtists.first())
                     }
                     if (state.topArtists.size > 1) {
+                        val restArtists = state.topArtists.drop(1)
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                state.topArtists.drop(1).forEachIndexed { index, artist ->
-                                    TopArtistRow(rank = index + 2, artist = artist)
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                restArtists.forEachIndexed { index, artist ->
+                                    TopArtistRow(
+                                        rank = index + 2,
+                                        artist = artist,
+                                        shape = connectedVerticalItemShape(
+                                            index = index,
+                                            count = restArtists.size,
+                                            outer = 20.dp,
+                                            inner = 6.dp,
+                                        ),
+                                    )
                                 }
                             }
                         }
@@ -444,24 +467,50 @@ fun ListeningStatsScreen() {
                             subtitle = "Tap any song to play it right away.",
                         )
                     }
+                    val firstTrackItem = state.topTracks.first()
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.topTracks.forEachIndexed { index, item ->
-                                val track = item.track
-                                TopTrackRow(
-                                    rank = index + 1,
-                                    track = item,
-                                    onClick = if (track != null && playableTopTracks.isNotEmpty()) {
-                                        {
-                                            val startIndex = playableTopTracks
-                                                .indexOfFirst { it.id == track.id }
-                                                .coerceAtLeast(0)
-                                            actions.playTracks(playableTopTracks, startIndex, "Top tracks")
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
+                        val firstTrack = firstTrackItem.track
+                        TopTrackSpotlight(
+                            track = firstTrackItem,
+                            onClick = if (firstTrack != null && playableTopTracks.isNotEmpty()) {
+                                {
+                                    val startIndex = playableTopTracks
+                                        .indexOfFirst { it.id == firstTrack.id }
+                                        .coerceAtLeast(0)
+                                    actions.playTracks(playableTopTracks, startIndex, "Top tracks")
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    if (state.topTracks.size > 1) {
+                        val restTracks = state.topTracks.drop(1)
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                restTracks.forEachIndexed { index, item ->
+                                    val track = item.track
+                                    TopTrackRow(
+                                        rank = index + 2,
+                                        track = item,
+                                        shape = connectedVerticalItemShape(
+                                            index = index,
+                                            count = restTracks.size,
+                                            outer = 20.dp,
+                                            inner = 6.dp,
+                                        ),
+                                        onClick = if (track != null && playableTopTracks.isNotEmpty()) {
+                                            {
+                                                val startIndex = playableTopTracks
+                                                    .indexOfFirst { it.id == track.id }
+                                                    .coerceAtLeast(0)
+                                                actions.playTracks(playableTopTracks, startIndex, "Top tracks")
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -550,14 +599,22 @@ fun ListeningStatsScreen() {
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    StatsRange.entries.forEach { range ->
-                        FilterChip(
+                    val ranges = StatsRange.entries
+                    ranges.forEachIndexed { idx, range ->
+                        com.meoify.music.ui.components.PillChip(
+                            label = range.label,
                             selected = selectedRange == range,
+                            shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                idx,
+                                ranges.size,
+                                outer = 18.dp,
+                                inner = 6.dp,
+                            ),
                             onClick = { app.container.settings.setStatsRange(range.name) },
-                            label = { Text(range.label) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         )
                     }
                 }
@@ -567,46 +624,61 @@ fun ListeningStatsScreen() {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatsSort.entries.forEach { sort ->
-                        FilterChip(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val sorts = StatsSort.entries
+                    sorts.forEachIndexed { idx, sort ->
+                        com.meoify.music.ui.components.PillChip(
+                            label = sort.label,
                             selected = selectedSort == sort,
+                            shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                idx,
+                                sorts.size,
+                                outer = 18.dp,
+                                inner = 6.dp,
+                            ),
                             onClick = { selectedSort = sort },
-                            label = { Text(sort.label) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                         )
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                StatsOptionToggle(
-                    title = "Show 7-day activity",
-                    subtitle = "Display the daily listening bar chart",
-                    checked = showWeekActivity,
-                    onCheckedChange = { showWeekActivity = it },
-                )
-                StatsOptionToggle(
-                    title = "Show listening rhythm",
-                    subtitle = "Break down plays by time of day",
-                    checked = showRhythm,
-                    onCheckedChange = { showRhythm = it },
-                )
-                StatsOptionToggle(
-                    title = "Show top albums",
-                    subtitle = "Include top albums carousel",
-                    checked = showTopAlbums,
-                    onCheckedChange = { showTopAlbums = it },
-                )
-                if (!signedIn) {
+                val toggleCount = if (!signedIn) 4 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     StatsOptionToggle(
-                        title = "Show recent activity",
-                        subtitle = "List your latest plays on this device",
-                        checked = showRecentPlays,
-                        onCheckedChange = { showRecentPlays = it },
+                        title = "Show 7-day activity",
+                        subtitle = "Display the daily listening bar chart",
+                        checked = showWeekActivity,
+                        shape = connectedVerticalItemShape(0, toggleCount, outer = 20.dp, inner = 6.dp),
+                        onCheckedChange = { showWeekActivity = it },
                     )
+                    StatsOptionToggle(
+                        title = "Show listening rhythm",
+                        subtitle = "Break down plays by time of day",
+                        checked = showRhythm,
+                        shape = connectedVerticalItemShape(1, toggleCount, outer = 20.dp, inner = 6.dp),
+                        onCheckedChange = { showRhythm = it },
+                    )
+                    StatsOptionToggle(
+                        title = "Show top albums",
+                        subtitle = "Include top albums carousel",
+                        checked = showTopAlbums,
+                        shape = connectedVerticalItemShape(2, toggleCount, outer = 20.dp, inner = 6.dp),
+                        onCheckedChange = { showTopAlbums = it },
+                    )
+                    if (!signedIn) {
+                        StatsOptionToggle(
+                            title = "Show recent activity",
+                            subtitle = "List your latest plays on this device",
+                            checked = showRecentPlays,
+                            shape = connectedVerticalItemShape(3, toggleCount, outer = 20.dp, inner = 6.dp),
+                            onCheckedChange = { showRecentPlays = it },
+                        )
+                    }
                 }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                 if (signedIn) {
                     StatsOptionAction(
@@ -659,25 +731,32 @@ private fun StatsOptionToggle(
     title: String,
     subtitle: String,
     checked: Boolean,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = { onCheckedChange(!checked) },
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

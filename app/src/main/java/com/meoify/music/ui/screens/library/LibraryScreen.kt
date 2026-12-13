@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,6 +96,9 @@ import com.meoify.music.ui.components.SectionHeader
 import com.meoify.music.ui.components.ShimmerBox
 import com.meoify.music.ui.components.TrackCard
 import com.meoify.music.ui.components.TrackRow
+import com.meoify.music.ui.components.connectedGridItemShape
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalDownloads
@@ -327,9 +332,9 @@ fun LibraryScreen(
                 }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(visibleFilters, key = { it.name }) { f ->
+                    itemsIndexed(visibleFilters, key = { _, it -> it.name }) { idx, f ->
                         com.meoify.music.ui.components.PillChip(
                             label = when (f) {
                                 LibraryFilter.Playlists -> "Playlists"
@@ -338,6 +343,12 @@ fun LibraryScreen(
                                 LibraryFilter.Downloads -> "Downloads"
                             },
                             selected = filter == f,
+                            shape = connectedHorizontalItemShape(
+                                index = idx,
+                                count = visibleFilters.size,
+                                outer = 20.dp,
+                                inner = 6.dp,
+                            ),
                             onClick = { filterName = f.name },
                         )
                     }
@@ -499,33 +510,39 @@ fun LibraryScreen(
                             )
                         }
 
-                        gridView -> items(
-                            items = filteredPlaylists.chunked(2).toList(),
-                            key = { row -> "yt_" + row.joinToString("|") { it.id } },
-                        ) { row ->
-                            PlaylistGridRow(
-                                row = row,
-                                selectedIds = selectedPlaylistIds,
-                                downloadedIds = downloadedPlaylistIds,
-                                onOpen = { card ->
-                                    if (selectedPlaylistIds.isNotEmpty()) {
+                        gridView -> run {
+                            val playlistRows = filteredPlaylists.chunked(2)
+                            itemsIndexed(
+                                items = playlistRows,
+                                key = { _, row -> "yt_" + row.joinToString("|") { it.id } },
+                            ) { rowIdx, row ->
+                                PlaylistGridRow(
+                                    row = row,
+                                    rowIdx = rowIdx,
+                                    totalRows = playlistRows.size,
+                                    selectedIds = selectedPlaylistIds,
+                                    downloadedIds = downloadedPlaylistIds,
+                                    onOpen = { card ->
+                                        if (selectedPlaylistIds.isNotEmpty()) {
+                                            togglePlaylistSelection(card.id)
+                                        } else {
+                                            actions.openPlaylist(card.id)
+                                        }
+                                    },
+                                    onLongPress = { card ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         togglePlaylistSelection(card.id)
-                                    } else {
-                                        actions.openPlaylist(card.id)
-                                    }
-                                },
-                                onLongPress = { card ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    togglePlaylistSelection(card.id)
-                                },
-                            )
+                                    },
+                                )
+                            }
                         }
 
-                        else -> items(filteredPlaylists, key = { it.id }) { card ->
+                        else -> itemsIndexed(filteredPlaylists, key = { _, it -> it.id }) { idx, card ->
                             PlaylistListCard(
                                 card = card,
                                 selected = card.id in selectedPlaylistIds,
                                 downloaded = card.id in downloadedPlaylistIds,
+                                shape = connectedVerticalItemShape(idx, filteredPlaylists.size, outer = 18.dp, inner = 6.dp),
                                 onClick = {
                                     if (selectedPlaylistIds.isNotEmpty()) {
                                         togglePlaylistSelection(card.id)
@@ -555,10 +572,11 @@ fun LibraryScreen(
                             )
                         }
                     } else if (gridView) {
-                        items(
-                            items = sortedLocalPlaylists.chunked(2).toList(),
-                            key = { row -> "local_" + row.joinToString("|") { it.id } },
-                        ) { row ->
+                        val localRows = sortedLocalPlaylists.chunked(2)
+                        itemsIndexed(
+                            items = localRows,
+                            key = { _, row -> "local_" + row.joinToString("|") { it.id } },
+                        ) { rowIdx, row ->
                             PlaylistGridRow(
                                 row = row.map { playlist ->
                                     MediaCardModel(
@@ -573,6 +591,8 @@ fun LibraryScreen(
                                         thumbnailUrl = playlist.artworkUrl,
                                     )
                                 },
+                                rowIdx = rowIdx,
+                                totalRows = localRows.size,
                                 selectedIds = selectedPlaylistIds,
                                 downloadedIds = downloadedPlaylistIds,
                                 onOpen = { card ->
@@ -589,11 +609,12 @@ fun LibraryScreen(
                             )
                         }
                     } else {
-                        items(sortedLocalPlaylists, key = { it.id }) { playlist ->
+                        itemsIndexed(sortedLocalPlaylists, key = { _, it -> it.id }) { idx, playlist ->
                             PlaylistListCard(
                                 card = playlist.toCard(),
                                 selected = playlist.id in selectedPlaylistIds,
                                 downloaded = playlist.id in downloadedPlaylistIds,
+                                shape = connectedVerticalItemShape(idx, sortedLocalPlaylists.size, outer = 18.dp, inner = 6.dp),
                                 onClick = {
                                     if (selectedPlaylistIds.isNotEmpty()) {
                                         togglePlaylistSelection(playlist.id)
@@ -812,33 +833,43 @@ fun LibraryScreen(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
-                LibraryCreateOption(
-                    icon = Icons.Filled.PlaylistAdd,
-                    title = "Create playlist",
-                    description = "Create a playlist with songs or episodes.",
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    showCreateMenu = false
-                    onShowCreatePlaylist(true)
-                }
-                LibraryCreateOption(
-                    icon = Icons.Filled.LibraryMusic,
-                    title = "Import playlist",
-                    description = "Import from Spotify, Apple Music, YouTube, Deezer, Tidal, Amazon or files.",
-                ) {
-                    showCreateMenu = false
-                    showImportSourceSheet = true
-                }
-                LibraryCreateOption(
-                    icon = Icons.Filled.AutoAwesome,
-                    title = "Smart mixes",
-                    description = "Generate mood and genre mixes from your liked songs.",
-                ) {
-                    showCreateMenu = false
-                    selectedMoods = moodOptions.toSet()
-                    selectedArtists = likedArtists.toSet()
-                    smartMixMoods = false
-                    smartMixArtists = false
-                    showSmartMixPrompt = true
+                    LibraryCreateOption(
+                        icon = Icons.Filled.PlaylistAdd,
+                        title = "Create playlist",
+                        description = "Create a playlist with songs or episodes.",
+                        shape = connectedVerticalItemShape(0, 3, outer = 20.dp, inner = 6.dp),
+                    ) {
+                        showCreateMenu = false
+                        onShowCreatePlaylist(true)
+                    }
+                    LibraryCreateOption(
+                        icon = Icons.Filled.LibraryMusic,
+                        title = "Import playlist",
+                        description = "Import from Spotify, Apple Music, YouTube, Deezer, Tidal, Amazon or files.",
+                        shape = connectedVerticalItemShape(1, 3, outer = 20.dp, inner = 6.dp),
+                    ) {
+                        showCreateMenu = false
+                        showImportSourceSheet = true
+                    }
+                    LibraryCreateOption(
+                        icon = Icons.Filled.AutoAwesome,
+                        title = "Smart mixes",
+                        description = "Generate mood and genre mixes from your liked songs.",
+                        shape = connectedVerticalItemShape(2, 3, outer = 20.dp, inner = 6.dp),
+                    ) {
+                        showCreateMenu = false
+                        selectedMoods = moodOptions.toSet()
+                        selectedArtists = likedArtists.toSet()
+                        smartMixMoods = false
+                        smartMixArtists = false
+                        showSmartMixPrompt = true
+                    }
                 }
             }
         }
@@ -961,32 +992,32 @@ fun LibraryScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text("Generate", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        com.meoify.music.ui.components.PillChip(
+                            label = "Mood mixes",
                             selected = smartMixMoods,
+                            shape = connectedHorizontalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
                             onClick = {
                                 smartMixMoods = !smartMixMoods
                                 if (smartMixMoods) smartMixArtists = false
                             },
-                            label = { Text("Mood mixes") },
-                            leadingIcon = if (smartMixMoods) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else {
-                                null
-                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
-                        FilterChip(
+                        com.meoify.music.ui.components.PillChip(
+                            label = "Artist mixes",
                             selected = smartMixArtists,
+                            shape = connectedHorizontalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
                             onClick = {
                                 smartMixArtists = !smartMixArtists
                                 if (smartMixArtists) smartMixMoods = false
                             },
-                            label = { Text("Artist mixes") },
-                            leadingIcon = if (smartMixArtists) {
-                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            } else {
-                                null
-                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
                     if (!smartMixMoods && !smartMixArtists) {
@@ -1137,6 +1168,10 @@ fun LibraryScreen(
                     color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                 ImportSource.entries.forEachIndexed { idx, source ->
                     val (bg, tint) = when (idx % 4) {
                         0 -> scheme.primaryContainer to scheme.onPrimaryContainer
@@ -1154,7 +1189,7 @@ fun LibraryScreen(
                             showImportSourceSheet = false
                             showImportDialog = true
                         },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = connectedVerticalItemShape(idx, ImportSource.entries.size, outer = 20.dp, inner = 6.dp),
                         color = scheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -1193,6 +1228,7 @@ fun LibraryScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -1617,15 +1653,21 @@ private fun LibraryCreateOption(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     description: String,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
@@ -1648,6 +1690,7 @@ private fun LibraryCreateOption(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
         }
     }
 }
@@ -1744,6 +1787,8 @@ private fun songCount(subtitle: String?): Int =
 @Composable
 private fun PlaylistGridRow(
     row: List<MediaCardModel>,
+    rowIdx: Int = 0,
+    totalRows: Int = 1,
     selectedIds: Set<String> = emptySet(),
     downloadedIds: Set<String> = emptySet(),
     onOpen: (MediaCardModel) -> Unit,
@@ -1752,16 +1797,24 @@ private fun PlaylistGridRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        row.forEach { card ->
+        row.forEachIndexed { colIdx, card ->
             MediaCard(
                 card = card,
                 onClick = { onOpen(card) },
                 onLongClick = { onLongPress(card) },
                 selected = card.id in selectedIds,
                 downloaded = card.id in downloadedIds,
+                shape = connectedGridItemShape(
+                    row = rowIdx,
+                    col = colIdx,
+                    rows = totalRows,
+                    cols = 2,
+                    outer = 20.dp,
+                    inner = 6.dp,
+                ),
                 modifier = Modifier.weight(1f),
                 width = null,
             )

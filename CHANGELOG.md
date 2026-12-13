@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.7
+- **Connected Button Group UI**: Redesigned card, pill, and action groups across Home, Search, Library (playlists, Create menu, Import playlist, Smart mixes), Playlist actions, Track & Now Playing 3-dot menus, Queue, MeoJam (host/join & settings), Settings, Equalizer presets, Share sheets, and Listening Stats (highlights, Top artists 2–5, Top tracks 2–8, and Stats options).
+- **YouTube Music-style Browse detail pages**: Home mood chips (`Pop`, `Chill`, `Workout`, `Focus`, `Party`, `Energize`, `Romance`) and Search Browse cards/genres (`New releases`, `Charts`, `Moods & genres`, `Podcasts`) now open dedicated detail pages instead of text searches.
+- **Your favourite artists** resolution from your listening history, deduplicated songs and playlists across shelves, and added new YouTube Music-style shelves (`Charts & top playlists`, `Forgotten favourites`, `Chill & unwind`, `Energize`, `Focus & study`, `Party & dance`, `Recommended albums`).
+- **Playlist improvements**: Removed the bullet-separated metadata row under playlist titles, added **Views** to the playlist metadata pills, updated the playlist 3-dot menu subtitle to reflect live track count/duration/views/privacy, fixed playlist privacy & comment policy updates, and added a **Change cover** photo picker that syncs across local and YouTube Music playlists.
+- **Stats & Now Playing polish**: Added a `#1 TOP TRACK` spotlight card matching `#1 TOP ARTIST`, and cleaned up the Now Playing 3-dot menu by removing icon card backgrounds and the divider line.
+- **Swipe haptics & UPI fix**: Added haptic feedback to mini player swipe-up, Now Playing swipe-to-dismiss/skip, and tab pager swipes; fixed Google Pay UPI donations by using standard P2P intent parameters.
+- **120Hz & faster startup**: Applied the highest supported display refresh rate immediately on launch and resume, pre-warmed the Home feed during startup, and persisted Coil's artwork disk cache across launches.
+
 ## 3.7.6
 - **Full playlist imports & cover artwork**: Updated Spotify, YouTube Music, Apple Music, Deezer, Tidal, Amazon Music, and File/Text (CSV, TSV, M3U, M3U8, JSON) importers to load all tracks beyond 100 songs, import original playlist cover photos, and show an accurate redesigned Analyze preview card in Library.
 - **Offline Home modal**: Added a Material 3 Expressive offline popup over the preloaded Home screen featuring an animated cable-chewing cat illustration, **Play Offline Songs**, and **Retry Connection**.

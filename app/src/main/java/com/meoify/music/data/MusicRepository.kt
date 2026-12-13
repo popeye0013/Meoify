@@ -2,6 +2,7 @@ package com.meoify.music.data
 
 import com.meoify.music.data.local.LibraryStore
 import com.meoify.music.data.model.DetailPage
+import com.meoify.music.data.model.DetailSection
 import com.meoify.music.data.model.HomeFeed
 import com.meoify.music.data.model.HomeShelf
 import com.meoify.music.data.model.ImportedPlaylist
@@ -158,6 +159,7 @@ class MusicRepository(
             quickPicks = base.quickPicks,
             community = base.communityPlaylists,
             chartTracks = chartTracks,
+            chartPlaylists = base.chartPlaylists,
             artists = base.topArtists,
             existing = base.shelves,
         )
@@ -178,23 +180,45 @@ class MusicRepository(
         quickPicks: List<Track>,
         community: List<MediaCard>,
         chartTracks: List<Track>,
+        chartPlaylists: List<MediaCard>,
         artists: List<MediaCard>,
         existing: List<HomeShelf>,
     ): List<HomeShelf> = supervisorScope {
         val seeds = (recent + liked).distinctBy { it.id }
         val primary = seeds.firstOrNull() ?: quickPicks.firstOrNull()
-        val hits = if (chartTracks.isNotEmpty()) {
-            chartTracks.take(10)
-        } else {
-            runCatching { search("today's biggest hits", SearchFilter.SONGS) }
-                .getOrNull()?.tracks.orEmpty().take(10)
+        val secondary = seeds.getOrNull(1) ?: quickPicks.getOrNull(1) ?: primary
+        val hits = runCatching { search("today's biggest hits", SearchFilter.SONGS) }
+            .getOrNull()?.tracks.orEmpty().ifEmpty { chartTracks }.take(12)
+
+        // Derive favourite artist names from listening history / likes, falling back to quick picks.
+        val favouriteArtistNames = (recent + liked)
+            .ifEmpty { quickPicks }
+            .flatMap { track ->
+                track.artist.split(",", "&", "feat.", "ft.", "·")
+                    .map { it.trim() }
+                    .filter { it.length >= 2 && !it.equals("Various Artists", ignoreCase = true) }
+            }
+            .groupingBy { it.lowercase() }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .map { it.key }
+            .take(8)
+
+        val resolvedFavArtists = async {
+            favouriteArtistNames.map { name ->
+                async {
+                    runCatching { search(name, SearchFilter.ARTISTS) }
+                        .getOrNull()?.artists?.firstOrNull()
+                }
+            }.mapNotNull { it.await() }
         }
 
         val because = async {
-            primary?.let { runCatching { relatedTracks(it) }.getOrDefault(emptyList()) }.orEmpty().take(10)
+            primary?.let { runCatching { relatedTracks(it) }.getOrDefault(emptyList()) }.orEmpty().take(16)
         }
         val more = async {
-            primary?.let { runCatching { radioQueue(it) }.getOrDefault(emptyList()) }.orEmpty().take(10)
+            secondary?.let { runCatching { radioQueue(it) }.getOrDefault(emptyList()) }.orEmpty().take(16)
         }
         val mixes = async {
             community.filter { it.kind == MediaKind.MIX }.ifEmpty {
@@ -214,8 +238,41 @@ class MusicRepository(
             runCatching { search("best of artists", SearchFilter.PLAYLISTS) }
                 .getOrNull()?.playlists.orEmpty().take(12)
         }
+        val chillPlaylists = async {
+            runCatching { search("chill vibes playlist", SearchFilter.PLAYLISTS) }
+                .getOrNull()?.playlists.orEmpty().take(12)
+        }
+        val energizePlaylists = async {
+            runCatching { search("workout energize playlist", SearchFilter.PLAYLISTS) }
+                .getOrNull()?.playlists.orEmpty().take(12)
+        }
+        val focusPlaylists = async {
+            runCatching { search("focus study instrumental playlist", SearchFilter.PLAYLISTS) }
+                .getOrNull()?.playlists.orEmpty().take(12)
+        }
+        val partyPlaylists = async {
+            runCatching { search("party dance hits playlist", SearchFilter.PLAYLISTS) }
+                .getOrNull()?.playlists.orEmpty().take(12)
+        }
+        val recommendedAlbums = async {
+            runCatching { search("top albums", SearchFilter.ALBUMS) }
+                .getOrNull()?.albums.orEmpty().take(12)
+        }
+        val forgotten = (liked + recent).distinctBy { it.id }.drop(4).shuffled().take(10)
+            .ifEmpty {
+                runCatching { search("classic hits", SearchFilter.SONGS) }
+                    .getOrNull()?.tracks.orEmpty().take(10)
+            }
+
+        val combinedArtists = (resolvedFavArtists.await() + artists)
+            .distinctBy { it.id }
+            .filter { it.id.startsWith("UC") || it.kind == MediaKind.ARTIST }
+            .take(12)
 
         val alreadyShown = existing.map { it.title.trim().lowercase() }.toSet()
+        val usedTrackIds = (quickPicks.take(16).map { it.id } + existing.flatMap { s -> s.tracks.map { it.id } })
+            .toMutableSet()
+        val usedCardIds = existing.flatMap { s -> s.items.map { it.id } }.toMutableSet()
         buildList {
             fun addShelf(
                 title: String,
@@ -224,8 +281,12 @@ class MusicRepository(
                 items: List<MediaCard> = emptyList(),
             ) {
                 if (title.lowercase() in alreadyShown) return
-                if (tracks.isNotEmpty() || items.isNotEmpty()) {
-                    add(HomeShelf(title, subtitle, tracks, items))
+                val uniqueTracks = tracks.distinctBy { it.id }.filter { it.id !in usedTrackIds }.take(10)
+                val uniqueItems = items.distinctBy { it.id }.filter { it.id !in usedCardIds }.take(12)
+                if (uniqueTracks.isNotEmpty() || uniqueItems.isNotEmpty()) {
+                    usedTrackIds.addAll(uniqueTracks.map { it.id })
+                    usedCardIds.addAll(uniqueItems.map { it.id })
+                    add(HomeShelf(title, subtitle, uniqueTracks, uniqueItems))
                 }
             }
 
@@ -237,15 +298,143 @@ class MusicRepository(
             addShelf("Your top mixes", items = mixes.await())
             addShelf("More of what you like", tracks = more.await())
             addShelf("Today's biggest hits", tracks = hits)
+            addShelf("Charts & top playlists", "What's topping the charts", items = chartPlaylists.take(12))
             addShelf(
                 "Made for you",
                 items = community.filter { it.kind == MediaKind.PLAYLIST || it.kind == MediaKind.MIX }.take(12),
             )
+            addShelf("Forgotten favourites", "Songs you haven't played in a while", tracks = forgotten)
+            addShelf("Chill & unwind", "Laid-back playlists for any moment", items = chillPlaylists.await())
+            addShelf("Energize", "Upbeat mixes to keep you moving", items = energizePlaylists.await())
+            addShelf("Focus & study", "Deep concentration & instrumental", items = focusPlaylists.await())
+            addShelf("Party & dance", "Turn up the volume", items = partyPlaylists.await())
             addShelf("Popular radio", items = radio.await())
+            addShelf("Recommended albums", "Albums you might love", items = recommendedAlbums.await())
             addShelf("Throwback", tracks = throwback.await())
             addShelf("Best of artists", items = bestArtists.await())
-            addShelf("Your favourite artists", items = artists.take(12))
+            addShelf("Your favourite artists", "Artists you listen to", items = combinedArtists)
         }
+    }
+
+    /**
+     * Loads a YouTube Music browse page (New releases, Charts, Moods & genres,
+     * Podcasts, or a mood/genre category) as a rich [DetailPage] with sections
+     * and playable tracks instead of falling back to text search.
+     */
+    suspend fun browsePage(
+        browseId: String,
+        params: String?,
+        title: String,
+        subtitle: String? = null,
+    ): DetailPage = coroutineScope {
+        if (browseId.startsWith("mood:")) {
+            val moodName = browseId.removePrefix("mood:").ifBlank { title }
+            // First try matching a real YouTube Music Moods & Genres category.
+            val moodRoot = runCatching { innerTube.browse("FEmusic_moods_and_genres") }.getOrNull()
+            val matchedCategory = moodRoot
+                ?.let { YTMusicParser.parseBrowseMoodCategories(it) }
+                ?.firstOrNull { it.title.equals(moodName, ignoreCase = true) }
+            if (matchedCategory != null) {
+                val catPage = runCatching {
+                    browsePage(
+                        browseId = matchedCategory.id,
+                        params = matchedCategory.browseParams,
+                        title = matchedCategory.title,
+                        subtitle = subtitle ?: "Moods & genres",
+                    )
+                }.getOrNull()
+                if (catPage != null && (catPage.tracks.isNotEmpty() || catPage.sections.isNotEmpty())) {
+                    return@coroutineScope catPage
+                }
+            }
+
+            // Fallback: build a rich YouTube Music-style mood/genre detail page.
+            val songsDeferred = async {
+                runCatching { search("$moodName music", SearchFilter.SONGS) }.getOrNull()?.tracks.orEmpty().take(15)
+            }
+            val playlistsDeferred = async {
+                runCatching { search("$moodName playlist", SearchFilter.PLAYLISTS) }.getOrNull()?.playlists.orEmpty().take(14)
+            }
+            val albumsDeferred = async {
+                runCatching { search("$moodName albums", SearchFilter.ALBUMS) }.getOrNull()?.albums.orEmpty().take(12)
+            }
+            val tracks = songsDeferred.await()
+            val playlists = playlistsDeferred.await()
+            val albums = albumsDeferred.await()
+            val sections = buildList {
+                if (playlists.isNotEmpty()) add(DetailSection("$title playlists", items = playlists))
+                if (albums.isNotEmpty()) add(DetailSection("$title albums", items = albums))
+            }
+            return@coroutineScope DetailPage(
+                id = browseId,
+                kind = MediaKind.BROWSE,
+                title = title,
+                subtitle = subtitle ?: "Moods & genres",
+                thumbnailUrl = tracks.firstOrNull()?.thumbnailUrl ?: playlists.firstOrNull()?.thumbnailUrl,
+                tracks = tracks,
+                sections = sections,
+            )
+        }
+
+        val root = runCatching { innerTube.browse(browseId, params) }.getOrNull()
+        val shelves = root?.let { YTMusicParser.parseHomeShelves(it) }.orEmpty()
+        var tracks = root?.let { YTMusicParser.parseTracks(it) }.orEmpty().distinctBy { it.id }
+        val newReleases = if (browseId == "FEmusic_new_releases" && root != null) {
+            YTMusicParser.parseNewReleases(root)
+        } else emptyList()
+        val charts = if (browseId == "FEmusic_charts" && root != null) {
+            YTMusicParser.parseCharts(root)
+        } else null
+        val moodCategories = if (browseId == "FEmusic_moods_and_genres" && root != null) {
+            YTMusicParser.parseBrowseMoodCategories(root)
+        } else emptyList()
+
+        val sections = mutableListOf<DetailSection>()
+        if (moodCategories.isNotEmpty()) {
+            sections += DetailSection("Browse categories", items = moodCategories)
+        }
+        if (newReleases.isNotEmpty()) {
+            sections += DetailSection("New albums & singles", items = newReleases)
+        }
+        if (charts != null) {
+            if (charts.second.isNotEmpty()) sections += DetailSection("Top chart playlists", items = charts.second)
+            if (charts.first.isNotEmpty()) sections += DetailSection("Top artists", items = charts.first)
+        }
+        shelves.forEach { shelf ->
+            if (shelf.items.isNotEmpty() || shelf.tracks.isNotEmpty()) {
+                sections += DetailSection(
+                    title = shelf.title,
+                    items = shelf.items,
+                    tracks = shelf.tracks,
+                )
+                if (tracks.isEmpty() && shelf.tracks.isNotEmpty()) {
+                    tracks = shelf.tracks
+                }
+            }
+        }
+
+        // If Podcasts endpoint returns empty on this account/region, populate with podcast shows & episodes.
+        if (browseId == "FEmusic_podcasts" && tracks.isEmpty() && sections.isEmpty()) {
+            val podPlaylists = runCatching { search("popular podcasts", SearchFilter.PLAYLISTS) }
+                .getOrNull()?.playlists.orEmpty().take(15)
+            val podTracks = runCatching { search("podcast episode", SearchFilter.SONGS) }
+                .getOrNull()?.tracks.orEmpty().take(15)
+            if (podPlaylists.isNotEmpty()) sections += DetailSection("Popular podcasts", items = podPlaylists)
+            tracks = podTracks
+        }
+
+        val thumb = tracks.firstOrNull()?.thumbnailUrl
+            ?: sections.firstNotNullOfOrNull { s -> s.items.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl }
+
+        DetailPage(
+            id = browseId,
+            kind = MediaKind.BROWSE,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = thumb,
+            tracks = tracks,
+            sections = sections,
+        )
     }
 
     suspend fun search(query: String, filter: SearchFilter): SearchResults {
@@ -1006,10 +1195,17 @@ class MusicRepository(
         val saved = runCatching {
             innerTube.editPlaylist(playlistId, title, description, privacy)
         }.getOrDefault(false)
-        if (saved && comments != null) {
-            runCatching { innerTube.setPlaylistComments(playlistId, comments) }
+        val commentsSaved = if (comments != null) {
+            runCatching { innerTube.setPlaylistComments(playlistId, comments) }.getOrDefault(false)
+        } else {
+            false
         }
-        return saved
+        if (saved || commentsSaved) {
+            val bareId = playlistId.removePrefix("VL")
+            pageCache.remove("playlist" to bareId)
+            pageCache.remove("playlist" to "VL$bareId")
+        }
+        return saved || commentsSaved
     }
 
     suspend fun addSongToPlaylist(playlistId: String, videoId: String): Boolean {

@@ -17,6 +17,12 @@ sealed class Destination(val key: String) {
     data class Artist(val id: String) : Destination("artist:$id")
     data object Liked : Destination("liked")
     data class LocalPlaylist(val id: String) : Destination("local:$id")
+    data class Browse(
+        val browseId: String,
+        val params: String? = null,
+        val title: String,
+        val subtitle: String? = null,
+    ) : Destination("browse:$browseId:${params.orEmpty()}:$title")
     data object Downloads : Destination("downloads")
     data object DownloadQueue : Destination("download_queue")
     data object Equalizer : Destination("equalizer")
@@ -56,6 +62,7 @@ data class AppActions(
     val openPlaylist: (String) -> Unit,
     val openLiked: () -> Unit,
     val openLocalPlaylist: (String) -> Unit,
+    val openBrowse: (String, String?, String, String?) -> Unit,
     val openProfile: () -> Unit,
     val openLibrary: () -> Unit,
     val openSettings: () -> Unit,

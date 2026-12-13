@@ -86,6 +86,7 @@ import com.meoify.music.playback.EqualizerState
 import com.meoify.music.playback.OutputDeviceProfile
 import com.meoify.music.playback.RoomAcoustics
 import com.meoify.music.playback.SoundMode
+import com.meoify.music.ui.components.connectedHorizontalItemShape
 import com.meoify.music.ui.navigation.LocalPlayerState
 import kotlin.math.roundToInt
 
@@ -217,16 +218,18 @@ fun EqualizerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    SoundMode.entries.forEach { mode ->
+                    val modes = SoundMode.entries
+                    modes.forEachIndexed { idx, mode ->
                         val selected = eqState.soundMode == mode
+                        val chipShape = connectedHorizontalItemShape(idx, modes.size, outer = 20.dp, inner = 6.dp)
                         Surface(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 engine.selectSoundMode(mode)
                             },
-                            shape = RoundedCornerShape(if (selected) 14.dp else 999.dp),
+                            shape = chipShape,
                             color = if (selected) scheme.primary else scheme.surfaceContainerHigh,
                         ) {
                             Text(
@@ -242,8 +245,9 @@ fun EqualizerScreen(
             }
 
             // 3. Multi-Band Equalizer + Bezier Curve + Live Reactive Spectrum Visualizer
+            val eqCardShape = RoundedCornerShape(28.dp)
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = eqCardShape,
                 color = scheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {

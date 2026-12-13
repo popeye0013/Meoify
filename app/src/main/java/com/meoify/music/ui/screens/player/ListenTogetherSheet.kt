@@ -96,6 +96,8 @@ import com.meoify.music.playback.SessionPeer
 import com.meoify.music.playback.SessionState
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.ProfileAvatar
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.components.rememberTrackCover
 import com.meoify.music.ui.navigation.LocalPlayerState
 import java.io.File
@@ -208,85 +210,101 @@ fun ListenTogetherSheet(
             onDismissRequest = { showMeoJamSettings = false },
             title = { Text("MeoJam settings", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(
+                        shape = connectedVerticalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Chat,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Chat bubble",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = "Show floating chat bubble on screen",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = session.chatBubbleEnabled,
-                            onCheckedChange = { listenTogether.setChatBubbleEnabled(it) },
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = if (session.isHost) {
-                                    "Choose whether guests can change tracks or pause"
-                                } else if (session.hostControlsOnly) {
-                                    "Only the host can change tracks right now"
-                                } else {
-                                    "Anyone in the room can queue & control playback"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (session.isHost) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Chat bubble",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Show floating chat bubble on screen",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Switch(
-                                checked = session.hostControlsOnly,
-                                onCheckedChange = { listenTogether.setHostControlsOnly(it) },
+                                checked = session.chatBubbleEnabled,
+                                onCheckedChange = { listenTogether.setChatBubbleEnabled(it) },
                             )
+                        }
+                    }
+                    Surface(
+                        shape = connectedVerticalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (session.isHost) {
+                                        "Choose whether guests can change tracks or pause"
+                                    } else if (session.hostControlsOnly) {
+                                        "Only the host can change tracks right now"
+                                    } else {
+                                        "Anyone in the room can queue & control playback"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (session.isHost) {
+                                Switch(
+                                    checked = session.hostControlsOnly,
+                                    onCheckedChange = { listenTogether.setHostControlsOnly(it) },
+                                )
+                            }
                         }
                     }
                 }
@@ -448,10 +466,11 @@ private fun ConnectedSessionView(
     var chatDraft by remember { mutableStateOf("") }
     val canControl = !session.hostControlsOnly || session.isHost
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Room Code Banner
+        val roomShape = connectedVerticalItemShape(0, 3, outer = 22.dp, inner = 6.dp)
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = roomShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -542,8 +561,9 @@ private fun ConnectedSessionView(
         // Now Playing Synced Card
         playerState.track?.let { track ->
             val cover = rememberTrackCover(track)
+            val npShape = connectedVerticalItemShape(1, 3, outer = 22.dp, inner = 6.dp)
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = npShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -628,8 +648,9 @@ private fun ConnectedSessionView(
 
         // Permissions & Sync Controls
         // Room Feed & Quick Chat
+        val feedShape = connectedVerticalItemShape(2, 3, outer = 22.dp, inner = 6.dp)
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = feedShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -919,7 +940,7 @@ private fun JoinOrHostSessionView(
                     val active = selectedTab == idx
                     Surface(
                         onClick = { selectedTab = idx },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = connectedHorizontalItemShape(idx, 2, outer = 16.dp, inner = 6.dp),
                         color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
                         modifier = Modifier.weight(1f),
                     ) {

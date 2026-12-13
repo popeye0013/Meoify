@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.meoify.music.playback.PlayerUiState
 import com.meoify.music.ui.components.ArtworkImage
+import com.meoify.music.ui.components.connectedGridItemShape
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.theme.ArtworkColorCache
 import com.meoify.music.util.formatDuration
 
@@ -65,12 +68,18 @@ fun StatsRangeSelector(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        StatsRange.entries.forEach { range ->
+        StatsRange.entries.forEachIndexed { idx, range ->
             com.meoify.music.ui.components.PillChip(
                 label = range.label,
                 selected = selected == range,
+                shape = connectedHorizontalItemShape(
+                    index = idx,
+                    count = StatsRange.entries.size,
+                    outer = 20.dp,
+                    inner = 6.dp,
+                ),
                 onClick = { onSelect(range) },
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 11.dp),
@@ -89,10 +98,11 @@ fun ListeningHeroCard(
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val gradient = Brush.linearGradient(listOf(primary, tertiary))
 
+    val heroShape = RoundedCornerShape(28.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(heroShape)
             .background(gradient),
     ) {
         // Subtle decorative circles for depth.
@@ -204,38 +214,42 @@ private fun HeroMetricTile(
 
 @Composable
 fun StatsHighlightsRow(state: ListeningStatsUiState) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             HighlightBentoCard(
                 icon = Icons.Rounded.CalendarToday,
                 label = "Peak day (7d)",
                 value = state.peakDayLabel ?: "No activity",
+                shape = connectedGridItemShape(0, 0, 2, 2, outer = 22.dp, inner = 6.dp),
                 modifier = Modifier.weight(1f),
             )
             HighlightBentoCard(
                 icon = Icons.Rounded.Schedule,
                 label = "Avg. per play",
                 value = state.avgPerPlayLabel,
+                shape = connectedGridItemShape(0, 1, 2, 2, outer = 22.dp, inner = 6.dp),
                 modifier = Modifier.weight(1f),
             )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             HighlightBentoCard(
                 icon = Icons.Rounded.EventAvailable,
                 label = "Active days (7d)",
                 value = "${state.activeDaysLast7} of 7 days",
+                shape = connectedGridItemShape(1, 0, 2, 2, outer = 22.dp, inner = 6.dp),
                 modifier = Modifier.weight(1f),
             )
             HighlightBentoCard(
                 icon = Icons.Rounded.Today,
                 label = "Daily avg. (7d)",
                 value = state.dailyAvgWeekLabel,
+                shape = connectedGridItemShape(1, 1, 2, 2, outer = 22.dp, inner = 6.dp),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -248,9 +262,10 @@ private fun HighlightBentoCard(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp),
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
@@ -392,9 +407,97 @@ fun TopArtistSpotlight(artist: StatsArtist) {
 }
 
 @Composable
+fun TopTrackSpotlight(
+    track: StatsTrack,
+    onClick: (() -> Unit)? = null,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                ArtworkImage(
+                    url = track.artworkUrl,
+                    contentDescription = track.title,
+                    modifier = Modifier
+                        .size(66.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+                if (onClick != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "#1 TOP TRACK",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 0.8.sp,
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${track.artist} • ${track.plays} ${if (track.plays == 1) "play" else "plays"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TopArtistRow(
     rank: Int,
     artist: StatsArtist,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
 ) {
     val animatedShare by animateFloatAsState(
         targetValue = artist.share.coerceIn(0f, 1f),
@@ -402,7 +505,7 @@ fun TopArtistRow(
         label = "artistShare",
     )
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -481,6 +584,7 @@ fun TopTrackRow(
     rank: Int,
     track: StatsTrack,
     onClick: (() -> Unit)? = null,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
 ) {
     val animatedShare by animateFloatAsState(
         targetValue = track.share.coerceIn(0f, 1f),
@@ -488,7 +592,7 @@ fun TopTrackRow(
         label = "trackShare",
     )
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {

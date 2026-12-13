@@ -2,6 +2,7 @@ package com.meoify.music.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,90 +119,54 @@ fun PlaylistActionSheet(
             }
 
             val scheme = MaterialTheme.colorScheme
-            SheetAction(
-                icon = Icons.Filled.PlaylistPlay,
-                label = "Play next",
-                subtitle = "Queue right after the current track",
-                enabled = hasTracks,
-                iconBg = scheme.primaryContainer,
-                tint = scheme.onPrimaryContainer,
-                onClick = onPlayNext,
+            data class ActionEntry(
+                val icon: androidx.compose.ui.graphics.vector.ImageVector,
+                val label: String,
+                val subtitle: String,
+                val enabled: Boolean = true,
+                val iconBg: Color = scheme.surfaceContainerHigh,
+                val tint: Color = scheme.onSurface,
+                val labelColor: Color = scheme.onSurface,
+                val onClick: () -> Unit,
             )
-            SheetAction(
-                icon = Icons.Filled.Share,
-                label = "Share",
-                subtitle = "Send a link to this playlist",
-                iconBg = scheme.secondaryContainer,
-                tint = scheme.onSecondaryContainer,
-                onClick = onShare,
-            )
-            SheetAction(
-                icon = Icons.Filled.Shuffle,
-                label = "Shuffle play",
-                subtitle = "Play all tracks in random order",
-                enabled = hasTracks,
-                iconBg = scheme.tertiaryContainer,
-                tint = scheme.onTertiaryContainer,
-                onClick = onShuffle,
-            )
-            SheetAction(
-                icon = Icons.Filled.Radio,
-                label = "Start mix",
-                subtitle = "Create a radio mix from these songs",
-                enabled = hasTracks,
-                iconBg = scheme.primaryContainer,
-                tint = scheme.onPrimaryContainer,
-                onClick = onStartMix,
-            )
-            if (canEdit) {
-                SheetAction(
-                    icon = Icons.Filled.Edit,
-                    label = "Edit playlist",
-                    subtitle = "Rename or update playlist details",
-                    iconBg = scheme.secondaryContainer,
-                    tint = scheme.onSecondaryContainer,
-                    onClick = onEdit,
-                )
+            val entries = buildList {
+                add(ActionEntry(Icons.Filled.PlaylistPlay, "Play next", "Queue right after the current track", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onPlayNext))
+                add(ActionEntry(Icons.Filled.Share, "Share", "Send a link to this playlist", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onShare))
+                add(ActionEntry(Icons.Filled.Shuffle, "Shuffle play", "Play all tracks in random order", hasTracks, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onShuffle))
+                add(ActionEntry(Icons.Filled.Radio, "Start mix", "Create a radio mix from these songs", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onStartMix))
+                if (canEdit) {
+                    add(ActionEntry(Icons.Filled.Edit, "Edit playlist", "Rename or update playlist details", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onEdit))
+                }
+                add(ActionEntry(Icons.Filled.QueueMusic, "Add to queue", "Append all tracks to the end of queue", hasTracks, scheme.surfaceContainerHighest, scheme.primary, onClick = onAddToQueue))
+                if (canDownload) {
+                    add(ActionEntry(Icons.Filled.Download, "Offline options", "Download or manage offline tracks", true, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onDownloads))
+                }
+                if (canSave) {
+                    add(ActionEntry(Icons.Filled.LibraryAdd, "Save to playlist", "Save a copy to your library", true, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onSave))
+                }
+                if (canDelete) {
+                    add(ActionEntry(Icons.Filled.Delete, "Delete playlist", "Permanently remove this playlist", true, scheme.errorContainer, scheme.error, scheme.error, onClick = onDelete))
+                }
             }
-            SheetAction(
-                icon = Icons.Filled.QueueMusic,
-                label = "Add to queue",
-                subtitle = "Append all tracks to the end of queue",
-                enabled = hasTracks,
-                iconBg = scheme.surfaceContainerHighest,
-                tint = scheme.primary,
-                onClick = onAddToQueue,
-            )
-            if (canDownload) {
-                SheetAction(
-                    icon = Icons.Filled.Download,
-                    label = "Offline options",
-                    subtitle = "Download or manage offline tracks",
-                    iconBg = scheme.tertiaryContainer,
-                    tint = scheme.onTertiaryContainer,
-                    onClick = onDownloads,
-                )
-            }
-            if (canSave) {
-                SheetAction(
-                    icon = Icons.Filled.LibraryAdd,
-                    label = "Save to playlist",
-                    subtitle = "Save a copy to your library",
-                    iconBg = scheme.primaryContainer,
-                    tint = scheme.onPrimaryContainer,
-                    onClick = onSave,
-                )
-            }
-            if (canDelete) {
-                SheetAction(
-                    icon = Icons.Filled.Delete,
-                    label = "Delete playlist",
-                    subtitle = "Permanently remove this playlist",
-                    iconBg = scheme.errorContainer,
-                    tint = scheme.error,
-                    labelColor = scheme.error,
-                    onClick = onDelete,
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                entries.forEachIndexed { idx, entry ->
+                    SheetAction(
+                        icon = entry.icon,
+                        label = entry.label,
+                        subtitle = entry.subtitle,
+                        enabled = entry.enabled,
+                        iconBg = entry.iconBg,
+                        tint = entry.tint,
+                        labelColor = entry.labelColor,
+                        shape = connectedVerticalItemShape(idx, entries.size, outer = 20.dp, inner = 6.dp),
+                        onClick = entry.onClick,
+                    )
+                }
             }
         }
     }
@@ -215,6 +181,7 @@ private fun SheetAction(
     iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    shape: Shape = RoundedCornerShape(18.dp),
     onClick: () -> Unit,
 ) {
     val resolvedBg = if (enabled) iconBg else iconBg.copy(alpha = 0.38f)
@@ -225,13 +192,20 @@ private fun SheetAction(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        color = cardBg,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -262,5 +236,6 @@ private fun SheetAction(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }

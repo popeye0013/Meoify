@@ -1,6 +1,11 @@
 package com.meoify.music.ui.components
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,10 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.meoify.music.data.model.PlaylistEdit
+import java.io.File
 
 /**
  * The full YouTube Music playlist editor: profile (cover), title, description,
@@ -62,10 +71,26 @@ fun PlaylistEditorSheet(
     onSave: (PlaylistEdit) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var titleValue by remember { mutableStateOf(title) }
     var descriptionValue by remember { mutableStateOf(description) }
     var privacyValue by remember { mutableStateOf(normalizePrivacy(privacy)) }
     var commentsValue by remember { mutableStateOf(normalizeComments(comments)) }
+    var coverPath by remember { mutableStateOf(artworkUrl) }
+    val coverPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val dir = File(context.filesDir, "playlist_covers").apply { mkdirs() }
+                val dest = File(dir, "cover_${System.currentTimeMillis()}.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                coverPath = dest.absolutePath
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -96,32 +121,59 @@ fun PlaylistEditorSheet(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Profile",
+                text = "Cover",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (artworkUrl.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(enabled = !saving) {
+                            coverPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (coverPath.isNullOrBlank()) {
+                        Icon(
+                            imageVector = Icons.Filled.LibraryMusic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    } else {
+                        ArtworkImage(
+                            url = coverPath,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().height(92.dp),
+                        )
+                    }
+                }
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = {
+                        coverPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    enabled = !saving,
+                    shape = RoundedCornerShape(16.dp),
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.LibraryMusic,
+                        imageVector = Icons.Filled.Edit,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(16.dp),
                     )
-                } else {
-                    ArtworkImage(
-                        url = artworkUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().height(92.dp),
-                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text("Change cover")
                 }
             }
 
@@ -154,22 +206,20 @@ fun PlaylistEditorSheet(
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrivacyChip(
-                        label = "Public",
-                        selected = privacyValue == "PUBLIC",
-                        onClick = { privacyValue = "PUBLIC" },
-                    )
-                    PrivacyChip(
-                        label = "Unlisted",
-                        selected = privacyValue == "UNLISTED",
-                        onClick = { privacyValue = "UNLISTED" },
-                    )
-                    PrivacyChip(
-                        label = "Private",
-                        selected = privacyValue == "PRIVATE",
-                        onClick = { privacyValue = "PRIVATE" },
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val privacyOptions = listOf("PUBLIC" to "Public", "UNLISTED" to "Unlisted", "PRIVATE" to "Private")
+                    privacyOptions.forEachIndexed { idx, (value, label) ->
+                        PillChip(
+                            label = label,
+                            selected = privacyValue == value,
+                            shape = connectedHorizontalItemShape(idx, privacyOptions.size, outer = 18.dp, inner = 6.dp),
+                            onClick = { privacyValue = value },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -191,22 +241,20 @@ fun PlaylistEditorSheet(
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CommentChip(
-                        label = "On",
-                        selected = commentsValue == "ON",
-                        onClick = { commentsValue = "ON" },
-                    )
-                    CommentChip(
-                        label = "Paused",
-                        selected = commentsValue == "PAUSED",
-                        onClick = { commentsValue = "PAUSED" },
-                    )
-                    CommentChip(
-                        label = "Off",
-                        selected = commentsValue == "OFF",
-                        onClick = { commentsValue = "OFF" },
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val commentOptions = listOf("ON" to "On", "PAUSED" to "Paused", "OFF" to "Off")
+                    commentOptions.forEachIndexed { idx, (value, label) ->
+                        PillChip(
+                            label = label,
+                            selected = commentsValue == value,
+                            shape = connectedHorizontalItemShape(idx, commentOptions.size, outer = 18.dp, inner = 6.dp),
+                            onClick = { commentsValue = value },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -219,6 +267,7 @@ fun PlaylistEditorSheet(
                             description = descriptionValue.trim(),
                             privacy = privacyValue,
                             comments = commentsValue,
+                            artworkUri = coverPath?.takeIf { it != artworkUrl },
                         ),
                     )
                 },

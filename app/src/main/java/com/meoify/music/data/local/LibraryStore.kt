@@ -39,6 +39,7 @@ class LibraryStore(private val context: Context) {
         val recent = stringPreferencesKey("recent_tracks")
         val searches = stringPreferencesKey("recent_searches")
         val historyEvents = stringPreferencesKey("listening_history_events")
+        val playlistCovers = stringPreferencesKey("playlist_covers")
     }
 
     val library: Flow<LibraryData> = context.libraryStore.data
@@ -50,6 +51,7 @@ class LibraryStore(private val context: Context) {
                 recent = decodeTracks(prefs[Keys.recent]),
                 recentSearches = decodeStrings(prefs[Keys.searches]),
                 listeningHistory = decodeListeningEvents(prefs[Keys.historyEvents]),
+                playlistCovers = decodeStringMap(prefs[Keys.playlistCovers]),
             )
         }
 
@@ -200,6 +202,29 @@ class LibraryStore(private val context: Context) {
         }
     }
 
+    fun setPlaylistArtwork(id: String, artworkUrl: String?) = scope.launch {
+        context.libraryStore.edit { prefs ->
+            val playlists = decodePlaylists(prefs[Keys.playlists]).map {
+                if (it.id == id) it.copy(coverUrl = artworkUrl) else it
+            }
+            prefs[Keys.playlists] = json.encodeToString(playlists)
+        }
+        setPlaylistCover(id, artworkUrl)
+    }
+
+    fun setPlaylistCover(playlistId: String, coverUrl: String?) = scope.launch {
+        val key = playlistId.removePrefix("VL")
+        context.libraryStore.edit { prefs ->
+            val current = decodeStringMap(prefs[Keys.playlistCovers]).toMutableMap()
+            if (coverUrl.isNullOrBlank()) {
+                current.remove(key)
+            } else {
+                current[key] = coverUrl
+            }
+            prefs[Keys.playlistCovers] = json.encodeToString(current)
+        }
+    }
+
     fun addToPlaylist(id: String, track: Track) = scope.launch {
         context.libraryStore.edit { prefs ->
             val playlists = decodePlaylists(prefs[Keys.playlists]).map { playlist ->
@@ -241,4 +266,8 @@ class LibraryStore(private val context: Context) {
     private fun decodeListeningEvents(raw: String?): List<ListeningEvent> =
         raw?.let { runCatching { json.decodeFromString<List<ListeningEvent>>(it) }.getOrDefault(emptyList()) }
             ?: emptyList()
+
+    private fun decodeStringMap(raw: String?): Map<String, String> =
+        raw?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrDefault(emptyMap()) }
+            ?: emptyMap()
 }

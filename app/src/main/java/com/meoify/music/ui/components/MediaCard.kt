@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,23 +57,27 @@ fun MediaCard(
     selected: Boolean = false,
     downloaded: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(16.dp),
 ) {
     Column(
         modifier = modifier
             .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 } else {
                     Modifier.clickable(onClick = onClick)
                 },
-            ),
+            )
+            .padding(8.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             if (!card.thumbnailUrl.isNullOrBlank()) {
@@ -270,13 +275,14 @@ fun MixCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: androidx.compose.ui.unit.Dp = 176.dp,
+    shape: Shape = RoundedCornerShape(22.dp),
 ) {
     val pair = ArtworkColorCache.gradientPair(card.id)
     Box(
         modifier = modifier
             .width(width)
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .clickable(onClick = onClick)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {

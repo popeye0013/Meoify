@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -113,6 +114,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                             // Same action as tapping the pill - no extra delay.
                             if (dragUp >= swipeThreshold) {
                                 swipeHandled = true
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onOpen()
                             }
                         }

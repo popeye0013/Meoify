@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,12 +56,13 @@ fun SongCard(
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     rank: Int? = null,
+    shape: Shape = RoundedCornerShape(20.dp),
 ) {
     val cover = rememberTrackCover(track)
     val actions = LocalAppActions.current
     Surface(
         onClick = { if (isCurrent) actions.openPlayer() else onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
@@ -222,9 +224,10 @@ fun PlaylistListCard(
     selected: Boolean = false,
     downloaded: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(18.dp),
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
@@ -232,8 +235,8 @@ fun PlaylistListCard(
         },
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .padding(horizontal = 16.dp, vertical = 2.dp)
+            .clip(shape)
             .then(
                 if (onLongClick != null) {
                     Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)

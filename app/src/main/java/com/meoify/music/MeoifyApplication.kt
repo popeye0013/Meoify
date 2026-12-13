@@ -81,6 +81,10 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
         DownloadNotifications.createChannels(this)
         clearStaleCache()
         container = AppContainer(this)
+        // Pre-warm the Home feed immediately off the main thread so startup is instant.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { container.repository.home() }
+        }
     }
 
     /**
@@ -107,12 +111,8 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val artworkDir = File(context.cacheDir, ARTWORK_CACHE_DIR)
-        // Clear the previous artwork before Coil opens this directory. The app
-        // asks for a fresh cache on every launch, and deleting it here keeps the
-        // image loader from touching files that are already being removed.
-        runCatching { artworkDir.deleteRecursively() }
-        // Keep decoded artwork on disk so a cover seen once never has to be
-        // downloaded again during this session.
+        // Keep decoded artwork on disk across launches so previously seen
+        // covers load instantaneously.
         return ImageLoader.Builder(context)
             .diskCache {
                 DiskCache.Builder()
@@ -120,7 +120,7 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
                     .maxSizeBytes(80L * 1024 * 1024)
                     .build()
             }
-            .crossfade(true)
+            .crossfade(false)
             .build()
     }
 

@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyHighRefreshRate(true)
         // Android 12+ keeps the splash theme per app; persist it so the next
         // launch uses the same (dynamic or brand) colors.
         SplashPreferences.syncPlatformSplashTheme(this, dynamicSplash)
@@ -70,7 +71,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Requests the display's fastest compatible mode, or restores the default. */
+    /** Requests the display's fastest compatible mode (e.g. 120Hz+), or restores the default. */
     private fun applyHighRefreshRate(enabled: Boolean) {
         if (!enabled) {
             window.attributes = window.attributes.apply {
@@ -79,25 +80,36 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val display = display
-            val current = runCatching { display?.mode }.getOrNull()
-            val modes = display?.supportedModes.orEmpty()
-            val bestMode = modes
-                .filter { mode ->
-                    current == null ||
-                            (mode.physicalWidth == current.physicalWidth &&
-                                    mode.physicalHeight == current.physicalHeight)
-                }
-                .maxByOrNull { it.refreshRate }
-                ?: modes.maxByOrNull { it.refreshRate }
+        val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+        val current = runCatching { activeDisplay?.mode }.getOrNull()
+        val modes = activeDisplay?.supportedModes.orEmpty()
+        val bestMode = modes
+            .filter { mode ->
+                current == null ||
+                    (mode.physicalWidth == current.physicalWidth &&
+                        mode.physicalHeight == current.physicalHeight)
+            }
+            .maxByOrNull { it.refreshRate }
+            ?: modes.maxByOrNull { it.refreshRate }
+        window.attributes = window.attributes.apply {
             if (bestMode != null) {
-                window.attributes = window.attributes.apply {
-                    preferredDisplayModeId = bestMode.modeId
-                    preferredRefreshRate = bestMode.refreshRate
-                }
+                preferredDisplayModeId = bestMode.modeId
+                preferredRefreshRate = bestMode.refreshRate
+            } else {
+                preferredRefreshRate = 120f
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val app = application as MeoifyApplication
+        applyHighRefreshRate(app.container.settings.settings.value.highRefreshRate)
     }
 
     override fun onNewIntent(intent: Intent) {

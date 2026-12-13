@@ -153,6 +153,7 @@ import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.AudioQualitySheet
 import com.meoify.music.ui.components.ChangelogSheet
 import com.meoify.music.ui.components.ProfileAvatar
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalLibrary
@@ -466,7 +467,7 @@ fun SettingsScreen(
                 top = 4.dp,
                 bottom = 32.dp + LocalBottomContentInset.current,
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (!anyMatch) {
                 item {
@@ -1971,7 +1972,7 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
@@ -1990,7 +1991,7 @@ private fun SettingsInnerCard(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
 }
 

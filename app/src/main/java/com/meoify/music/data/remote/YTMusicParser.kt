@@ -269,7 +269,47 @@ object YTMusicParser {
             }
         }
 
+        // Some locales wrap chart artists in a musicShelfRenderer or gridRenderer.
+        if (artists.isEmpty()) {
+            root.findAll("musicResponsiveListItemRenderer").forEach { element ->
+                val renderer = element.asObjectOrNull() ?: return@forEach
+                val browseId = renderer.findAll("browseEndpoint").firstOrNull()
+                    ?.asObjectOrNull()?.get("browseId")?.readText()
+                if (browseId != null && browseId.startsWith("UC")) {
+                    parseArtistCard(renderer)?.let { artists.add(it) }
+                }
+            }
+        }
+
         return artists.distinctBy { it.id }.take(20) to playlists.distinctBy { it.id }.take(10)
+    }
+
+    /**
+     * Parses mood & genre navigation tiles (`musicNavigationButtonRenderer`)
+     * returned by `FEmusic_moods_and_genres`.
+     */
+    fun parseBrowseMoodCategories(root: JsonObject): List<MediaCard> {
+        val categories = mutableListOf<MediaCard>()
+        root.findAll("musicNavigationButtonRenderer").forEach { element ->
+            val renderer = element.asObjectOrNull() ?: return@forEach
+            val title = renderer["buttonText"]?.readText()?.trim().orEmpty()
+            if (title.isBlank()) return@forEach
+            val endpoint = renderer["clickCommand"]?.asObjectOrNull()
+                ?.get("browseEndpoint")?.asObjectOrNull()
+                ?: renderer.findAll("browseEndpoint").firstOrNull()?.asObjectOrNull()
+                ?: return@forEach
+            val browseId = endpoint["browseId"]?.readText()?.takeIf { it.isNotBlank() } ?: return@forEach
+            val params = endpoint["params"]?.readText()?.takeIf { it.isNotBlank() }
+            categories.add(
+                MediaCard(
+                    id = browseId,
+                    kind = MediaKind.BROWSE,
+                    title = title,
+                    browseParams = params,
+                ),
+            )
+        }
+        return categories.distinctBy { "${it.id}:${it.browseParams.orEmpty()}:${it.title}" }
     }
 
     // ---------------------------------------------------------------- search
@@ -409,6 +449,13 @@ object YTMusicParser {
         // library and Liked Music. Collect every responsive list row that has
         // a video id instead of relying on one shelf renderer name.
         val tracks = parseTracks(root)
+        val rawMetaParts = listOf(subtitle, secondSubtitle)
+            .flatMap { it.split("•", "·") }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        val views = rawMetaParts.firstOrNull { part ->
+            part.contains("view", ignoreCase = true)
+        }
 
         return DetailPage(
             id = playlistId,
@@ -421,6 +468,7 @@ object YTMusicParser {
             owned = editableHeader != null,
             privacy = editHeader?.get("privacy")?.readText()?.uppercase(),
             comments = editHeader?.playlistCommentPolicy(),
+            views = views,
         )
     }
 

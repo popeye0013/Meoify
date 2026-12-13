@@ -101,6 +101,9 @@ import com.meoify.music.ui.components.ProfileAvatar
 import com.meoify.music.ui.components.ShimmerBox
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.SongCard
+import com.meoify.music.ui.components.connectedGridItemShape
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.components.rememberTrackCover
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
@@ -217,6 +220,9 @@ fun HomeScreen() {
                     onOpenListenTogether = { showListenTogether = true },
                     onOpenSettings = actions.openSettings,
                     onSearch = { query -> actions.search(query) },
+                    onOpenMood = { mood ->
+                        actions.openBrowse("mood:$mood", null, mood, "Moods & genres")
+                    },
                 )
             }
 
@@ -293,8 +299,6 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "Quick picks",
                                 subtitle = "Trending songs worth playing now",
-                                actionLabel = "See all",
-                                onAction = { actions.search("trending music") },
                                 pillStyle = false,
                                 topGap = 10.dp,
                             )
@@ -333,12 +337,13 @@ fun HomeScreen() {
                         item {
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                items(madeForYou, key = { it.id }) { card ->
+                                itemsIndexed(madeForYou, key = { _, it -> it.id }) { idx, card ->
                                     MixCard(
                                         card = card,
                                         onClick = { openCard(card, actions) },
+                                        shape = connectedHorizontalItemShape(idx, madeForYou.size),
                                     )
                                 }
                             }
@@ -363,23 +368,22 @@ fun HomeScreen() {
                             SectionHeader(
                                 title = "Trending now",
                                 subtitle = "What everyone is playing",
-                                actionLabel = "See all",
-                                onAction = { actions.search("trending music") },
                                 pillStyle = false,
                                 topGap = 10.dp,
                             )
                         }
-                        items(
-                            items = trendingTracks.chunked(2),
-                            key = { row -> "trending_" + row.joinToString("|") { it.id } },
-                        ) { row ->
+                        val trendingRows = trendingTracks.chunked(2)
+                        itemsIndexed(
+                            items = trendingRows,
+                            key = { _, row -> "trending_" + row.joinToString("|") { it.id } },
+                        ) { rowIdx, row ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                row.forEach { track ->
+                                row.forEachIndexed { colIdx, track ->
                                     val index = trendingTracks.indexOf(track)
                                     SongCard(
                                         track = track,
@@ -390,6 +394,14 @@ fun HomeScreen() {
                                         onMoreClick = { actions.openTrackMenu(track, null) },
                                         modifier = Modifier.weight(1f),
                                         rank = index + 1,
+                                        shape = connectedGridItemShape(
+                                            row = rowIdx,
+                                            col = colIdx,
+                                            rows = trendingRows.size,
+                                            cols = 2,
+                                            outer = 20.dp,
+                                            inner = 6.dp,
+                                        ),
                                     )
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -558,18 +570,8 @@ private fun HomeShelfSection(
     currentTrackId: String?,
     actions: com.meoify.music.ui.navigation.AppActions,
 ) {
-    val useCatalogCards = shelf.items.isNotEmpty() && (
-        shelf.title.equals("Made for you", ignoreCase = true) ||
-            shelf.title.equals("New releases", ignoreCase = true) ||
-            shelf.title.contains("biggest hits", ignoreCase = true) ||
-            shelf.title.contains("trending community playlists", ignoreCase = true) ||
-            shelf.title.contains("from your library", ignoreCase = true) ||
-            shelf.title.contains("listen again", ignoreCase = true) ||
-            shelf.title.contains("cosy season", ignoreCase = true) ||
-            shelf.title.contains("cozy season", ignoreCase = true) ||
-            shelf.title.contains("fresh finds", ignoreCase = true) ||
-            shelf.title.contains("band baaja baraat", ignoreCase = true)
-        )
+    val allArtists = shelf.items.isNotEmpty() && shelf.items.all { it.kind == MediaKind.ARTIST }
+    val useCatalogCards = shelf.items.isNotEmpty() && !allArtists
     val resolvedSubtitle = shelf.subtitle?.takeIf { it.isNotBlank() } ?: "Curated picks for you"
     if (useCatalogCards) {
         SectionHeader(title = shelf.title, subtitle = resolvedSubtitle, pillStyle = false, topGap = 10.dp)
@@ -622,12 +624,13 @@ private fun CatalogCardRail(
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(cards, key = { it.id }) { card ->
+        itemsIndexed(cards, key = { idx, it -> "${it.id}_$idx" }) { idx, card ->
+            val cardShape = connectedHorizontalItemShape(idx, cards.size, outer = 20.dp, inner = 6.dp)
             Surface(
                 onClick = { onOpen(card) },
-                shape = RoundedCornerShape(20.dp),
+                shape = cardShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.width(152.dp),
             ) {
@@ -723,6 +726,7 @@ private fun HomeHeader(
     onOpenListenTogether: () -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: (String) -> Unit,
+    onOpenMood: (String) -> Unit,
 ) {
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     var profileMenuOpen by remember { mutableStateOf(false) }
@@ -893,6 +897,10 @@ private fun HomeHeader(
 
                             Spacer(Modifier.height(2.dp))
 
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                             // 1. MeoJam (BETA)
                             PreferencesMenuRow(
                                 icon = Icons.Filled.Group,
@@ -907,6 +915,7 @@ private fun HomeHeader(
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
                                 badgeDot = listenTogetherActive,
+                                shape = connectedVerticalItemShape(0, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenListenTogether()
@@ -922,6 +931,7 @@ private fun HomeHeader(
                                 iconTint = scheme.onSecondaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
+                                shape = connectedVerticalItemShape(1, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenEqualizer()
@@ -941,6 +951,7 @@ private fun HomeHeader(
                                 iconTint = scheme.onTertiaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
+                                shape = connectedVerticalItemShape(2, 4, outer = 20.dp, inner = 6.dp),
                                 trailing = {
                                     Switch(
                                         checked = offlineMode,
@@ -959,11 +970,13 @@ private fun HomeHeader(
                                 iconTint = scheme.primary,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
+                                shape = connectedVerticalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenSettings()
                                 },
                             )
+                            }
                         }
                     }
                 }
@@ -998,14 +1011,21 @@ private fun HomeHeader(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val chips = listOf("All", "Pop", "Chill", "Workout", "Focus", "Party")
-            items(chips) { chip ->
+            val chips = listOf("All", "Pop", "Chill", "Workout", "Focus", "Party", "Energize", "Romance")
+            itemsIndexed(chips) { idx, chip ->
                 com.meoify.music.ui.components.PillChip(
                     label = chip,
                     selected = chip == "All",
-                    onClick = { onSearch(if (chip == "All") "" else "$chip music") },
+                    shape = connectedHorizontalItemShape(idx, chips.size, outer = 20.dp, inner = 6.dp),
+                    onClick = {
+                        if (chip == "All") {
+                            // Already on All feed
+                        } else {
+                            onOpenMood(chip)
+                        }
+                    },
                 )
             }
         }
@@ -1092,7 +1112,7 @@ private fun QuickPicksRail(
 ) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
             SongCard(
@@ -1101,6 +1121,7 @@ private fun QuickPicksRail(
                 onClick = { onPlay(index) },
                 onMoreClick = { onMore(track) },
                 modifier = Modifier.width(152.dp),
+                shape = connectedHorizontalItemShape(index, tracks.size, outer = 20.dp, inner = 6.dp),
             )
         }
     }
@@ -1272,17 +1293,23 @@ private fun PreferencesMenuRow(
     titleColor: Color,
     subtitleColor: Color,
     badgeDot: Boolean = false,
+    shape: Shape = RoundedCornerShape(16.dp),
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = cardBg,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -1323,6 +1350,7 @@ private fun PreferencesMenuRow(
                     .clip(CircleShape)
                     .background(Color(0xFF10B981)),
             )
+        }
         }
     }
 }

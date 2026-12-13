@@ -10,6 +10,7 @@ enum class MediaKind {
     ARTIST,
     VIDEO,
     MIX,
+    BROWSE,
 }
 
 @Serializable
@@ -39,6 +40,7 @@ data class MediaCard(
     val thumbnailUrl: String? = null,
     val description: String? = null,
     val round: Boolean = false,
+    val browseParams: String? = null,
 )
 
 /** The signed-in YouTube Music account, as far as the web client exposes it. */
@@ -129,6 +131,8 @@ data class DetailPage(
     val privacy: String? = null,
     /** ON, PAUSED or OFF when YouTube Music exposes the setting. */
     val comments: String? = null,
+    /** Playlist view count label (e.g. "1.2M views") when exposed by YouTube Music. */
+    val views: String? = null,
 )
 
 /** The editable metadata of a playlist, as shown on YouTube Music. */
@@ -137,6 +141,7 @@ data class PlaylistEdit(
     val description: String = "",
     val privacy: String = "PRIVATE",
     val comments: String = "ON",
+    val artworkUri: String? = null,
 )
 
 @Serializable
@@ -165,6 +170,7 @@ data class LibraryData(
     val recent: List<Track> = emptyList(),
     val recentSearches: List<String> = emptyList(),
     val listeningHistory: List<ListeningEvent> = emptyList(),
+    val playlistCovers: Map<String, String> = emptyMap(),
 ) {
     fun isLiked(trackId: String): Boolean = liked.any { it.id == trackId }
 }

@@ -461,10 +461,12 @@ fun PlayerScreen(
                         coverSkipThreshold = skipThreshold,
                         artworkSwipeModifier = Modifier.pointerInput(Unit) {
                             var dragAxisHorizontal: Boolean? = null
+                            var horizontalThresholdCrossed = false
                             detectDragGestures(
                                 onDragStart = {
                                     dismissTriggered = false
                                     dragAxisHorizontal = null
+                                    horizontalThresholdCrossed = false
                                 },
                                 onDrag = { change, dragAmount ->
                                     if (dragAxisHorizontal == null) {
@@ -480,6 +482,13 @@ fun PlayerScreen(
                                             val nextX = (coverSwipeOffset.value + dragAmount.x)
                                                 .coerceIn(-skipThreshold * 1.6f, skipThreshold * 1.6f)
                                             swipeScope.launch { coverSwipeOffset.snapTo(nextX) }
+                                            val crossed = kotlin.math.abs(nextX) >= skipThreshold
+                                            if (crossed && !horizontalThresholdCrossed) {
+                                                horizontalThresholdCrossed = true
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            } else if (!crossed) {
+                                                horizontalThresholdCrossed = false
+                                            }
                                         }
 
                                         false -> {
@@ -490,6 +499,7 @@ fun PlayerScreen(
                                                 swipeScope.launch { dismissOffset.snapTo(next) }
                                                 if (next >= dismissThreshold) {
                                                     dismissTriggered = true
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     onClose()
                                                 }
                                             }
@@ -503,12 +513,12 @@ fun PlayerScreen(
                                         val offset = coverSwipeOffset.value
                                         when {
                                             offset <= -skipThreshold -> {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 actions.skipNext()
                                             }
 
                                             offset >= skipThreshold -> {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 actions.skipPrevious()
                                             }
                                         }
@@ -517,11 +527,13 @@ fun PlayerScreen(
                                         settleDismissSwipe()
                                     }
                                     dragAxisHorizontal = null
+                                    horizontalThresholdCrossed = false
                                 },
                                 onDragCancel = {
                                     settleCoverSwipe()
                                     settleDismissSwipe()
                                     dragAxisHorizontal = null
+                                    horizontalThresholdCrossed = false
                                 },
                             )
                         },
@@ -1059,13 +1071,14 @@ private fun PlayerControls(
         // Material 3 Expressive icon pills: Shuffle | Audio Output | Repeat
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val shuffleActive = state.shuffle
+            val shuffleShape = com.meoify.music.ui.components.connectedHorizontalItemShape(0, 3, outer = 24.dp, inner = 8.dp)
             Surface(
                 onClick = actions.toggleShuffle,
-                shape = CircleShape,
+                shape = shuffleShape,
                 color = if (shuffleActive) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -1091,9 +1104,10 @@ private fun PlayerControls(
 
             val isBt = !state.muted && state.outputType.isBluetoothAudio()
             val outputActive = state.muted || isBt
+            val outputShape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 3, outer = 24.dp, inner = 8.dp)
             Surface(
                 onClick = onShowVolume,
-                shape = CircleShape,
+                shape = outputShape,
                 color = if (outputActive) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
@@ -1145,9 +1159,10 @@ private fun PlayerControls(
             }
 
             val repeatActive = state.repeatMode != androidx.media3.common.Player.REPEAT_MODE_OFF
+            val repeatShape = com.meoify.music.ui.components.connectedHorizontalItemShape(2, 3, outer = 24.dp, inner = 8.dp)
             Surface(
                 onClick = actions.cycleRepeat,
-                shape = CircleShape,
+                shape = repeatShape,
                 color = if (repeatActive) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -1923,6 +1938,12 @@ private fun QueueSheet(
             ) {
                 items(state.queue.size) { index ->
                     val track = state.queue[index]
+                    val itemShape = com.meoify.music.ui.components.connectedVerticalItemShape(
+                        index = index,
+                        count = state.queue.size,
+                        outer = 20.dp,
+                        inner = 6.dp,
+                    )
                     val dismissState = rememberSwipeToDismissBoxState(
                         confirmValueChange = { value ->
                             if (value == SwipeToDismissBoxValue.StartToEnd) {
@@ -1949,8 +1970,8 @@ private fun QueueSheet(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 16.dp, vertical = 3.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                                    .clip(itemShape)
                                     .background(
                                         if (dismissFraction > 0f) {
                                             MaterialTheme.colorScheme.errorContainer.copy(
@@ -1988,6 +2009,7 @@ private fun QueueSheet(
                             onClick = { onPlayAt(index) },
                             onMoreClick = { onMore(track) },
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = itemShape,
                             modifier = Modifier.pointerInput(index) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {

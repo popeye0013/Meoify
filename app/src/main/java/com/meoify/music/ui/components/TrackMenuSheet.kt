@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -130,109 +131,157 @@ fun TrackMenuSheet(
                 }
             }
 
-            MenuItem(
-                icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
-                subtitle = if (liked) "Remove this song from your liked collection" else "Save this song to your liked collection",
-                iconBg = primaryBg,
-                iconTint = if (liked) accent else scheme.onPrimaryContainer,
-            ) {
-                actions.toggleLike(track)
-                onDismiss()
-            }
-            MenuItem(
-                icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
-                label = if (isDownloaded) "Remove download" else "Download song",
-                subtitle = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
-                iconBg = tertiaryBg,
-                iconTint = scheme.onTertiaryContainer,
-            ) {
-                actions.toggleDownload(track)
-                onDismiss()
-            }
-            MenuItem(
-                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                label = "Play next",
-                subtitle = "Queue right after the current track",
-                iconBg = secondaryBg,
-                iconTint = scheme.onSecondaryContainer,
-            ) {
-                actions.playNext(track)
-                onDismiss()
-            }
-            MenuItem(
-                icon = Icons.AutoMirrored.Filled.QueueMusic,
-                label = "Add to queue",
-                subtitle = "Put this song at the end of the queue",
-                iconBg = neutralBg,
-                iconTint = scheme.onSurface,
-            ) {
-                actions.addToQueue(track)
-                onDismiss()
-            }
-            MenuItem(
-                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                label = "Add to playlist",
-                subtitle = "Save to one of your playlists",
-                iconBg = primaryBg,
-                iconTint = scheme.onPrimaryContainer,
-            ) {
-                onAddToPlaylist()
-                onDismiss()
-            }
-            if (!playlistId.isNullOrBlank() && playlistId != "liked") {
-                MenuItem(
-                    icon = Icons.Filled.Delete,
-                    label = "Remove from this playlist",
-                    subtitle = "Delete this song from the playlist",
-                    iconBg = scheme.errorContainer,
-                    iconTint = scheme.error,
-                    labelColor = scheme.error,
-                ) {
-                    actions.removeFromPlaylist(playlistId, track)
-                    onDismiss()
-                }
-            }
-            track.albumId?.let { id ->
-                MenuItem(
-                    icon = Icons.Filled.Album,
-                    label = "Go to album",
-                    subtitle = "View tracks from this release",
-                    iconBg = secondaryBg,
-                    iconTint = scheme.onSecondaryContainer,
-                ) {
-                    actions.openAlbum(id)
-                    onDismiss()
-                }
-            }
-            track.artistId?.let { id ->
-                MenuItem(
-                    icon = Icons.Filled.Person,
-                    label = "Go to artist",
-                    subtitle = "View artist profile and releases",
-                    iconBg = tertiaryBg,
-                    iconTint = scheme.onTertiaryContainer,
-                ) {
-                    actions.openArtist(id)
-                    onDismiss()
-                }
-            }
-            MenuItem(
-                icon = Icons.Filled.Share,
-                label = "Share",
-                subtitle = "Send a link to this song",
-                iconBg = neutralBg,
-                iconTint = scheme.onSurface,
-            ) {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(
-                        Intent.EXTRA_TEXT,
-                        "https://music.youtube.com/watch?v=${track.id}\n\n${track.title} — ${track.artist}",
+            data class TrackMenuEntry(
+                val icon: ImageVector,
+                val label: String,
+                val subtitle: String,
+                val iconBg: Color,
+                val iconTint: Color,
+                val labelColor: Color = scheme.onSurface,
+                val onClick: () -> Unit,
+            )
+            val entries = buildList {
+                add(
+                    TrackMenuEntry(
+                        icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
+                        subtitle = if (liked) "Remove this song from your liked collection" else "Save this song to your liked collection",
+                        iconBg = primaryBg,
+                        iconTint = if (liked) accent else scheme.onPrimaryContainer,
+                    ) {
+                        actions.toggleLike(track)
+                        onDismiss()
+                    },
+                )
+                add(
+                    TrackMenuEntry(
+                        icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
+                        label = if (isDownloaded) "Remove download" else "Download song",
+                        subtitle = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
+                        iconBg = tertiaryBg,
+                        iconTint = scheme.onTertiaryContainer,
+                    ) {
+                        actions.toggleDownload(track)
+                        onDismiss()
+                    },
+                )
+                add(
+                    TrackMenuEntry(
+                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        label = "Play next",
+                        subtitle = "Queue right after the current track",
+                        iconBg = secondaryBg,
+                        iconTint = scheme.onSecondaryContainer,
+                    ) {
+                        actions.playNext(track)
+                        onDismiss()
+                    },
+                )
+                add(
+                    TrackMenuEntry(
+                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        label = "Add to queue",
+                        subtitle = "Put this song at the end of the queue",
+                        iconBg = neutralBg,
+                        iconTint = scheme.onSurface,
+                    ) {
+                        actions.addToQueue(track)
+                        onDismiss()
+                    },
+                )
+                add(
+                    TrackMenuEntry(
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        label = "Add to playlist",
+                        subtitle = "Save to one of your playlists",
+                        iconBg = primaryBg,
+                        iconTint = scheme.onPrimaryContainer,
+                    ) {
+                        onAddToPlaylist()
+                        onDismiss()
+                    },
+                )
+                if (!playlistId.isNullOrBlank() && playlistId != "liked") {
+                    add(
+                        TrackMenuEntry(
+                            icon = Icons.Filled.Delete,
+                            label = "Remove from this playlist",
+                            subtitle = "Delete this song from the playlist",
+                            iconBg = scheme.errorContainer,
+                            iconTint = scheme.error,
+                            labelColor = scheme.error,
+                        ) {
+                            actions.removeFromPlaylist(playlistId, track)
+                            onDismiss()
+                        },
                     )
                 }
-                context.startActivity(Intent.createChooser(send, "Share song"))
-                onDismiss()
+                track.albumId?.let { id ->
+                    add(
+                        TrackMenuEntry(
+                            icon = Icons.Filled.Album,
+                            label = "Go to album",
+                            subtitle = "View tracks from this release",
+                            iconBg = secondaryBg,
+                            iconTint = scheme.onSecondaryContainer,
+                        ) {
+                            actions.openAlbum(id)
+                            onDismiss()
+                        },
+                    )
+                }
+                track.artistId?.let { id ->
+                    add(
+                        TrackMenuEntry(
+                            icon = Icons.Filled.Person,
+                            label = "Go to artist",
+                            subtitle = "View artist profile and releases",
+                            iconBg = tertiaryBg,
+                            iconTint = scheme.onTertiaryContainer,
+                        ) {
+                            actions.openArtist(id)
+                            onDismiss()
+                        },
+                    )
+                }
+                add(
+                    TrackMenuEntry(
+                        icon = Icons.Filled.Share,
+                        label = "Share",
+                        subtitle = "Send a link to this song",
+                        iconBg = neutralBg,
+                        iconTint = scheme.onSurface,
+                    ) {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "https://music.youtube.com/watch?v=${track.id}\n\n${track.title} — ${track.artist}",
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share song"))
+                        onDismiss()
+                    },
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+            ) {
+                entries.forEachIndexed { idx, entry ->
+                    MenuItem(
+                        icon = entry.icon,
+                        label = entry.label,
+                        subtitle = entry.subtitle,
+                        iconBg = entry.iconBg,
+                        iconTint = entry.iconTint,
+                        labelColor = entry.labelColor,
+                        shape = connectedVerticalItemShape(idx, entries.size, outer = 20.dp, inner = 6.dp),
+                        onClick = entry.onClick,
+                    )
+                }
             }
         }
     }
@@ -246,15 +295,22 @@ private fun MenuItem(
     iconBg: Color,
     iconTint: Color,
     labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    shape: Shape = RoundedCornerShape(18.dp),
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = shape,
+        color = cardBg,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -285,5 +341,6 @@ private fun MenuItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
     }
 }

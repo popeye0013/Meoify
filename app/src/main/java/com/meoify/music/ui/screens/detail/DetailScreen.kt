@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,6 +98,9 @@ import com.meoify.music.ui.components.PlaylistActionSheet
 import com.meoify.music.ui.components.PlaylistEditorSheet
 import com.meoify.music.ui.components.SectionHeader
 import com.meoify.music.ui.components.TrackCard
+import com.meoify.music.ui.components.connectedGridItemShape
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.Destination
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
@@ -322,8 +328,14 @@ private fun DetailContent(
         contentPadding = PaddingValues(bottom = LocalBottomContentInset.current),
     ) {
         item {
+            val customCover = com.meoify.music.ui.navigation.LocalLibrary.current.playlistCovers[page.id.removePrefix("VL")]
+            val displayPage = if (customCover != null && customCover != page.thumbnailUrl) {
+                page.copy(thumbnailUrl = customCover)
+            } else {
+                page
+            }
             DetailHeader(
-                page = page,
+                page = displayPage,
                 kindLabel = kindLabel,
                 accent = headerAccent,
                 scrollOffset = headerScroll,
@@ -396,6 +408,7 @@ private fun DetailContent(
                     } else {
                         null
                     },
+                    shape = connectedVerticalItemShape(idx, page.tracks.size),
                 )
             }
         }
@@ -403,25 +416,83 @@ private fun DetailContent(
         page.sections.forEach { section ->
             item { SectionHeader(title = section.title) }
             if (section.items.isNotEmpty()) {
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(section.items, key = { it.id }) { card ->
-                            when (card.kind) {
-                                MediaKind.ARTIST -> ArtistCard(card = card, onClick = { actions.openArtist(card.id) })
-                                else -> MediaCard(
-                                    card = card,
-                                    onClick = {
-                                        when (card.kind) {
-                                            MediaKind.ALBUM -> actions.openAlbum(card.id)
-                                            MediaKind.PLAYLIST, MediaKind.MIX -> actions.openPlaylist(card.id)
-                                            else -> actions.search(card.title)
-                                        }
-                                    },
-                                    width = 150.dp,
+                val isBrowseCategories = section.items.all { it.kind == MediaKind.BROWSE }
+                if (isBrowseCategories) {
+                    val rows = section.items.chunked(2)
+                    itemsIndexed(rows, key = { rowIdx, _ -> "${section.title}_cat_row_$rowIdx" }) { rowIdx, row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            row.forEachIndexed { colIdx, card ->
+                                val tileShape = connectedGridItemShape(
+                                    row = rowIdx,
+                                    col = colIdx,
+                                    rows = rows.size,
+                                    cols = 2,
+                                    outer = 18.dp,
+                                    inner = 6.dp,
                                 )
+                                Surface(
+                                    onClick = {
+                                        actions.openBrowse(card.id, card.browseParams, card.title, page.title)
+                                    },
+                                    shape = tileShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.CenterStart,
+                                    ) {
+                                        Text(
+                                            text = card.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            itemsIndexed(section.items, key = { idx, it -> "${it.id}_$idx" }) { idx, card ->
+                                when (card.kind) {
+                                    MediaKind.ARTIST -> ArtistCard(card = card, onClick = { actions.openArtist(card.id) })
+                                    else -> MediaCard(
+                                        card = card,
+                                        onClick = {
+                                            when (card.kind) {
+                                                MediaKind.ALBUM -> actions.openAlbum(card.id)
+                                                MediaKind.PLAYLIST, MediaKind.MIX -> actions.openPlaylist(card.id)
+                                                MediaKind.BROWSE -> actions.openBrowse(
+                                                    card.id,
+                                                    card.browseParams,
+                                                    card.title,
+                                                    page.title,
+                                                )
+                                                else -> actions.search(card.title)
+                                            }
+                                        },
+                                        width = 150.dp,
+                                        shape = connectedHorizontalItemShape(idx, section.items.size),
+                                    )
+                                }
                             }
                         }
                     }
@@ -444,6 +515,7 @@ private fun DetailContent(
                         } else {
                             null
                         },
+                        shape = connectedVerticalItemShape(idx, section.tracks.size),
                     )
                 }
             }
@@ -485,10 +557,23 @@ private fun DetailContent(
         } else {
             null
         }
+        val menuSubtitle = if (page.kind == MediaKind.PLAYLIST) {
+            val totalMs = page.tracks.sumOf { it.durationMs.coerceAtLeast(0L) }
+            listOfNotNull(
+                "${page.tracks.size} ${if (page.tracks.size == 1) "song" else "songs"}".takeIf { page.tracks.isNotEmpty() },
+                durationLabel(totalMs),
+                page.views,
+                page.privacy?.lowercase()?.replaceFirstChar { it.uppercase() },
+            ).joinToString(" • ").ifBlank { null }
+        } else {
+            page.subtitle
+        }
+        val menuCover = com.meoify.music.ui.navigation.LocalLibrary.current.playlistCovers[page.id.removePrefix("VL")]
+            ?: page.thumbnailUrl
         PlaylistActionSheet(
             title = page.title,
-            subtitle = page.subtitle,
-            artworkUrl = page.thumbnailUrl,
+            subtitle = menuSubtitle,
+            artworkUrl = menuCover,
             canEdit = canEdit,
             canSave = canSave,
             canDelete = canDelete,
@@ -563,9 +648,11 @@ private fun DetailContent(
             onSave = { edit: PlaylistEdit ->
                 val local = localId
                 if (local != null) {
-                    actions.renamePlaylist(local, edit.title)
-                    page = page.copy(title = edit.title)
-                    actions.showSnackbar("Playlist updated")
+                    actions.editPlaylist(local, edit)
+                    page = page.copy(
+                        title = edit.title,
+                        thumbnailUrl = edit.artworkUri ?: page.thumbnailUrl,
+                    )
                 } else {
                     actions.editPlaylist(page.id, edit)
                     page = page.copy(
@@ -573,6 +660,7 @@ private fun DetailContent(
                         description = edit.description.ifBlank { null },
                         privacy = edit.privacy,
                         comments = edit.comments,
+                        thumbnailUrl = edit.artworkUri ?: page.thumbnailUrl,
                     )
                 }
                 showEdit = false
@@ -691,21 +779,54 @@ private fun DetailHeader(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Surface(
-                onClick = onMenu,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.MoreHoriz,
-                        contentDescription = "Playlist options",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+            if (page.kind != MediaKind.BROWSE) {
+                Surface(
+                    onClick = onMenu,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.MoreHoriz,
+                            contentDescription = "Playlist options",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
+        }
+
+        if (page.kind == MediaKind.BROWSE) {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            )
+            if (!page.subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = page.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Start,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                )
+            }
+            return@Column
         }
 
         Box(
@@ -819,7 +940,7 @@ private fun DetailHeader(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
         )
-        if (!page.subtitle.isNullOrBlank()) {
+        if (!page.subtitle.isNullOrBlank() && page.kind != MediaKind.PLAYLIST) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = page.subtitle,
@@ -833,45 +954,62 @@ private fun DetailHeader(
                     .padding(horizontal = 28.dp),
             )
         }
-        if (page.tracks.isNotEmpty() || totalMs > 0L) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (page.tracks.isNotEmpty()) {
-                    MetaPill(
-                        icon = Icons.Filled.LibraryMusic,
-                        label = "${page.tracks.size} ${if (page.tracks.size == 1) "song" else "songs"}",
-                    )
+        val metaPills = buildList {
+            if (page.tracks.isNotEmpty()) {
+                add(
+                    Icons.Filled.LibraryMusic to
+                        "${page.tracks.size} ${if (page.tracks.size == 1) "song" else "songs"}",
+                )
+            }
+            durationLabel(totalMs)?.let { add(Icons.Filled.Schedule to it) }
+            page.views?.let { add(Icons.Filled.Visibility to it) }
+            page.privacy?.let { privacy ->
+                val icon = when (privacy) {
+                    "PUBLIC" -> Icons.Filled.Public
+                    "UNLISTED" -> Icons.Filled.Link
+                    else -> Icons.Filled.Lock
                 }
-                durationLabel(totalMs)?.let { MetaPill(icon = Icons.Filled.Schedule, label = it) }
-                page.privacy?.let { privacy ->
+                add(icon to privacy.lowercase().replaceFirstChar { it.uppercase() })
+            }
+        }
+        if (metaPills.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                metaPills.forEachIndexed { idx, (icon, label) ->
                     MetaPill(
-                        icon = when (privacy) {
-                            "PUBLIC" -> Icons.Filled.Public
-                            "UNLISTED" -> Icons.Filled.Link
-                            else -> Icons.Filled.Lock
-                        },
-                        label = privacy.lowercase().replaceFirstChar { it.uppercase() },
+                        icon = icon,
+                        label = label,
+                        shape = connectedHorizontalItemShape(
+                            index = idx,
+                            count = metaPills.size,
+                            outer = 20.dp,
+                            inner = 6.dp,
+                        ),
                     )
                 }
             }
         }
 
         Spacer(Modifier.height(18.dp))
+        val actionCount = if (canSave) 3 else 2
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Button(
                 onClick = onPlay,
                 enabled = page.tracks.isNotEmpty(),
-                shape = RoundedCornerShape(20.dp),
+                shape = connectedHorizontalItemShape(0, actionCount, outer = 24.dp, inner = 6.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -892,12 +1030,14 @@ private fun DetailHeader(
                 icon = Icons.Filled.Shuffle,
                 description = "Shuffle",
                 enabled = page.tracks.isNotEmpty(),
+                shape = connectedHorizontalItemShape(1, actionCount, outer = 24.dp, inner = 6.dp),
             )
             if (canSave) {
                 HeaderAction(
                     onClick = onSave,
                     icon = Icons.Filled.LibraryAdd,
                     description = "Save to library",
+                    shape = connectedHorizontalItemShape(2, actionCount, outer = 24.dp, inner = 6.dp),
                 )
             }
         }
@@ -910,11 +1050,12 @@ private fun HeaderAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     enabled: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
 ) {
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(58.dp),
@@ -933,9 +1074,10 @@ private fun HeaderAction(
 private fun MetaPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
 ) {
     Surface(
-        shape = CircleShape,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
     ) {
         Row(

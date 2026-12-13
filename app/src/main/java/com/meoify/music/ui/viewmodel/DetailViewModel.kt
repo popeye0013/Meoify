@@ -46,6 +46,12 @@ class DetailViewModel(
         is Destination.Album -> repository.album(destination.id)
         is Destination.Playlist -> fetchPlaylistWithOfflineFallback(destination.id)
         is Destination.Artist -> repository.artist(destination.id)
+        is Destination.Browse -> repository.browsePage(
+            browseId = destination.browseId,
+            params = destination.params,
+            title = destination.title,
+            subtitle = destination.subtitle,
+        )
         is Destination.Liked -> DetailPage(
             id = "liked",
             kind = MediaKind.PLAYLIST,

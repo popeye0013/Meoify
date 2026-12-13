@@ -219,7 +219,7 @@ fun ShareStorySheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 OutlinedButton(
                     onClick = {
@@ -231,7 +231,7 @@ fun ShareStorySheet(
                             onDismiss()
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),
@@ -246,7 +246,7 @@ fun ShareStorySheet(
                         shareTrackLinkOnly(context, track)
                         onDismiss()
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(46.dp),

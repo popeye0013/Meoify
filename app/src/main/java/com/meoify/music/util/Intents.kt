@@ -24,9 +24,9 @@ fun Context.openUrl(url: String) {
  * pick whichever app they actually use. Returns false when no UPI app can
  * handle the request (the caller then offers the UPI ID to copy).
  *
- * Notes on the parameters: `tr` is a unique transaction reference and
- * `mode=02` marks an intent payment; a few apps (notably Paytm) reject
- * requests that omit them.
+ * Uses standard P2P parameters (`pa`, `pn`, `cu`, `tn`, `am`) without merchant-only
+ * `tr`/`mode=02` flags so personal VPAs are accepted by Google Pay as well as
+ * PhonePe and Paytm.
  */
 fun Context.openUpiPayment(
     upiId: String,
@@ -34,26 +34,29 @@ fun Context.openUpiPayment(
     note: String? = null,
     amount: String? = null,
 ): Boolean {
-    val transactionRef = "MEO" + System.currentTimeMillis()
     val uri = Uri.parse("upi://pay").buildUpon()
         .appendQueryParameter("pa", upiId)
         .appendQueryParameter("pn", payeeName)
         .appendQueryParameter("cu", "INR")
-        .appendQueryParameter("tr", transactionRef)
-        .appendQueryParameter("mode", "02")
         .apply {
             if (!note.isNullOrBlank()) appendQueryParameter("tn", note)
             if (!amount.isNullOrBlank()) appendQueryParameter("am", amount)
         }
         .build()
 
-    val payIntent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val payIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        if (this@openUpiPayment !is android.app.Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
     // With the <queries> entry in the manifest this sees every installed UPI
     // app, so devices without one get the copy fallback instead of an empty
     // chooser.
     if (packageManager.queryIntentActivities(payIntent, 0).isEmpty()) return false
     val chooser = Intent.createChooser(payIntent, "Pay with UPI").apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (this@openUpiPayment !is android.app.Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
     return try {
         startActivity(chooser)

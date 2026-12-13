@@ -64,6 +64,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +81,9 @@ import com.meoify.music.ui.components.ArtistCard
 import com.meoify.music.ui.components.MediaCard
 import com.meoify.music.ui.components.ShimmerBox
 import com.meoify.music.ui.components.TrackCard
+import com.meoify.music.ui.components.connectedGridItemShape
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
 import com.meoify.music.ui.navigation.LocalPlayerState
@@ -293,9 +297,9 @@ private fun FilterRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        SearchFilter.entries.forEach { option ->
+        SearchFilter.entries.forEachIndexed { idx, option ->
             SearchChip(
                 label = when (option) {
                     SearchFilter.SONGS -> "Tracks"
@@ -304,6 +308,12 @@ private fun FilterRow(
                     SearchFilter.PLAYLISTS -> "Playlists"
                 },
                 selected = filter == option,
+                shape = connectedHorizontalItemShape(
+                    index = idx,
+                    count = SearchFilter.entries.size,
+                    outer = 20.dp,
+                    inner = 6.dp,
+                ),
                 onClick = { onFilterChange(option) },
                 modifier = Modifier.weight(1f),
             )
@@ -317,14 +327,15 @@ private fun SearchChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(50),
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
+        shape = shape,
         color = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surfaceContainerLow
         },
         modifier = modifier,
     ) {
@@ -396,10 +407,12 @@ private fun BrowseAll(
                     TextButton(onClick = onClearRecent) { Text("Clear all") }
                 }
             }
-            items(recentSearches, key = { it }) { recent ->
+            items(recentSearches.size, key = { idx -> recentSearches[idx] }) { idx ->
+                val recent = recentSearches[idx]
+                val recentShape = connectedVerticalItemShape(idx, recentSearches.size, outer = 18.dp, inner = 6.dp)
                 Surface(
                     onClick = { onSearch(recent) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = recentShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -469,10 +482,11 @@ private fun BrowseAll(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val actions = LocalAppActions.current
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     ExploreCategoryCard(
                         title = "New releases",
@@ -480,7 +494,10 @@ private fun BrowseAll(
                         icon = Icons.Rounded.NewReleases,
                         iconBg = scheme.primaryContainer,
                         iconTint = scheme.onPrimaryContainer,
-                        onClick = { onSearch("New releases") },
+                        shape = connectedGridItemShape(0, 0, 2, 2, outer = 22.dp, inner = 6.dp),
+                        onClick = {
+                            actions.openBrowse("FEmusic_new_releases", null, "New releases", "Fresh drops")
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     ExploreCategoryCard(
@@ -489,13 +506,16 @@ private fun BrowseAll(
                         icon = Icons.AutoMirrored.Rounded.TrendingUp,
                         iconBg = scheme.tertiaryContainer,
                         iconTint = scheme.onTertiaryContainer,
-                        onClick = { onSearch("Top charts") },
+                        shape = connectedGridItemShape(0, 1, 2, 2, outer = 22.dp, inner = 6.dp),
+                        onClick = {
+                            actions.openBrowse("FEmusic_charts", null, "Charts", "Top trending")
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     ExploreCategoryCard(
                         title = "Moods & genres",
@@ -503,7 +523,10 @@ private fun BrowseAll(
                         icon = Icons.Rounded.Mood,
                         iconBg = scheme.secondaryContainer,
                         iconTint = scheme.onSecondaryContainer,
-                        onClick = { onSearch("Moods and genres") },
+                        shape = connectedGridItemShape(1, 0, 2, 2, outer = 22.dp, inner = 6.dp),
+                        onClick = {
+                            actions.openBrowse("FEmusic_moods_and_genres", null, "Moods & genres", "Every vibe")
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     ExploreCategoryCard(
@@ -512,7 +535,10 @@ private fun BrowseAll(
                         icon = Icons.Rounded.Podcasts,
                         iconBg = scheme.primaryContainer,
                         iconTint = scheme.primary,
-                        onClick = { onSearch("Podcasts") },
+                        shape = connectedGridItemShape(1, 1, 2, 2, outer = 22.dp, inner = 6.dp),
+                        onClick = {
+                            actions.openBrowse("FEmusic_podcasts", null, "Podcasts", "Shows & talk")
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -529,16 +555,22 @@ private fun BrowseAll(
             )
         }
 
-        items(genres.chunked(2)) { row ->
+        val genreRows = genres.chunked(2)
+        items(genreRows.size) { rowIdx ->
+            val row = genreRows[rowIdx]
+            val actions = LocalAppActions.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                row.forEach { (genre, accent) ->
+                row.forEachIndexed { colIdx, (genre, accent) ->
                     GenreTile(
                         label = genre,
                         accent = accent,
-                        onClick = { onSearch("$genre music") },
+                        shape = connectedGridItemShape(rowIdx, colIdx, genreRows.size, 2, outer = 18.dp, inner = 6.dp),
+                        onClick = {
+                            actions.openBrowse("mood:$genre", null, genre, "Moods & genres")
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -557,11 +589,12 @@ private fun ExploreCategoryCard(
     iconTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(20.dp),
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier,
     ) {
         Row(
@@ -610,10 +643,11 @@ private fun GenreTile(
     accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.height(54.dp),
     ) {

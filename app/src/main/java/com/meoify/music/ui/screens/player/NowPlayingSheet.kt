@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -53,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.meoify.music.ui.components.connectedHorizontalItemShape
+import com.meoify.music.ui.components.connectedVerticalItemShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -176,8 +179,8 @@ internal fun NowPlayingSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 QuickAction(
                     icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -185,6 +188,7 @@ internal fun NowPlayingSheet(
                     active = liked,
                     accent = accent,
                     iconBg = primaryBg,
+                    shape = connectedHorizontalItemShape(0, 4, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -195,6 +199,7 @@ internal fun NowPlayingSheet(
                     label = "Add to playlist",
                     accent = accent,
                     iconBg = secondaryBg,
+                    shape = connectedHorizontalItemShape(1, 4, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onAddToPlaylist)
@@ -204,6 +209,7 @@ internal fun NowPlayingSheet(
                     label = "Share",
                     accent = accent,
                     iconBg = neutralBg,
+                    shape = connectedHorizontalItemShape(2, 4, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onShare)
@@ -214,6 +220,7 @@ internal fun NowPlayingSheet(
                     active = sleepLeftMinutes != null,
                     accent = accent,
                     iconBg = tertiaryBg,
+                    shape = connectedHorizontalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     closeThen(onSleepTimer)
@@ -221,72 +228,74 @@ internal fun NowPlayingSheet(
             }
 
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            )
 
-            SheetAction(
-                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                label = "Play next",
-                supporting = "Queue this song right after the current one",
-                iconBg = primaryBg,
-                tint = scheme.onPrimaryContainer,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                closeThen { actions.playNext(track) }
-            }
-            SheetAction(
-                icon = Icons.AutoMirrored.Filled.QueueMusic,
-                label = "Add to queue",
-                supporting = "Put this song at the end of the queue",
-                iconBg = secondaryBg,
-                tint = scheme.onSecondaryContainer,
-            ) {
-                closeThen { actions.addToQueue(track) }
-            }
-            SheetAction(
-                icon = Icons.Filled.VideoLibrary,
-                label = "Open video",
-                supporting = "Watch on YouTube Music",
-                iconBg = tertiaryBg,
-                tint = scheme.onTertiaryContainer,
-            ) {
-                closeThen(onOpenVideo)
-            }
-            SheetAction(
-                icon = Icons.Filled.Lyrics,
-                label = if (lyricsPreviewEnabled) "Lyrics on" else "Lyrics off",
-                supporting = "Show synced lyrics on Now Playing",
-                iconBg = primaryBg,
-                tint = if (lyricsPreviewEnabled) accent else scheme.onPrimaryContainer,
-            ) {
-                closeThen(onToggleLyricsPreview)
-            }
-            SheetAction(
-                icon = Icons.Filled.Timer,
-                label = "Sleep timer",
-                supporting = sleepLeftMinutes?.let { "$it min left" }
-                    ?: "Stop playback automatically",
-                iconBg = tertiaryBg,
-                tint = if (sleepLeftMinutes != null) accent else scheme.onTertiaryContainer,
-            ) {
-                closeThen(onSleepTimer)
-            }
-
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            )
-
-            SheetAction(
-                icon = Icons.Filled.Info,
-                label = "Song details",
-                supporting = "Title, artist, album and more",
-                iconBg = neutralBg,
-                tint = scheme.onSurface,
-            ) {
-                showDetails = true
+                SheetAction(
+                    icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    label = "Play next",
+                    supporting = "Queue this song right after the current one",
+                    iconBg = primaryBg,
+                    tint = scheme.onPrimaryContainer,
+                    shape = connectedVerticalItemShape(0, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen { actions.playNext(track) }
+                }
+                SheetAction(
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    label = "Add to queue",
+                    supporting = "Put this song at the end of the queue",
+                    iconBg = secondaryBg,
+                    tint = scheme.onSecondaryContainer,
+                    shape = connectedVerticalItemShape(1, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen { actions.addToQueue(track) }
+                }
+                SheetAction(
+                    icon = Icons.Filled.VideoLibrary,
+                    label = "Open video",
+                    supporting = "Watch on YouTube Music",
+                    iconBg = tertiaryBg,
+                    tint = scheme.onTertiaryContainer,
+                    shape = connectedVerticalItemShape(2, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen(onOpenVideo)
+                }
+                SheetAction(
+                    icon = Icons.Filled.Lyrics,
+                    label = if (lyricsPreviewEnabled) "Lyrics on" else "Lyrics off",
+                    supporting = "Show synced lyrics on Now Playing",
+                    iconBg = primaryBg,
+                    tint = if (lyricsPreviewEnabled) accent else scheme.onPrimaryContainer,
+                    shape = connectedVerticalItemShape(3, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen(onToggleLyricsPreview)
+                }
+                SheetAction(
+                    icon = Icons.Filled.Timer,
+                    label = "Sleep timer",
+                    supporting = sleepLeftMinutes?.let { "$it min left" }
+                        ?: "Stop playback automatically",
+                    iconBg = tertiaryBg,
+                    tint = if (sleepLeftMinutes != null) accent else scheme.onTertiaryContainer,
+                    shape = connectedVerticalItemShape(4, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen(onSleepTimer)
+                }
+                SheetAction(
+                    icon = Icons.Filled.Info,
+                    label = "Song details",
+                    supporting = "Title, artist, album and more",
+                    iconBg = neutralBg,
+                    tint = scheme.onSurface,
+                    shape = connectedVerticalItemShape(5, 6, outer = 20.dp, inner = 6.dp),
+                ) {
+                    showDetails = true
+                }
             }
         }
     }
@@ -346,18 +355,19 @@ private fun QuickAction(
     active: Boolean = false,
     accent: Color = MaterialTheme.colorScheme.primary,
     iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .clickable {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -403,21 +413,26 @@ private fun SheetAction(
     supporting: String,
     iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp),
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        shape = shape,
+        color = cardBg,
+        modifier = Modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -454,6 +469,7 @@ private fun SheetAction(
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )
+        }
     }
 }
 

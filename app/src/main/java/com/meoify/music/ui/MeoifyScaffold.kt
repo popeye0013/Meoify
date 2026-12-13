@@ -425,8 +425,16 @@ fun MeoifyScaffold(
                                 // Only commit the tab after a swipe settles, so
                                 // swiping several pages does not fight the
                                 // pager's own animation.
+                                val pagerHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                                 LaunchedEffect(pagerState) {
+                                    var previousPage = pagerState.settledPage
                                     snapshotFlow { pagerState.settledPage }.collect { page ->
+                                        if (page != previousPage) {
+                                            previousPage = page
+                                            pagerHaptic.performHapticFeedback(
+                                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
                                         tabs.getOrNull(page)?.let(onTabChange)
                                     }
                                 }

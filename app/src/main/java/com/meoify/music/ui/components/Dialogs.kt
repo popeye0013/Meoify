@@ -275,12 +275,15 @@ private fun PlaylistChoiceList(
 ) {
     LazyColumn(
         modifier = Modifier.heightIn(max = maxHeight),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(items, key = { it.id }) { item ->
+        items(items.size, key = { idx -> items[idx].id }) { idx ->
+            val item = items[idx]
+            val itemShape = connectedVerticalItemShape(idx, items.size, outer = 20.dp, inner = 6.dp)
+            val cardBg = MaterialTheme.colorScheme.surfaceContainerHigh
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = itemShape,
+                color = cardBg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onPick(item.id) },
