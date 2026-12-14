@@ -1004,7 +1004,7 @@ fun SettingsScreen(
                         expanded = syncExpanded || searchQuery.isNotBlank(),
                         onToggle = { syncExpanded = !syncExpanded },
                     ) {
-                        SettingsInnerCard {
+                        SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             ToggleRow(
                                 icon = Icons.Filled.CloudSync,
                                 title = "YouTube Music history",
@@ -1233,7 +1233,7 @@ fun SettingsScreen(
                         expanded = supportExpanded || searchQuery.isNotBlank(),
                         onToggle = { supportExpanded = !supportExpanded },
                     ) {
-                        SettingsInnerCard {
+                        SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             DonateCard(
                                 onDonate = {
                                     val started = context.openUpiPayment(
@@ -2270,11 +2270,11 @@ private fun DonateCard(
         )
 
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(
                 onClick = onDonate,
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(18.dp),
+                shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
             ) {
                 Icon(Icons.Filled.CurrencyRupee, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -2282,7 +2282,7 @@ private fun DonateCard(
             }
             FilledTonalButton(
                 onClick = onCopy,
-                shape = RoundedCornerShape(18.dp),
+                shape = connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
             ) {
                 Text("Copy")
             }
@@ -2339,11 +2339,12 @@ private fun ConnectedSettingItem(
 @Composable
 private fun SettingsInnerCard(
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = containerColor,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
