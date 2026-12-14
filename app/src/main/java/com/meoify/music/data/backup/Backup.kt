@@ -1,7 +1,11 @@
 package com.meoify.music.data.backup
 
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Base64
 import com.meoify.music.data.local.LibraryStore
 import com.meoify.music.data.local.SettingsStore
@@ -55,6 +59,11 @@ internal fun looksLikeMeoifyBackup(text: String): Boolean = runCatching {
     Json.parseToJsonElement(text).jsonObject["format"]?.jsonPrimitive?.contentOrNull == "meoify-backup"
 }.getOrDefault(false)
 
+data class LocalBackupResult(
+    val path: String,
+    val playlists: Int,
+)
+
 data class RestoreResult(
     val playlists: Int,
     val profileName: String?,
@@ -86,14 +95,75 @@ class BackupManager(
 
     /** Writes the current library and profile to [uri]. Returns the playlist count. */
     suspend fun exportTo(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val backup = buildBackup()
+        val stream = context.contentResolver.openOutputStream(uri)
+            ?: error("Couldn't open the selected file for writing")
+        stream.use { it.write(json.encodeToString(backup).toByteArray()) }
+        backup.playlists.size
+    }
+
+    /**
+     * Automatically saves a JSON backup to the `Downloads/Meoify` folder on
+     * device storage without requiring storage permissions on Android 10+.
+     */
+    suspend fun exportToMeoifyFolder(): String = exportToMeoifyFolderWithDetails().path
+
+    suspend fun exportToMeoifyFolderWithDetails(): LocalBackupResult = withContext(Dispatchers.IO) {
+        val backup = buildBackup()
+        val payload = json.encodeToString(backup).toByteArray()
+        val fileName = "meoify-auto-backup.json"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val relPath = "${Environment.DIRECTORY_DOWNLOADS}/Meoify"
+            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            val existingUri = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                selection,
+                arrayOf(fileName, "$relPath%"),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val id = cursor.getLong(0)
+                    Uri.withAppendedPath(collection, id.toString())
+                } else {
+                    null
+                }
+            }
+            val targetUri = existingUri ?: resolver.insert(
+                collection,
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+                },
+            ) ?: error("Couldn't create backup in $relPath")
+
+            resolver.openOutputStream(targetUri, "wt")?.use { it.write(payload) }
+                ?: error("Couldn't write backup in $relPath")
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "Meoify",
+            ).apply { mkdirs() }
+            File(dir, fileName).writeBytes(payload)
+        }
+        settings.setLocalLastBackupAt(System.currentTimeMillis())
+        LocalBackupResult(
+            path = "Downloads/Meoify/$fileName",
+            playlists = backup.playlists.size,
+        )
+    }
+
+    private suspend fun buildBackup(): MeoifyBackup {
         val current = settings.current()
         val data = library.current()
-
         val avatar = current.localAvatarPath?.let { path ->
             runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()
         }
-
-        val backup = MeoifyBackup(
+        return MeoifyBackup(
             profile = BackupProfile(
                 name = current.localProfileName,
                 avatarBase64 = avatar?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
@@ -106,11 +176,6 @@ class BackupManager(
                 )
             },
         )
-
-        val stream = context.contentResolver.openOutputStream(uri)
-            ?: error("Couldn't open the selected file for writing")
-        stream.use { it.write(json.encodeToString(backup).toByteArray()) }
-        backup.playlists.size
     }
 
     /** Replaces local playlists and the local profile with the contents of [uri]. */

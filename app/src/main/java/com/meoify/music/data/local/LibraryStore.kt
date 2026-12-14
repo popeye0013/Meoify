@@ -125,6 +125,45 @@ class LibraryStore(private val context: Context) {
         }
     }
 
+    /**
+     * Merges [remoteEvents] into the local listening history without double-counting
+     * sessions sharing the same [ListeningEvent.sessionId]. Returns how many events
+     * were added or updated.
+     */
+    suspend fun mergeListeningEvents(remoteEvents: List<ListeningEvent>): Int {
+        if (remoteEvents.isEmpty()) return 0
+        return historyMutex.withLock {
+            var changed = 0
+            context.libraryStore.edit { prefs ->
+                val existing = decodeListeningEvents(prefs[Keys.historyEvents])
+                val byKey = LinkedHashMap<String, ListeningEvent>(existing.size + remoteEvents.size)
+                fun eventKey(e: ListeningEvent): String =
+                    e.sessionId?.takeIf { it.isNotBlank() } ?: "${e.trackId}_${e.timestampMs}"
+
+                existing.forEach { byKey[eventKey(it)] = it }
+                remoteEvents.forEach { remote ->
+                    val key = eventKey(remote)
+                    val prev = byKey[key]
+                    if (prev == null) {
+                        byKey[key] = remote
+                        changed++
+                    } else if (remote.listenedMs > prev.listenedMs) {
+                        byKey[key] = prev.copy(
+                            listenedMs = remote.listenedMs,
+                            timestampMs = maxOf(prev.timestampMs, remote.timestampMs),
+                        )
+                        changed++
+                    }
+                }
+                val merged = byKey.values
+                    .sortedByDescending { it.timestampMs }
+                    .take(5000)
+                prefs[Keys.historyEvents] = json.encodeToString(merged)
+            }
+            changed
+        }
+    }
+
     fun clearRecent() = scope.launch {
         context.libraryStore.edit { it[Keys.recent] = "[]" }
     }

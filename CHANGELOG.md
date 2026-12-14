@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.9
+- **GitHub Gist stats backup**: Back up and restore your listening statistics privately using GitHub Gist in Stats options, with your connected `@username` displayed and automatic play merging across devices.
+- **Scheduled 9:00 AM auto backups**: Added **Never**, **Daily**, **Weekly**, and **Monthly** backup schedules around 9:00 AM for both GitHub Gist stats and local backups saved to `Downloads/Meoify`, plus detailed notifications when backups or restores finish.
+- **Redesigned Settings & sheets**: Updated **Appearance**, **Playback**, **Offline**, **Library**, **Backup & restore**, **About**, **Liquid glass (BETA)**, and **Theme Preset** with connected card groups.
+- **Stats & Home fixes**: Added connected card groups to **Top albums** and **Recent listening activity**, simplified Stats options, and fixed **Trending now** so it always appears on Home even when connected to YouTube Music.
+
 ## 3.7.8
 - **Connected Button Group UI expansion**: Extended connected Button Group shapes to **Downloads**, **Download Queue** (action buttons and queued items), **Library Songs**, **Library Albums** grid, **Smart Mixes** (`Moods` and `Artists from your liked songs` pills), **Stats options** time period and sort pills, and **Edit playlist** Privacy & Comments pills with improved modal sheet contrast.
 - **Downloads UI polish**: Added circular (`CircleShape`) backgrounds to the download, download queue, and delete icons across the Downloads and Download Queue screens.

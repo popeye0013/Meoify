@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -145,6 +146,7 @@ import com.meoify.music.R
 import com.meoify.music.data.UpdateChecker
 import com.meoify.music.data.backup.BackupManager
 import com.meoify.music.data.model.AccountInfo
+import com.meoify.music.data.model.BackupFrequency
 import com.meoify.music.data.model.DeveloperInfo
 import com.meoify.music.data.model.DownloadState
 import com.meoify.music.data.model.ThemeMode
@@ -152,7 +154,9 @@ import com.meoify.music.data.model.ThemePreset
 import com.meoify.music.data.model.formatDownloadBytes
 import com.meoify.music.ui.components.AudioQualitySheet
 import com.meoify.music.ui.components.ChangelogSheet
+import com.meoify.music.ui.components.PillChip
 import com.meoify.music.ui.components.ProfileAvatar
+import com.meoify.music.ui.components.connectedHorizontalItemShape
 import com.meoify.music.ui.components.connectedVerticalItemShape
 import com.meoify.music.ui.navigation.LocalAppActions
 import com.meoify.music.ui.navigation.LocalBottomContentInset
@@ -557,86 +561,112 @@ fun SettingsScreen(
                     expanded = appearanceExpanded || searchQuery.isNotBlank(),
                     onToggle = { appearanceExpanded = !appearanceExpanded },
                 ) {
-                    SettingsInnerCard {
-                        Text(
-                            text = "Theme",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 10.dp, start = 4.dp),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                        ) {
-                            ThemeMode.entries.forEachIndexed { index, mode ->
-                                SegmentedButton(
-                                    selected = settings.themeMode == mode,
-                                    onClick = { app.container.settings.setThemeMode(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 3) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "Theme",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(
-                                        when (mode) {
+                                    val modes = ThemeMode.entries
+                                    modes.forEachIndexed { index, mode ->
+                                        val label = when (mode) {
                                             ThemeMode.SYSTEM -> "System"
                                             ThemeMode.DARK -> "Dark"
                                             ThemeMode.LIGHT -> "Light"
-                                        },
-                                    )
+                                        }
+                                        PillChip(
+                                            label = label,
+                                            selected = settings.themeMode == mode,
+                                            shape = connectedHorizontalItemShape(
+                                                index,
+                                                modes.size,
+                                                outer = 16.dp,
+                                                inner = 6.dp,
+                                            ),
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            onClick = { app.container.settings.setThemeMode(mode) },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 9.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        ActionRow(
-                            icon = Icons.Filled.ColorLens,
-                            title = "Theme Preset",
-                            subtitle = "${settings.themePreset.label} · ${settings.themePreset.description}",
-                            onClick = { showThemePresetDialog = true },
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.Album,
-                            title = "Dynamic player colors",
-                            subtitle = "Adapt app colors to the current album artwork",
-                            checked = settings.useAlbumArtTheme,
-                            onCheckedChange = { app.container.settings.setUseAlbumArtTheme(it) },
-                        )
+                        ConnectedSettingItem(1, 3) {
+                            ActionRow(
+                                icon = Icons.Filled.ColorLens,
+                                title = "Theme Preset",
+                                subtitle = "${settings.themePreset.label} · ${settings.themePreset.description}",
+                                onClick = { showThemePresetDialog = true },
+                            )
+                        }
+                        ConnectedSettingItem(2, 3) {
+                            ToggleRow(
+                                icon = Icons.Filled.Album,
+                                title = "Dynamic player colors",
+                                subtitle = "Adapt app colors to the current album artwork",
+                                checked = settings.useAlbumArtTheme,
+                                onCheckedChange = { app.container.settings.setUseAlbumArtTheme(it) },
+                            )
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
-                    SettingsInnerCard {
-                        ToggleRow(
-                            icon = Icons.Filled.AutoAwesome,
-                            title = "Use Smooth Corners",
-                            subtitle = "Continuous corner curvature. May affect performance on low-end devices.",
-                            checked = settings.smoothCorners,
-                            onCheckedChange = { app.container.settings.setSmoothCorners(it) },
-                        )
-                        ActionRow(
-                            icon = Icons.Filled.BlurOn,
-                            title = "Liquid glass (BETA)",
-                            subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
-                            onClick = { showBlurSettingsDialog = true },
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.Speed,
-                            title = "High refresh rate",
-                            subtitle = "Request the fastest refresh rate your display supports",
-                            checked = settings.highRefreshRate,
-                            onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.Vibration,
-                            title = "Haptic feedback",
-                            subtitle = "Play light feedback for gestures and controls",
-                            checked = settings.hapticsEnabled,
-                            onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.DarkMode,
-                            title = "Pure black",
-                            subtitle = "True black surfaces for OLED screens",
-                            checked = settings.pureBlack,
-                            onCheckedChange = { app.container.settings.setPureBlack(it) },
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 5) {
+                            ToggleRow(
+                                icon = Icons.Filled.AutoAwesome,
+                                title = "Use Smooth Corners",
+                                subtitle = "Continuous corner curvature. May affect performance on low-end devices.",
+                                checked = settings.smoothCorners,
+                                onCheckedChange = { app.container.settings.setSmoothCorners(it) },
+                            )
+                        }
+                        ConnectedSettingItem(1, 5) {
+                            ActionRow(
+                                icon = Icons.Filled.BlurOn,
+                                title = "Liquid glass (BETA)",
+                                subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
+                                onClick = { showBlurSettingsDialog = true },
+                            )
+                        }
+                        ConnectedSettingItem(2, 5) {
+                            ToggleRow(
+                                icon = Icons.Filled.Speed,
+                                title = "High refresh rate",
+                                subtitle = "Request the fastest refresh rate your display supports",
+                                checked = settings.highRefreshRate,
+                                onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
+                            )
+                        }
+                        ConnectedSettingItem(3, 5) {
+                            ToggleRow(
+                                icon = Icons.Filled.Vibration,
+                                title = "Haptic feedback",
+                                subtitle = "Play light feedback for gestures and controls",
+                                checked = settings.hapticsEnabled,
+                                onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
+                            )
+                        }
+                        ConnectedSettingItem(4, 5) {
+                            ToggleRow(
+                                icon = Icons.Filled.DarkMode,
+                                title = "Pure black",
+                                subtitle = "True black surfaces for OLED screens",
+                                checked = settings.pureBlack,
+                                onCheckedChange = { app.container.settings.setPureBlack(it) },
+                            )
+                        }
                     }
                 }
             }
@@ -651,166 +681,175 @@ fun SettingsScreen(
                     expanded = playbackExpanded || searchQuery.isNotBlank(),
                     onToggle = { playbackExpanded = !playbackExpanded },
                 ) {
-                    SettingsInnerCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { showQualitySheet = true }
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.HighQuality)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Audio quality",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "${settings.quality.title} • ${settings.quality.description}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Change audio quality",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    SettingsInnerCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { actions.openEqualizer() }
-                                .padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.GraphicEq)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Equalizer & Spatial Audio",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "10/31-band EQ, spatial sound, AI auto-tune & LUFS limiter",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Open equalizer",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    SettingsInnerCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SettingsIconTile(icon = Icons.Filled.Tune)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Crossfade",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "Overlap the end of a song with the start of the next",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Slider(
-                                        value = crossfadeDraft,
-                                        onValueChange = { crossfadeDraft = it },
-                                        onValueChangeFinished = {
-                                            val seconds = crossfadeDraft.roundToInt().coerceIn(0, 12)
-                                            crossfadeDraft = seconds.toFloat()
-                                            app.container.settings.setCrossfadeSeconds(seconds)
-                                        },
-                                        valueRange = 0f..12f,
-                                        steps = 11,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(Modifier.width(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 2) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { showQualitySheet = true }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconTile(icon = Icons.Filled.HighQuality)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (crossfadeSeconds == 0) "Off" else "$crossfadeSeconds s",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Audio quality",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
                                     )
+                                    Text(
+                                        text = "${settings.quality.title} • ${settings.quality.description}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Change audio quality",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        ConnectedSettingItem(1, 2) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { actions.openEqualizer() }
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconTile(icon = Icons.Filled.GraphicEq)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Equalizer & Spatial Audio",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "10/31-band EQ, spatial sound, AI auto-tune & LUFS limiter",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Open equalizer",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 4) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SettingsIconTile(icon = Icons.Filled.Tune)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Crossfade",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "Overlap the end of a song with the start of the next",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Slider(
+                                            value = crossfadeDraft,
+                                            onValueChange = { crossfadeDraft = it },
+                                            onValueChangeFinished = {
+                                                val seconds = crossfadeDraft.roundToInt().coerceIn(0, 12)
+                                                crossfadeDraft = seconds.toFloat()
+                                                app.container.settings.setCrossfadeSeconds(seconds)
+                                            },
+                                            valueRange = 0f..12f,
+                                            steps = 11,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = if (crossfadeSeconds == 0) "Off" else "$crossfadeSeconds s",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
                                 }
                             }
                         }
-                        ToggleRow(
-                            icon = Icons.Filled.Timeline,
-                            title = "Gapless playback",
-                            subtitle = if (crossfadeSeconds == 0) {
-                                "Seamless transitions when the codec and device support them"
-                            } else {
-                                "Disabled while crossfade is on"
-                            },
-                            checked = settings.gaplessEnabled,
-                            onCheckedChange = { app.container.settings.setGaplessEnabled(it) },
-                            enabled = crossfadeSeconds == 0,
-                        )
-                        ToggleRow(
-                            icon = Icons.Filled.VolumeUp,
-                            title = "Enable ReplayGain",
-                            subtitle = "Normalize volume levels using ReplayGain metadata and loudness analysis",
-                            checked = settings.volumeNormalization,
-                            onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
-                        )
-                        val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-                        val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
-                        ActionRow(
-                            icon = Icons.Filled.BatterySaver,
-                            title = "Battery Optimization",
-                            subtitle = if (batteryOptimized) {
-                                "Restricted — tap to allow uninterrupted background playback"
-                            } else {
-                                "Disabled for Meoify"
-                            },
-                            onClick = {
-                                if (!batteryOptimized) {
-                                    actions.showSnackbar("Battery optimization is already disabled")
-                                    return@ActionRow
-                                }
-                                val packageUri = Uri.parse("package:${context.packageName}")
-                                val requestIntent = android.content.Intent(
-                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    packageUri,
-                                )
-                                val detailsIntent = android.content.Intent(
-                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    packageUri,
-                                )
-                                val settingsIntent = android.content.Intent(
-                                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
-                                )
-                                val opened = runCatching { context.startActivity(requestIntent) }.isSuccess ||
-                                    runCatching { context.startActivity(detailsIntent) }.isSuccess ||
-                                    runCatching { context.startActivity(settingsIntent) }.isSuccess
-                                if (!opened) {
-                                    actions.showSnackbar("Couldn't open battery settings")
-                                }
-                            },
-                        )
+                        ConnectedSettingItem(1, 4) {
+                            ToggleRow(
+                                icon = Icons.Filled.Timeline,
+                                title = "Gapless playback",
+                                subtitle = if (crossfadeSeconds == 0) {
+                                    "Seamless transitions when the codec and device support them"
+                                } else {
+                                    "Disabled while crossfade is on"
+                                },
+                                checked = settings.gaplessEnabled,
+                                onCheckedChange = { app.container.settings.setGaplessEnabled(it) },
+                                enabled = crossfadeSeconds == 0,
+                            )
+                        }
+                        ConnectedSettingItem(2, 4) {
+                            ToggleRow(
+                                icon = Icons.Filled.VolumeUp,
+                                title = "Enable ReplayGain",
+                                subtitle = "Normalize volume levels using ReplayGain metadata and loudness analysis",
+                                checked = settings.volumeNormalization,
+                                onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
+                            )
+                        }
+                        ConnectedSettingItem(3, 4) {
+                            val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                            val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                            ActionRow(
+                                icon = Icons.Filled.BatterySaver,
+                                title = "Battery Optimization",
+                                subtitle = if (batteryOptimized) {
+                                    "Restricted — tap to allow uninterrupted background playback"
+                                } else {
+                                    "Disabled for Meoify"
+                                },
+                                onClick = {
+                                    if (!batteryOptimized) {
+                                        actions.showSnackbar("Battery optimization is already disabled")
+                                        return@ActionRow
+                                    }
+                                    val packageUri = Uri.parse("package:${context.packageName}")
+                                    val requestIntent = android.content.Intent(
+                                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        packageUri,
+                                    )
+                                    val detailsIntent = android.content.Intent(
+                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        packageUri,
+                                    )
+                                    val settingsIntent = android.content.Intent(
+                                        android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                                    )
+                                    val opened = runCatching { context.startActivity(requestIntent) }.isSuccess ||
+                                        runCatching { context.startActivity(detailsIntent) }.isSuccess ||
+                                        runCatching { context.startActivity(settingsIntent) }.isSuccess
+                                    if (!opened) {
+                                        actions.showSnackbar("Couldn't open battery settings")
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
                 }
@@ -824,62 +863,133 @@ fun SettingsScreen(
                         expanded = offlineExpanded || searchQuery.isNotBlank(),
                         onToggle = { offlineExpanded = !offlineExpanded },
                     ) {
-                        SettingsInnerCard {
-                            ToggleRow(
-                                icon = Icons.Filled.Favorite,
-                                title = "Download liked songs",
-                                subtitle = "Save a song automatically when you like it",
-                                checked = downloadPrefs.autoDownloadOnLike,
-                                onCheckedChange = { app.container.downloadManager.setAutoDownloadOnLike(it) },
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ConnectedSettingItem(0, 2) {
+                                ToggleRow(
+                                    icon = Icons.Filled.Favorite,
+                                    title = "Download liked songs",
+                                    subtitle = "Save a song automatically when you like it",
+                                    checked = downloadPrefs.autoDownloadOnLike,
+                                    onCheckedChange = { app.container.downloadManager.setAutoDownloadOnLike(it) },
+                                )
+                            }
+                            ConnectedSettingItem(1, 2) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        "Offline storage limit",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        if (downloadPrefs.maxOfflineMiB == 0) {
+                                            "Unlimited • ${formatDownloadBytes(offlineBytes)} saved"
+                                        } else {
+                                            "${downloadPrefs.maxOfflineMiB} MiB • ${formatDownloadBytes(offlineBytes)} saved"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Slider(
+                                        value = offlineLimitDraft,
+                                        onValueChange = { offlineLimitDraft = it },
+                                        onValueChangeFinished = {
+                                            app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
+                                        },
+                                        valueRange = 0f..4096f,
+                                        steps = 15,
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
-                        SettingsInnerCard {
-                            Text(
-                                "Offline storage limit",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 10.dp, start = 4.dp),
-                            )
-                            Text(
-                                if (downloadPrefs.maxOfflineMiB == 0) {
-                                    "Unlimited • ${formatDownloadBytes(offlineBytes)} saved"
-                                } else {
-                                    "${downloadPrefs.maxOfflineMiB} MiB • ${formatDownloadBytes(offlineBytes)} saved"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 4.dp),
-                            )
-                            Slider(
-                                value = offlineLimitDraft,
-                                onValueChange = { offlineLimitDraft = it },
-                                onValueChangeFinished = {
-                                    app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
-                                },
-                                valueRange = 0f..4096f,
-                                steps = 15,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        SettingsInnerCard {
-                            ActionRow(
-                                icon = Icons.Filled.Download,
-                                title = "Manage downloads",
-                                subtitle = "${downloads.size} saved ${formatDownloadBytes(offlineBytes)}",
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Surface(
                                 onClick = actions.openDownloads,
-                            )
-                            ActionRow(
-                                icon = Icons.AutoMirrored.Filled.QueueMusic,
-                                title = "Download queue",
-                                subtitle = if (activeDownloadCount > 0) {
-                                    "$activeDownloadCount in progress"
-                                } else {
-                                    "No downloads in progress"
-                                },
+                                shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Download,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Downloads",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "${downloads.size} • ${formatDownloadBytes(offlineBytes)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
                                 onClick = actions.openDownloadQueue,
-                            )
+                                shape = connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Queue",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = if (activeDownloadCount > 0) "$activeDownloadCount active" else "Idle",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -918,19 +1028,23 @@ fun SettingsScreen(
                         expanded = libraryExpanded || searchQuery.isNotBlank(),
                         onToggle = { libraryExpanded = !libraryExpanded },
                     ) {
-                        SettingsInnerCard {
-                            ActionRow(
-                                icon = Icons.Filled.SearchOff,
-                                title = "Clear recent searches",
-                                subtitle = "Remove saved search terms from your device",
-                                onClick = actions.clearRecentSearches,
-                            )
-                            ActionRow(
-                                icon = Icons.Filled.DeleteSweep,
-                                title = "Clear listening history",
-                                subtitle = "Remove on-device play history used for recents and stats",
-                                onClick = actions.clearRecent,
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ConnectedSettingItem(0, 2) {
+                                ActionRow(
+                                    icon = Icons.Filled.SearchOff,
+                                    title = "Clear recent searches",
+                                    subtitle = "Remove saved search terms from your device",
+                                    onClick = actions.clearRecentSearches,
+                                )
+                            }
+                            ConnectedSettingItem(1, 2) {
+                                ActionRow(
+                                    icon = Icons.Filled.DeleteSweep,
+                                    title = "Clear listening history",
+                                    subtitle = "Remove on-device play history used for recents and stats",
+                                    onClick = actions.clearRecent,
+                                )
+                            }
                         }
                     }
                 }
@@ -945,19 +1059,166 @@ fun SettingsScreen(
                         expanded = backupExpanded || searchQuery.isNotBlank(),
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
-                        SettingsInnerCard {
-                            ActionRow(
-                                icon = Icons.Filled.Backup,
-                                title = "Backup",
-                                subtitle = "Save playlists and profile to a JSON file",
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Surface(
                                 onClick = { backupLauncher.launch(backupManager.suggestedFileName()) },
-                            )
-                            ActionRow(
-                                icon = Icons.Filled.Restore,
-                                title = "Restore",
-                                subtitle = "Replace library data from a backup file",
+                                shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Backup,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Backup",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Export JSON",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
                                 onClick = { restoreLauncher.launch("application/json") },
-                            )
+                                shape = connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Restore,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Restore",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Import JSON",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                    ToggleRow(
+                                        icon = Icons.Filled.Backup,
+                                        title = "Auto backup",
+                                        subtitle = if (settings.localLastBackupAt > 0L) {
+                                            "Saves JSON to Downloads/Meoify"
+                                        } else {
+                                            "Automatically save JSON to Downloads/Meoify"
+                                        },
+                                        checked = settings.localAutoBackup,
+                                        onCheckedChange = { enabled ->
+                                            app.container.settings.setLocalAutoBackup(enabled)
+                                            actions.showSnackbar(
+                                                if (enabled) {
+                                                    "Auto backup scheduled for 9:00 AM"
+                                                } else {
+                                                    "Auto backup turned off"
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "Frequency",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = "Scheduled around 9:00 AM. Runs when a connection is available.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        val freqs = BackupFrequency.entries
+                                        freqs.forEachIndexed { idx, freq ->
+                                            PillChip(
+                                                label = freq.label,
+                                                selected = settings.localBackupFrequency == freq,
+                                                shape = connectedHorizontalItemShape(
+                                                    idx,
+                                                    freqs.size,
+                                                    outer = 16.dp,
+                                                    inner = 6.dp,
+                                                ),
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                onClick = { app.container.settings.setLocalBackupFrequency(freq) },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1006,106 +1267,126 @@ fun SettingsScreen(
                         expanded = aboutExpanded || searchQuery.isNotBlank(),
                         onToggle = { aboutExpanded = !aboutExpanded },
                     ) {
-                        SettingsInnerCard {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val appIcon = remember {
-                                    runCatching {
-                                        context.packageManager
-                                            .getApplicationIcon(context.packageName)
-                                            .toBitmap(144, 144)
-                                            .asImageBitmap()
-                                    }.getOrNull()
-                                }
-                                if (appIcon != null) {
-                                    Image(
-                                        bitmap = appIcon,
-                                        contentDescription = "Meoify icon",
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(RoundedCornerShape(14.dp)),
-                                    )
-                                } else {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(48.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Badge,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(12.dp),
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val appIcon = remember {
+                                        runCatching {
+                                            context.packageManager
+                                                .getApplicationIcon(context.packageName)
+                                                .toBitmap(144, 144)
+                                                .asImageBitmap()
+                                        }.getOrNull()
+                                    }
+                                    if (appIcon != null) {
+                                        Image(
+                                            bitmap = appIcon,
+                                            contentDescription = "Meoify icon",
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(RoundedCornerShape(14.dp)),
+                                        )
+                                    } else {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Badge,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(12.dp),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = "Meoify",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        Text(
+                                            text = "Version $versionName",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Meoify",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                    Text(
-                                        text = "Version $versionName",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            Text(
-                                text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                            )
-                            Spacer(Modifier.height(4.dp))
                         }
                         Spacer(Modifier.height(10.dp))
-                        SettingsInnerCard {
-                            ActionRow(
-                                icon = Icons.Filled.Refresh,
-                                title = "Check for updates",
-                                subtitle = if (checkingUpdate) {
-                                    "Checking GitHub for a newer release…"
-                                } else {
-                                    "Installed version $versionName"
-                                },
-                                onClick = {
-                                    if (checkingUpdate) return@ActionRow
-                                    checkingUpdate = true
-                                    scope.launch {
-                                        val latest = UpdateChecker.latest()
-                                        checkingUpdate = false
-                                        when {
-                                            latest == null -> actions.showSnackbar(
-                                                "Couldn't check for updates — try again later",
-                                            )
-                                            UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
-                                            else -> actions.showSnackbar("Meoify is up to date ($versionName)")
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ConnectedSettingItem(0, 3) {
+                                ActionRow(
+                                    icon = Icons.Filled.Refresh,
+                                    title = "Check for updates",
+                                    subtitle = if (checkingUpdate) {
+                                        "Checking GitHub for a newer release…"
+                                    } else {
+                                        "Installed version $versionName"
+                                    },
+                                    onClick = {
+                                        if (checkingUpdate) return@ActionRow
+                                        checkingUpdate = true
+                                        scope.launch {
+                                            val latest = UpdateChecker.latest()
+                                            checkingUpdate = false
+                                            when {
+                                                latest == null -> actions.showSnackbar(
+                                                    "Couldn't check for updates — try again later",
+                                                )
+                                                UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
+                                                else -> actions.showSnackbar("Meoify is up to date ($versionName)")
+                                            }
                                         }
-                                    }
-                                },
-                            )
-                            ActionRow(
-                                icon = Icons.Filled.History,
-                                title = "Recent updates",
-                                subtitle = "Changelogs for the last 5 releases",
-                                onClick = { showChangelog = true },
-                            )
-                            ActionRow(
-                                icon = Icons.Filled.Code,
-                                title = "Source Code",
-                                subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
-                                onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
-                            )
+                                    },
+                                )
+                            }
+                            ConnectedSettingItem(1, 3) {
+                                ActionRow(
+                                    icon = Icons.Filled.History,
+                                    title = "Recent updates",
+                                    subtitle = "Changelogs for the last 5 releases",
+                                    onClick = { showChangelog = true },
+                                )
+                            }
+                            ConnectedSettingItem(2, 3) {
+                                ActionRow(
+                                    icon = Icons.Filled.Code,
+                                    title = "Source Code",
+                                    subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
+                                    onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        SettingsInnerCard {
-                            DeveloperCard(onOpen = { url -> context.openUrl(url) })
-                            Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "Behind the Code",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                DeveloperCard(onOpen = { url -> context.openUrl(url) })
+                            }
                         }
                     }
                 }
@@ -1369,64 +1650,109 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                ToggleRow(
-                    icon = Icons.Filled.Album,
-                    title = "Now Playing Background",
-                    subtitle = "Blurred album art behind the player controls.",
-                    checked = settings.blurPlayerBackground,
-                    onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
-                )
-                ToggleRow(
-                    icon = Icons.Filled.OpenInFull,
-                    title = "Player Expansion",
-                    subtitle = "Progressive blur over app content when opening the player.",
-                    checked = settings.blurPlayerExpansion,
-                    onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
-                )
-                ToggleRow(
-                    icon = Icons.Filled.Lyrics,
-                    title = "Lyrics Screen",
-                    subtitle = "Album art blur background on the lyrics screen.",
-                    checked = settings.blurLyricsScreen,
-                    onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
-                )
-                ToggleRow(
-                    icon = Icons.Filled.MusicNote,
-                    title = "Mini Player",
-                    subtitle = "Frosted album art blur behind the floating mini player.",
-                    checked = settings.blurMiniPlayer,
-                    onCheckedChange = { app.container.settings.setBlurMiniPlayer(it) },
-                )
-                ToggleRow(
-                    icon = Icons.Filled.BlurOn,
-                    title = "Navigation Bar",
-                    subtitle = "Frosted translucent glass effect on the bottom navigation bar.",
-                    checked = settings.blurNavBar,
-                    onCheckedChange = { app.container.settings.setBlurNavBar(it) },
-                )
-                ToggleRow(
-                    icon = Icons.Filled.Layers,
-                    title = "Sheets & Popups",
-                    subtitle = "Blur background content when track menus or sheets open.",
-                    checked = settings.blurSheetsAndDialogs,
-                    onCheckedChange = { app.container.settings.setBlurSheetsAndDialogs(it) },
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Glass Intensity · ${settings.blurIntensity}dp",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Slider(
-                    value = settings.blurIntensity.toFloat(),
-                    onValueChange = { app.container.settings.setBlurIntensity(it.toInt()) },
-                    valueRange = 12f..60f,
-                )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ConnectedSettingItem(0, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.Album,
+                            title = "Now Playing Background",
+                            subtitle = "Blurred album art behind the player controls.",
+                            checked = settings.blurPlayerBackground,
+                            onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
+                        )
+                    }
+                    ConnectedSettingItem(1, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.OpenInFull,
+                            title = "Player Expansion",
+                            subtitle = "Progressive blur over app content when opening the player.",
+                            checked = settings.blurPlayerExpansion,
+                            onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
+                        )
+                    }
+                    ConnectedSettingItem(2, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.Lyrics,
+                            title = "Lyrics Screen",
+                            subtitle = "Album art blur background on the lyrics screen.",
+                            checked = settings.blurLyricsScreen,
+                            onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
+                        )
+                    }
+                    ConnectedSettingItem(3, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.MusicNote,
+                            title = "Mini Player",
+                            subtitle = "Frosted album art blur behind the floating mini player.",
+                            checked = settings.blurMiniPlayer,
+                            onCheckedChange = { app.container.settings.setBlurMiniPlayer(it) },
+                        )
+                    }
+                    ConnectedSettingItem(4, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.BlurOn,
+                            title = "Navigation Bar",
+                            subtitle = "Frosted translucent glass effect on the bottom navigation bar.",
+                            checked = settings.blurNavBar,
+                            onCheckedChange = { app.container.settings.setBlurNavBar(it) },
+                        )
+                    }
+                    ConnectedSettingItem(5, 6) {
+                        ToggleRow(
+                            icon = Icons.Filled.Layers,
+                            title = "Sheets & Popups",
+                            subtitle = "Blur background content when track menus or sheets open.",
+                            checked = settings.blurSheetsAndDialogs,
+                            onCheckedChange = { app.container.settings.setBlurSheetsAndDialogs(it) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Glass Intensity",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = "${settings.blurIntensity} dp",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Slider(
+                            value = settings.blurIntensity.toFloat(),
+                            onValueChange = { app.container.settings.setBlurIntensity(it.toInt()) },
+                            valueRange = 12f..60f,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     FilledTonalButton(
                         onClick = {
@@ -1438,14 +1764,14 @@ fun SettingsScreen(
                             app.container.settings.setBlurSheetsAndDialogs(false)
                             app.container.settings.setBlurIntensity(36)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Reset") }
+                        shape = connectedHorizontalItemShape(0, 2, outer = 22.dp, inner = 6.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) { Text("Reset", fontWeight = FontWeight.SemiBold) }
                     Button(
                         onClick = { showBlurSettingsDialog = false },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f),
-                    ) { Text("Done") }
+                        shape = connectedHorizontalItemShape(1, 2, outer = 22.dp, inner = 6.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) { Text("Done", fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -1477,63 +1803,75 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(4.dp))
-                ThemePreset.entries.forEach { preset ->
-                    val selected = settings.themePreset == preset
-                    Surface(
-                        onClick = {
-                            app.container.settings.setThemePreset(preset)
-                            showThemePresetDialog = false
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val presets = ThemePreset.entries
+                    presets.forEachIndexed { idx, preset ->
+                        val selected = settings.themePreset == preset
+                        Surface(
+                            onClick = {
+                                app.container.settings.setThemePreset(preset)
+                                showThemePresetDialog = false
+                            },
+                            shape = connectedVerticalItemShape(idx, presets.size, outer = 20.dp, inner = 6.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        preset.seedArgb?.let { Color(it.toInt()) }
-                                            ?: MaterialTheme.colorScheme.primary,
-                                    ),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = preset.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            preset.seedArgb?.let { Color(it.toInt()) }
+                                                ?: MaterialTheme.colorScheme.primary,
+                                        ),
                                 )
-                                Text(
-                                    text = preset.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = "Selected",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = preset.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                    Text(
+                                        text = preset.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                                if (selected) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(26.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Check,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1978,6 +2316,23 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    }
+}
+
+@Composable
+private fun ConnectedSettingItem(
+    index: Int,
+    count: Int,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = connectedVerticalItemShape(index, count, outer = 20.dp, inner = 6.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+            content()
+        }
     }
 }
 

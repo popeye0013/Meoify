@@ -240,10 +240,16 @@ fun HomeScreen() {
                     val quickTracks = (library.recent + feed.quickPicks).distinctBy { it.id }.take(6)
                     val madeForYou = feed.communityPlaylists.filterNot { it.title.contains("liked", ignoreCase = true) }
                     val quickPicks = feed.quickPicks.take(6)
-                    val trendingTracks = if (feed.quickPicks.size > quickPicks.size) {
+                    val trendingTracks = (if (feed.quickPicks.size > quickPicks.size) {
                         feed.quickPicks.drop(quickPicks.size).take(10)
                     } else {
                         feed.quickPicks.take(10)
+                    }).ifEmpty {
+                        (feed.shelves + feed.personalShelves)
+                            .flatMap { it.tracks }
+                            .ifEmpty { library.recent }
+                            .distinctBy { it.id }
+                            .take(10)
                     }
 
                     if (quickTracks.isNotEmpty()) {
@@ -350,19 +356,7 @@ fun HomeScreen() {
                         }
                     }
 
-                    val shelves = rawShelves.filterNot { it.title.lowercase() in shownTitles }
-                    shelves.forEach { shownTitles += it.title.lowercase() }
-                    if (shelves.isNotEmpty()) {
-                        itemsIndexed(shelves, key = { idx, it -> "shelf_${idx}_${it.title}" }) { _, shelf ->
-                            HomeShelfSection(
-                                shelf = shelf,
-                                currentTrackId = currentTrackId,
-                                actions = actions,
-                            )
-                        }
-                    }
-
-                    if ("trending now" !in shownTitles && trendingTracks.isNotEmpty()) {
+                    if (trendingTracks.isNotEmpty()) {
                         shownTitles += "trending now"
                         item {
                             SectionHeader(
@@ -406,6 +400,22 @@ fun HomeScreen() {
                                 }
                                 if (row.size == 1) Spacer(Modifier.weight(1f))
                             }
+                        }
+                    }
+
+                    val shelves = rawShelves.filterNot {
+                        it.title.lowercase() in shownTitles ||
+                            it.title.equals("trending now", ignoreCase = true) ||
+                            it.title.equals("trending", ignoreCase = true)
+                    }
+                    shelves.forEach { shownTitles += it.title.lowercase() }
+                    if (shelves.isNotEmpty()) {
+                        itemsIndexed(shelves, key = { idx, it -> "shelf_${idx}_${it.title}" }) { _, shelf ->
+                            HomeShelfSection(
+                                shelf = shelf,
+                                currentTrackId = currentTrackId,
+                                actions = actions,
+                            )
                         }
                     }
 

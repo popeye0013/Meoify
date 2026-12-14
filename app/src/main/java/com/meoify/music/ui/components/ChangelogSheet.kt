@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.7.8" }) {
+        val combined = if (remote.any { it.version == "3.7.9" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_8_RELEASE) + remote
+            listOf(LOCAL_3_7_9_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,17 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_9_RELEASE = UpdateChecker.Release(
+    version = "3.7.9",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.9",
+    notes = listOf(
+        "GitHub Gist stats backup: Back up and restore your listening statistics privately using GitHub Gist in Stats options, with your connected @username displayed and automatic play merging across devices.",
+        "Scheduled 9:00 AM auto backups: Added Never, Daily, Weekly, and Monthly backup schedules around 9:00 AM for both GitHub Gist stats and local backups saved to Downloads/Meoify, plus detailed notifications when backups or restores finish.",
+        "Redesigned Settings & sheets: Updated Appearance, Playback, Offline, Library, Backup & restore, About (with a new Behind the Code developer section), Liquid glass (BETA), and Theme Preset with connected card groups.",
+        "Stats & Home fixes: Added connected card groups to Top albums and Recent listening activity, simplified Stats options, and fixed Trending now so it always appears on Home even when connected to YouTube Music.",
+    ),
+)
 
 private val LOCAL_3_7_8_RELEASE = UpdateChecker.Release(
     version = "3.7.8",

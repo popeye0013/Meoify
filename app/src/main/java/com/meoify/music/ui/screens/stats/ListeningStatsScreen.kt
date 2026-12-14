@@ -19,10 +19,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
@@ -36,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -47,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,9 +61,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.meoify.music.MeoifyApplication
+import com.meoify.music.data.backup.BackupNotifications
+import com.meoify.music.data.model.BackupFrequency
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.model.UiState
 import com.meoify.music.ui.components.connectedVerticalItemShape
@@ -93,7 +106,9 @@ fun ListeningStatsScreen() {
     var showRecentPlays by rememberSaveable { mutableStateOf(true) }
     var showOptionsSheet by remember { mutableStateOf(false) }
     var showShareStatsSheet by remember { mutableStateOf(false) }
-    var confirmClearHistory by remember { mutableStateOf(false) }
+    var showGistDialog by remember { mutableStateOf(false) }
+    var gistBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     var ytHistoryRefreshTick by remember { mutableIntStateOf(0) }
     var ytHistoryState by remember { mutableStateOf<UiState<List<Track>>>(UiState.Loading) }
@@ -525,11 +540,20 @@ fun ListeningStatsScreen() {
                     }
                     item {
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             contentPadding = PaddingValues(horizontal = 2.dp),
                         ) {
                             itemsIndexed(state.topAlbums) { index, album ->
-                                TopAlbumCard(rank = index + 1, album = album)
+                                TopAlbumCard(
+                                    rank = index + 1,
+                                    album = album,
+                                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                        index,
+                                        state.topAlbums.size,
+                                        outer = 22.dp,
+                                        inner = 6.dp,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -543,13 +567,19 @@ fun ListeningStatsScreen() {
                         )
                     }
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.recentPlays.forEach { recent ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            state.recentPlays.forEachIndexed { idx, recent ->
                                 RecentPlayRow(
                                     title = recent.title,
                                     artist = recent.artist,
                                     artworkUrl = recent.artworkUrl,
                                     trailingLabel = "${recent.listenedLabel} · ${formatRelativeStatsTime(recent.playedAtMs)}",
+                                    shape = connectedVerticalItemShape(
+                                        idx,
+                                        state.recentPlays.size,
+                                        outer = 20.dp,
+                                        inner = 6.dp,
+                                    ),
                                     onClick = recent.track?.let { track ->
                                         { actions.playTracks(listOf(track), 0, "Recent listening activity") }
                                     },
@@ -582,6 +612,7 @@ fun ListeningStatsScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -682,6 +713,231 @@ fun ListeningStatsScreen() {
                     }
                 }
 
+                Text(
+                    text = "GitHub Gist backup",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val gistConfigured = !appSettings.gistBackupToken.isNullOrBlank()
+                if (!gistConfigured) {
+                    Surface(
+                        onClick = { showGistDialog = true },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudUpload,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Connect GitHub Gist",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Back up & sync stats to a private Gist",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    val lastBackupText = remember(appSettings.gistLastBackupAt, appSettings.gistBackupUsername) {
+                        val userPrefix = appSettings.gistBackupUsername
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { "@$it • " }
+                            .orEmpty()
+                        if (appSettings.gistLastBackupAt > 0L) {
+                            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+                            "${userPrefix}Last backup: ${fmt.format(Date(appSettings.gistLastBackupAt))}"
+                        } else {
+                            "${userPrefix}Ready to back up"
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(
+                            shape = connectedVerticalItemShape(0, 3, outer = 20.dp, inner = 6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudUpload,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = appSettings.gistBackupUsername
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?.let { "GitHub Gist (@$it)" }
+                                            ?: "GitHub Gist connected",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = lastBackupText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (gistBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            }
+                        }
+                        StatsOptionToggle(
+                            title = "Auto backup to Gist",
+                            subtitle = "Automatically sync stats in the background",
+                            checked = appSettings.gistAutoBackup,
+                            shape = connectedVerticalItemShape(1, 3, outer = 20.dp, inner = 6.dp),
+                            onCheckedChange = { enabled ->
+                                app.container.settings.setGistAutoBackup(enabled)
+                            },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            GistActionChip(
+                                icon = Icons.Rounded.CloudUpload,
+                                label = "Back up",
+                                enabled = !gistBusy,
+                                shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                    0,
+                                    3,
+                                    outer = 18.dp,
+                                    inner = 6.dp,
+                                ),
+                                onClick = {
+                                    gistBusy = true
+                                    scope.launch {
+                                        val res = app.container.statsGistBackup.backupNow()
+                                        gistBusy = false
+                                        res.fold(
+                                            onSuccess = {
+                                                BackupNotifications.showGistBackupComplete(
+                                                    context,
+                                                    it.totalEvents,
+                                                    it.mergedFromRemote,
+                                                    it.username,
+                                                )
+                                                val extra = if (it.mergedFromRemote > 0) " (+${it.mergedFromRemote} merged)" else ""
+                                                actions.showSnackbar("Backed up ${it.totalEvents} plays to Gist$extra")
+                                            },
+                                            onFailure = {
+                                                actions.showSnackbar(it.message ?: "Gist backup failed")
+                                            },
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            GistActionChip(
+                                icon = Icons.Rounded.CloudDownload,
+                                label = "Restore",
+                                enabled = !gistBusy,
+                                shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                    1,
+                                    3,
+                                    outer = 18.dp,
+                                    inner = 6.dp,
+                                ),
+                                onClick = {
+                                    gistBusy = true
+                                    scope.launch {
+                                        val res = app.container.statsGistBackup.restoreNow()
+                                        gistBusy = false
+                                        res.fold(
+                                            onSuccess = {
+                                                BackupNotifications.showGistRestoreComplete(
+                                                    context,
+                                                    it.totalEvents,
+                                                    it.mergedFromRemote,
+                                                    it.username,
+                                                )
+                                                actions.showSnackbar("Restored ${it.mergedFromRemote} plays (${it.totalEvents} total)")
+                                            },
+                                            onFailure = {
+                                                actions.showSnackbar(it.message ?: "Gist restore failed")
+                                            },
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            GistActionChip(
+                                icon = Icons.Rounded.Key,
+                                label = "Token",
+                                enabled = !gistBusy,
+                                shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                    2,
+                                    3,
+                                    outer = 18.dp,
+                                    inner = 6.dp,
+                                ),
+                                onClick = { showGistDialog = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Frequency",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Scheduled around 9:00 AM. Runs when a connection is available.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val freqs = BackupFrequency.entries
+                            freqs.forEachIndexed { idx, freq ->
+                                com.meoify.music.ui.components.PillChip(
+                                    label = freq.label,
+                                    selected = appSettings.gistBackupFrequency == freq,
+                                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
+                                        idx,
+                                        freqs.size,
+                                        outer = 18.dp,
+                                        inner = 6.dp,
+                                    ),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    onClick = { app.container.settings.setGistBackupFrequency(freq) },
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (signedIn) {
                     StatsOptionAction(
                         icon = Icons.Rounded.Refresh,
@@ -692,39 +948,110 @@ fun ListeningStatsScreen() {
                         },
                     )
                 }
-
-                StatsOptionAction(
-                    icon = Icons.Rounded.DeleteSweep,
-                    title = "Clear on-device listening history",
-                    onClick = {
-                        showOptionsSheet = false
-                        confirmClearHistory = true
-                    },
-                )
             }
         }
     }
 
-    if (confirmClearHistory) {
+    if (showGistDialog) {
+        var tokenInput by remember { mutableStateOf(appSettings.gistBackupToken.orEmpty()) }
         AlertDialog(
-            onDismissRequest = { confirmClearHistory = false },
-            title = { Text("Clear listening history?") },
+            onDismissRequest = { showGistDialog = false },
+            title = { Text("GitHub Gist backup") },
             text = {
-                Text("This removes your on-device play history used for recents and statistics.")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Enter a GitHub Personal Access Token with the gist scope. Meoify stores your stats in a private (secret) Gist named meoify-stats.json.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text("GitHub token") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        confirmClearHistory = false
-                        actions.clearRecent()
-                        actions.showSnackbar("Listening history cleared")
+                        val trimmed = tokenInput.trim()
+                        gistBusy = true
+                        showGistDialog = false
+                        scope.launch {
+                            val res = app.container.statsGistBackup.verifyAndSaveToken(trimmed)
+                            gistBusy = false
+                            res.fold(
+                                onSuccess = { username ->
+                                    actions.showSnackbar("Connected to GitHub as @$username")
+                                },
+                                onFailure = {
+                                    app.container.settings.setGistBackupConfig(trimmed)
+                                    actions.showSnackbar("Token saved (couldn't fetch username)")
+                                },
+                            )
+                        }
                     },
-                ) { Text("Clear") }
+                    enabled = tokenInput.isNotBlank(),
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearHistory = false }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!appSettings.gistBackupToken.isNullOrBlank()) {
+                        TextButton(
+                            onClick = {
+                                app.container.settings.clearGistBackup()
+                                showGistDialog = false
+                                actions.showSnackbar("GitHub Gist disconnected")
+                            },
+                        ) { Text("Disconnect") }
+                    }
+                    TextButton(onClick = { showGistDialog = false }) { Text("Cancel") }
+                }
             },
         )
+    }
+}
+
+@Composable
+private fun GistActionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 11.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
     }
 }
 

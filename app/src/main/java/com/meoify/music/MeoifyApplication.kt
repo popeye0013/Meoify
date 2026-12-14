@@ -9,6 +9,10 @@ import coil3.request.crossfade
 import com.meoify.music.data.CoverArtResolver
 import com.meoify.music.data.MusicRepository
 import com.meoify.music.data.YtLibrarySync
+import com.meoify.music.data.backup.BackupManager
+import com.meoify.music.data.backup.BackupNotifications
+import com.meoify.music.data.backup.BackupScheduler
+import com.meoify.music.data.backup.StatsGistBackup
 import com.meoify.music.data.local.DownloadStore
 import com.meoify.music.data.local.LibraryStore
 import com.meoify.music.data.local.PlaybackStore
@@ -42,6 +46,8 @@ class AppContainer(context: Context) {
 
     val settings = SettingsStore(appContext)
     val library = LibraryStore(appContext)
+    val backupManager = BackupManager(appContext, settings, library)
+    val statsGistBackup = StatsGistBackup(settings, library)
     val playback = PlaybackStore(appContext)
     val repository = MusicRepository(settings, library, offlineDir = appContext.filesDir)
     val coverArt = CoverArtResolver(repository, appContext)
@@ -79,11 +85,21 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         DownloadNotifications.createChannels(this)
+        BackupNotifications.createChannel(this)
         clearStaleCache()
         container = AppContainer(this)
         // Pre-warm the Home feed immediately off the main thread so startup is instant.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { container.repository.home() }
+        }
+        startAutoBackupSchedule()
+    }
+
+    private fun startAutoBackupSchedule() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            val initial = container.settings.current()
+            BackupScheduler.scheduleLocal(this@MeoifyApplication, initial.localBackupFrequency)
+            BackupScheduler.scheduleGist(this@MeoifyApplication, initial.gistBackupFrequency)
         }
     }
 

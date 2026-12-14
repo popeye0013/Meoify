@@ -704,9 +704,10 @@ fun TopTrackRow(
 fun TopAlbumCard(
     rank: Int,
     album: StatsAlbum,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp),
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.width(148.dp),
     ) {
@@ -1149,10 +1150,11 @@ fun RecentPlayRow(
     artist: String,
     artworkUrl: String?,
     trailingLabel: String,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
     onClick: (() -> Unit)? = null,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {

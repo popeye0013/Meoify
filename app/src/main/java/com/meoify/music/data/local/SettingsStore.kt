@@ -4,10 +4,13 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.meoify.music.data.backup.BackupScheduler
 import com.meoify.music.data.model.AppSettings
 import com.meoify.music.data.model.AudioQuality
+import com.meoify.music.data.model.BackupFrequency
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
 import com.meoify.music.data.model.VideoQuality
@@ -94,6 +97,15 @@ class SettingsStore(private val context: Context) {
         val offlineMode = booleanPreferencesKey("offline_mode")
         val videoQuality = stringPreferencesKey("video_quality")
         val statsRange = stringPreferencesKey("stats_range")
+        val gistBackupToken = stringPreferencesKey("gist_backup_token")
+        val gistBackupId = stringPreferencesKey("gist_backup_id")
+        val gistBackupUsername = stringPreferencesKey("gist_backup_username")
+        val gistAutoBackup = booleanPreferencesKey("gist_auto_backup")
+        val gistBackupFrequency = stringPreferencesKey("gist_backup_frequency")
+        val gistLastBackupAt = longPreferencesKey("gist_last_backup_at")
+        val localAutoBackup = booleanPreferencesKey("local_auto_backup")
+        val localBackupFrequency = stringPreferencesKey("local_backup_frequency")
+        val localLastBackupAt = longPreferencesKey("local_last_backup_at")
     }
 
     val settings: StateFlow<AppSettings> = context.settingsStore.data
@@ -155,6 +167,19 @@ class SettingsStore(private val context: Context) {
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
                     .getOrDefault(VideoQuality.AUTO),
                 statsRange = prefs[Keys.statsRange] ?: "ALL",
+                gistBackupToken = prefs[Keys.gistBackupToken],
+                gistBackupId = prefs[Keys.gistBackupId],
+                gistBackupUsername = prefs[Keys.gistBackupUsername],
+                gistAutoBackup = prefs[Keys.gistAutoBackup] ?: false,
+                gistBackupFrequency = runCatching {
+                    BackupFrequency.valueOf(prefs[Keys.gistBackupFrequency] ?: "")
+                }.getOrDefault(if (prefs[Keys.gistAutoBackup] == true) BackupFrequency.DAILY else BackupFrequency.NEVER),
+                gistLastBackupAt = prefs[Keys.gistLastBackupAt] ?: 0L,
+                localAutoBackup = prefs[Keys.localAutoBackup] ?: false,
+                localBackupFrequency = runCatching {
+                    BackupFrequency.valueOf(prefs[Keys.localBackupFrequency] ?: "")
+                }.getOrDefault(if (prefs[Keys.localAutoBackup] == true) BackupFrequency.DAILY else BackupFrequency.NEVER),
+                localLastBackupAt = prefs[Keys.localLastBackupAt] ?: 0L,
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -329,6 +354,85 @@ class SettingsStore(private val context: Context) {
 
     fun setStatsRange(range: String) = scope.launch {
         context.settingsStore.edit { it[Keys.statsRange] = range }
+    }
+
+    fun setGistBackupConfig(
+        token: String?,
+        gistId: String? = null,
+        username: String? = null,
+    ) = scope.launch {
+        context.settingsStore.edit {
+            val cleanToken = token?.trim()?.takeIf { t -> t.isNotBlank() }
+            if (cleanToken == null) {
+                it.remove(Keys.gistBackupToken)
+            } else {
+                it[Keys.gistBackupToken] = cleanToken
+            }
+            if (gistId != null) {
+                val cleanId = gistId.trim().takeIf { id -> id.isNotBlank() }
+                if (cleanId == null) it.remove(Keys.gistBackupId) else it[Keys.gistBackupId] = cleanId
+            }
+            if (username != null) {
+                val cleanUser = username.trim().takeIf { u -> u.isNotBlank() }
+                if (cleanUser == null) it.remove(Keys.gistBackupUsername) else it[Keys.gistBackupUsername] = cleanUser
+            }
+        }
+    }
+
+    fun setGistAutoBackup(enabled: Boolean) = scope.launch {
+        val freq = if (enabled) BackupFrequency.DAILY else BackupFrequency.NEVER
+        context.settingsStore.edit {
+            it[Keys.gistAutoBackup] = enabled
+            it[Keys.gistBackupFrequency] = freq.name
+        }
+        BackupScheduler.scheduleGist(context, freq)
+    }
+
+    fun setGistBackupFrequency(frequency: BackupFrequency) = scope.launch {
+        val enabled = frequency != BackupFrequency.NEVER
+        context.settingsStore.edit {
+            it[Keys.gistBackupFrequency] = frequency.name
+            it[Keys.gistAutoBackup] = enabled
+        }
+        BackupScheduler.scheduleGist(context, frequency)
+    }
+
+    fun setGistLastBackupAt(timestamp: Long) = scope.launch {
+        context.settingsStore.edit { it[Keys.gistLastBackupAt] = timestamp }
+    }
+
+    fun clearGistBackup() = scope.launch {
+        context.settingsStore.edit {
+            it.remove(Keys.gistBackupToken)
+            it.remove(Keys.gistBackupId)
+            it.remove(Keys.gistBackupUsername)
+            it.remove(Keys.gistAutoBackup)
+            it.remove(Keys.gistBackupFrequency)
+            it.remove(Keys.gistLastBackupAt)
+        }
+        BackupScheduler.scheduleGist(context, BackupFrequency.NEVER)
+    }
+
+    fun setLocalAutoBackup(enabled: Boolean) = scope.launch {
+        val freq = if (enabled) BackupFrequency.DAILY else BackupFrequency.NEVER
+        context.settingsStore.edit {
+            it[Keys.localAutoBackup] = enabled
+            it[Keys.localBackupFrequency] = freq.name
+        }
+        BackupScheduler.scheduleLocal(context, freq)
+    }
+
+    fun setLocalBackupFrequency(frequency: BackupFrequency) = scope.launch {
+        val enabled = frequency != BackupFrequency.NEVER
+        context.settingsStore.edit {
+            it[Keys.localBackupFrequency] = frequency.name
+            it[Keys.localAutoBackup] = enabled
+        }
+        BackupScheduler.scheduleLocal(context, frequency)
+    }
+
+    fun setLocalLastBackupAt(timestamp: Long) = scope.launch {
+        context.settingsStore.edit { it[Keys.localLastBackupAt] = timestamp }
     }
 
     suspend fun current(): AppSettings = settings.first()

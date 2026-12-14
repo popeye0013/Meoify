@@ -312,7 +312,23 @@ data class AppSettings(
     val skippedUpdateVersion: String? = null,
     val offlineMode: Boolean = false,
     val videoQuality: VideoQuality = VideoQuality.AUTO,
+    val gistBackupToken: String? = null,
+    val gistBackupId: String? = null,
+    val gistBackupUsername: String? = null,
+    val gistAutoBackup: Boolean = false,
+    val gistBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
+    val gistLastBackupAt: Long = 0L,
+    val localAutoBackup: Boolean = false,
+    val localBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
+    val localLastBackupAt: Long = 0L,
 )
+
+enum class BackupFrequency(val label: String, val intervalDays: Long) {
+    NEVER("Never", 0L),
+    DAILY("Daily", 1L),
+    WEEKLY("Weekly", 7L),
+    MONTHLY("Monthly", 30L),
+}
 
 enum class VideoQuality(val title: String, val description: String, val maxHeight: Int) {
     AUTO("Auto (Up to 720p)", "Balances crisp video with fast loading", 720),
