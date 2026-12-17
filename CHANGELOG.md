@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.10
+- **Reliable offline downloads**: Fixed songs getting stuck as Queued, added automatic fallback across alternate audio streams to prevent HTTP 403 download errors, kept active downloads alive in the background, restored the status bar icon while downloading, and added notification tunes when downloads start and finish.
+- **Playlist sorting & instant updates**: Added a **Sort** option next to **Tracks** in playlists, fixed removed songs reappearing after going back and reopening a playlist, and updated playlist song counts in Library to match their real track counts.
+- **Liked Music sync**: Synced your **Liked Music** auto-playlist directly with YouTube Music when signed in and showed the local **Liked Songs** entry only for Local profiles.
+- **UI & contrast polish**: Unified filter chips and card backgrounds with the search bar, elevated the floating bottom navigation bar with a subtle border and shadow, updated **Sort playlists by**, **Audio quality**, **Video quality**, and **Offline options** sheets with connected card groups, and fixed **Generate smart mixes** pill contrast and sub-pill clearing.
+- **Faster startup & longer notices**: Sped up app launch by deferring heavy initialization off the main thread.
 ## 3.7.9
 - **GitHub Gist stats backup**: Back up and restore your listening statistics privately using GitHub Gist in Stats options, with your connected `@username` displayed and automatic play merging across devices.
 - **Scheduled 9:00 AM auto backups**: Added **Never**, **Daily**, **Weekly**, and **Monthly** backup schedules around 9:00 AM for both GitHub Gist stats and local backups saved to `Downloads/Meoify`, plus detailed notifications when backups or restores finish.

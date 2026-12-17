@@ -335,7 +335,7 @@ private fun SearchChip(
         color = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
         modifier = modifier,
     ) {
@@ -413,7 +413,7 @@ private fun BrowseAll(
                 Surface(
                     onClick = { onSearch(recent) },
                     shape = recentShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -594,7 +594,7 @@ private fun ExploreCategoryCard(
     Surface(
         onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
         Row(
@@ -648,7 +648,7 @@ private fun GenreTile(
     Surface(
         onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.height(54.dp),
     ) {
         Row(
@@ -720,7 +720,7 @@ private fun Suggestions(query: String, suggestions: List<String>, onPick: (Strin
             Surface(
                 onClick = { onPick(suggestion) },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -781,7 +781,7 @@ private fun SearchResultsBody(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -830,7 +830,7 @@ private fun SearchResultsBody(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -885,7 +885,7 @@ private fun SearchResultsBody(
                                 row.forEach { card ->
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         MediaCard(
@@ -908,7 +908,7 @@ private fun SearchResultsBody(
                                 row.forEach { card ->
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         MediaCard(
@@ -931,7 +931,7 @@ private fun SearchResultsBody(
                                 row.forEach { card ->
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         ArtistCard(

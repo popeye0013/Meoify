@@ -8,7 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.widget.Toast
+import com.meoify.music.util.showTimedToast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
@@ -502,11 +502,9 @@ class PlaybackService : MediaSessionService() {
                 val ok = runCatching { container.ytLibrary.setLiked(track, !wasLiked) }
                     .getOrDefault(false)
                 if (!ok) {
-                    Toast.makeText(
-                        this@PlaybackService,
+                    this@PlaybackService.showTimedToast(
                         "Couldn't update Liked Music on YouTube Music",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    )
                 }
             } else {
                 container.library.toggleLike(track)

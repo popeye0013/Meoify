@@ -6,7 +6,33 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
+
+/**
+ * Shows a toast that stays visible for at least [durationMs] (default 5 seconds).
+ * Android's native `LENGTH_LONG` lasts ~3.5s, so for longer durations we refresh
+ * the toast once on the main looper and cancel it when [durationMs] elapses.
+ */
+fun Context.showTimedToast(message: String, durationMs: Long = 5_000L) {
+    val appCtx = applicationContext
+    val mainHandler = Handler(Looper.getMainLooper())
+    mainHandler.post {
+        var toast = Toast.makeText(appCtx, message, Toast.LENGTH_LONG)
+        toast.show()
+        if (durationMs > 3_500L) {
+            mainHandler.postDelayed({
+                toast.cancel()
+                toast = Toast.makeText(appCtx, message, Toast.LENGTH_LONG)
+                toast.show()
+            }, 2_800L)
+            mainHandler.postDelayed({
+                toast.cancel()
+            }, durationMs)
+        }
+    }
+}
 
 /** Opens an http(s) link, showing a toast if no browser can handle it. */
 fun Context.openUrl(url: String) {
@@ -14,7 +40,7 @@ fun Context.openUrl(url: String) {
     try {
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(this, "No app found to open this link", Toast.LENGTH_SHORT).show()
+        showTimedToast("No app found to open this link")
     }
 }
 
@@ -73,5 +99,5 @@ fun Context.openUpiPayment(
 fun Context.copyText(label: String, text: String) {
     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(this, "$label copied", Toast.LENGTH_SHORT).show()
+    showTimedToast("$label copied")
 }

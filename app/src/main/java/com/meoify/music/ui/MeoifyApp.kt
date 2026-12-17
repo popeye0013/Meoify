@@ -64,6 +64,22 @@ fun MeoifyApp(
     val appContext = LocalContext.current.applicationContext
 
     val snackbarHostState = androidx.compose.material3.SnackbarHostState()
+    var snackbarDismissJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun showTimedSnackbar(message: String, durationMs: Long = 5_000L) {
+        snackbarDismissJob?.cancel()
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val showJob = scope.launch {
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+            )
+        }
+        snackbarDismissJob = scope.launch {
+            kotlinx.coroutines.delay(durationMs)
+            snackbarHostState.currentSnackbarData?.dismiss()
+            showJob.cancel()
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* Downloads still work if the person declines; progress stays in-app. */ }
@@ -81,7 +97,7 @@ fun MeoifyApp(
 
     LaunchedEffect(Unit) {
         container.downloadManager.events.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            showTimedSnackbar(message)
         }
     }
 
@@ -96,7 +112,7 @@ fun MeoifyApp(
 
     LaunchedEffect(Unit) {
         container.player.events.collect { event ->
-            snackbarHostState.showSnackbar(
+            showTimedSnackbar(
                 when (event) {
                     is com.meoify.music.playback.PlaybackEvent.Message -> event.text
                     is com.meoify.music.playback.PlaybackEvent.Failure -> event.text
@@ -160,7 +176,7 @@ fun MeoifyApp(
                     detailStack.clear()
                     tab = Tab.Search
                     pendingSearch = null
-                    snackbarHostState.showSnackbar(
+                    showTimedSnackbar(
                         "Song links aren't supported yet — search for it in Meoify.",
                     )
                 }
@@ -215,12 +231,18 @@ fun MeoifyApp(
             clearQueue = { container.player.clearQueue() },
             clearUpcoming = { container.player.clearUpcoming() },
             toggleLike = { track ->
+                val inLikedContext = trackMenuPlaylistId == "liked" ||
+                    trackMenuPlaylistId?.removePrefix("VL") == "LM"
+                val wasLiked = library.liked.any { it.id == track.id } || inLikedContext
+                if (wasLiked) {
+                    container.playlistTrackRemovals.tryEmit("liked" to track.id)
+                    container.playlistTrackRemovals.tryEmit("LM" to track.id)
+                }
                 if (container.repository.signedIn) {
-                    val wasLiked = library.liked.any { it.id == track.id }
                     scope.launch {
                         val ok = container.ytLibrary.setLiked(track, !wasLiked)
                         if (!ok) {
-                            snackbarHostState.showSnackbar(
+                            showTimedSnackbar(
                                 "Couldn't update Liked Music on YouTube Music",
                             )
                         } else {
@@ -228,7 +250,6 @@ fun MeoifyApp(
                         }
                     }
                 } else {
-                    val wasLiked = library.liked.any { it.id == track.id }
                     container.library.toggleLike(track)
                     container.downloadManager.onLikeChanged(track, !wasLiked)
                 }
@@ -277,26 +298,29 @@ fun MeoifyApp(
                 tab = Tab.Search
                 pendingSearch = query
             },
-            showSnackbar = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+            showSnackbar = { message -> showTimedSnackbar(message) },
             openPlayer = { showPlayer = true },
             isLiked = { id -> library.liked.any { it.id == id } },
             addToPlaylist = { id, track ->
                 if (container.repository.signedIn && !id.startsWith("local_")) {
                     scope.launch {
                         val ok = container.ytLibrary.addToPlaylist(id, track)
-                        if (!ok) snackbarHostState.showSnackbar("Couldn't add to that playlist")
+                        if (!ok) showTimedSnackbar("Couldn't add to that playlist")
                     }
                 } else {
                     container.library.addToPlaylist(id, track)
                 }
             },
             removeFromPlaylist = { id, track ->
+                container.repository.removeTrackFromCachedPlaylist(id, track.id)
+                container.playlistTrackRemovals.tryEmit(id to track.id)
                 if (id.startsWith("local_")) {
                     container.library.removeFromPlaylist(id, track.id)
                     container.playlistChanges.tryEmit(id)
-                    scope.launch { snackbarHostState.showSnackbar("Removed from playlist") }
+                    showTimedSnackbar("Removed from playlist")
                 } else {
                     scope.launch {
+                        showTimedSnackbar("Removed from playlist")
                         val (ok, _) = container.repository.removeSongFromPlaylist(
                             id,
                             track.id,
@@ -305,6 +329,9 @@ fun MeoifyApp(
                         if (ok) {
                             container.playlistChanges.tryEmit(id)
                             container.ytLibrary.refresh()
+                        } else {
+                            showTimedSnackbar("Couldn't remove from YouTube Music playlist")
+                            container.playlistChanges.tryEmit(id)
                         }
                     }
                 }
@@ -313,7 +340,7 @@ fun MeoifyApp(
                 if (container.repository.signedIn) {
                     scope.launch {
                         val id = container.ytLibrary.createPlaylist(name)
-                        snackbarHostState.showSnackbar(
+                        showTimedSnackbar(
                             if (id != null) {
                                 "Playlist created on YouTube Music"
                             } else {
@@ -323,14 +350,14 @@ fun MeoifyApp(
                     }
                 } else {
                     container.library.createPlaylist(name)
-                    scope.launch { snackbarHostState.showSnackbar("Playlist created") }
+                    showTimedSnackbar("Playlist created")
                 }
             },
             createPlaylistWithTrack = { name, track ->
                 if (container.repository.signedIn) {
                     scope.launch {
                         val id = container.ytLibrary.createPlaylist(name, listOf(track))
-                        snackbarHostState.showSnackbar(
+                        showTimedSnackbar(
                             if (id != null) {
                                 "Added to “$name” on YouTube Music"
                             } else {
@@ -347,7 +374,7 @@ fun MeoifyApp(
                 if (container.repository.signedIn) {
                     scope.launch {
                         val id = container.ytLibrary.createPlaylist(name, tracks)
-                        snackbarHostState.showSnackbar(
+                        showTimedSnackbar(
                             if (id != null) {
                                 "Saved to YouTube Music"
                             } else {
@@ -363,7 +390,7 @@ fun MeoifyApp(
                 if (container.repository.signedIn && !id.startsWith("local_")) {
                     scope.launch {
                         val ok = container.ytLibrary.deletePlaylist(id)
-                        snackbarHostState.showSnackbar(
+                        showTimedSnackbar(
                             if (ok) "Playlist deleted" else "Couldn't delete playlist",
                         )
                     }
@@ -375,7 +402,7 @@ fun MeoifyApp(
                 if (container.repository.signedIn && !id.startsWith("local_")) {
                     scope.launch {
                         val ok = container.ytLibrary.renamePlaylist(id, name)
-                        if (!ok) snackbarHostState.showSnackbar("Couldn't rename playlist")
+                        if (!ok) showTimedSnackbar("Couldn't rename playlist")
                     }
                 } else {
                     container.library.renamePlaylist(id, name)
@@ -395,7 +422,7 @@ fun MeoifyApp(
                             comments = edit.comments,
                             coverPath = edit.artworkUri,
                         )
-                        snackbarHostState.showSnackbar(
+                        showTimedSnackbar(
                             if (ok) "Playlist updated" else "Couldn't update playlist",
                         )
                     }
@@ -404,7 +431,7 @@ fun MeoifyApp(
                     if (edit.artworkUri != null) {
                         container.library.setPlaylistArtwork(id, edit.artworkUri)
                     }
-                    scope.launch { snackbarHostState.showSnackbar("Playlist updated") }
+                    showTimedSnackbar("Playlist updated")
                 }
             },
             clearRecentSearches = { container.library.clearRecentSearches() },

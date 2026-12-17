@@ -73,7 +73,8 @@ fun TrackMenuSheet(
     val library = LocalLibrary.current
     val downloads by LocalDownloads.current.collectAsStateWithLifecycle()
     val isDownloaded = downloads.any { it.track.id == track.id }
-    val liked = library.isLiked(track.id)
+    val isLikedContext = playlistId == "liked" || playlistId?.removePrefix("VL") == "LM"
+    val liked = library.isLiked(track.id) || isLikedContext
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cover = rememberTrackCover(track)
@@ -201,7 +202,7 @@ fun TrackMenuSheet(
                         onDismiss()
                     },
                 )
-                if (!playlistId.isNullOrBlank() && playlistId != "liked") {
+                if (!playlistId.isNullOrBlank() && !isLikedContext) {
                     add(
                         TrackMenuEntry(
                             icon = Icons.Filled.Delete,

@@ -368,7 +368,8 @@ private fun StatsStoryCardPreview(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 StatArtworkOrMonogram(
-                                    url = artist.artworkUrl?.takeIf { it.isNotBlank() }?.let { Artwork.songArt(it) ?: it },
+                                    url = artist.artworkUrl?.takeIf { it.isNotBlank() }
+                                        ?.let { Artwork.songArt(it) ?: it },
                                     label = artist.name,
                                     shape = CircleShape,
                                     modifier = Modifier.size(34.dp),
@@ -405,7 +406,8 @@ private fun StatsStoryCardPreview(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 StatArtworkOrMonogram(
-                                    url = track.artworkUrl?.takeIf { it.isNotBlank() }?.let { Artwork.songArt(it) ?: it },
+                                    url = track.artworkUrl?.takeIf { it.isNotBlank() }
+                                        ?.let { Artwork.songArt(it) ?: it },
                                     label = track.title,
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.size(34.dp),
@@ -538,7 +540,7 @@ private suspend fun renderStatsStoryBitmap(
             color = onPrimaryColor.toArgb()
             textSize = 32f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText(range.label.uppercase(), width / 2f, badgeTop + 48f, badgeTextPaint)
@@ -548,7 +550,7 @@ private suspend fun renderStatsStoryBitmap(
             color = onCardColor.toArgb()
             textSize = 148f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         canvas.drawText(state.totalLabel, width / 2f, 470f, heroPaint)
@@ -573,7 +575,7 @@ private suspend fun renderStatsStoryBitmap(
             color = onCardColor.toArgb()
             textSize = 62f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val bentoLblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -602,13 +604,13 @@ private suspend fun renderStatsStoryBitmap(
             color = accentColor.toArgb()
             textSize = 28f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val cardTitle = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onSurfaceColor.toArgb()
             textSize = 46f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
         var cardY = 930f
@@ -620,7 +622,12 @@ private suspend fun renderStatsStoryBitmap(
                 val cropped = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
                 Canvas(cropped).drawBitmap(
                     artistBitmap,
-                    Rect((artistBitmap.width - sideMin) / 2, (artistBitmap.height - sideMin) / 2, (artistBitmap.width + sideMin) / 2, (artistBitmap.height + sideMin) / 2),
+                    Rect(
+                        (artistBitmap.width - sideMin) / 2,
+                        (artistBitmap.height - sideMin) / 2,
+                        (artistBitmap.width + sideMin) / 2,
+                        (artistBitmap.height + sideMin) / 2
+                    ),
                     Rect(0, 0, side, side),
                     Paint(Paint.FILTER_BITMAP_FLAG),
                 )
@@ -634,7 +641,13 @@ private suspend fun renderStatsStoryBitmap(
             }
             val artistTextOffset = if (artistBitmap != null) 206f else 48f
             canvas.drawText("TOP ARTIST", cardLeft + artistTextOffset, cardY + 76f, cardKicker)
-            val layout = StaticLayout.Builder.obtain(artist.name, 0, artist.name.length, cardTitle, (cardW - artistTextOffset - 40).toInt())
+            val layout = StaticLayout.Builder.obtain(
+                artist.name,
+                0,
+                artist.name.length,
+                cardTitle,
+                (cardW - artistTextOffset - 40).toInt()
+            )
                 .setMaxLines(1)
                 .build()
             canvas.save()
@@ -652,7 +665,12 @@ private suspend fun renderStatsStoryBitmap(
                 val cropped = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
                 Canvas(cropped).drawBitmap(
                     trackBitmap,
-                    Rect((trackBitmap.width - sideMin) / 2, (trackBitmap.height - sideMin) / 2, (trackBitmap.width + sideMin) / 2, (trackBitmap.height + sideMin) / 2),
+                    Rect(
+                        (trackBitmap.width - sideMin) / 2,
+                        (trackBitmap.height - sideMin) / 2,
+                        (trackBitmap.width + sideMin) / 2,
+                        (trackBitmap.height + sideMin) / 2
+                    ),
                     Rect(0, 0, side, side),
                     Paint(Paint.FILTER_BITMAP_FLAG),
                 )
@@ -666,7 +684,13 @@ private suspend fun renderStatsStoryBitmap(
             }
             val textOffset = if (trackBitmap != null) 220f else 48f
             canvas.drawText("TOP TRACK", cardLeft + textOffset, cardY + 84f, cardKicker)
-            val layout = StaticLayout.Builder.obtain(track.title, 0, track.title.length, cardTitle, (cardW - textOffset - 40).toInt())
+            val layout = StaticLayout.Builder.obtain(
+                track.title,
+                0,
+                track.title.length,
+                cardTitle,
+                (cardW - textOffset - 40).toInt()
+            )
                 .setMaxLines(1)
                 .build()
             canvas.save()
@@ -686,14 +710,19 @@ private suspend fun renderStatsStoryBitmap(
         )
         ContextCompat.getDrawable(context, R.drawable.ic_notification)?.let { icon ->
             icon.setTint(accentColor.toArgb())
-            icon.setBounds((brandLeft + 44f).toInt(), (brandTop + 21f).toInt(), (brandLeft + 86f).toInt(), (brandTop + 63f).toInt())
+            icon.setBounds(
+                (brandLeft + 44f).toInt(),
+                (brandTop + 21f).toInt(),
+                (brandLeft + 86f).toInt(),
+                (brandTop + 63f).toInt()
+            )
             icon.draw(canvas)
         }
         val brandTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = onCardColor.toArgb()
             textSize = 36f
             typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-        ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         canvas.drawText("Meoify", brandLeft + 104f, brandTop + 54f, brandTextPaint)
 
@@ -764,7 +793,10 @@ private suspend fun shareStatsNative(
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "My Meoify listening stats (${range.label}): ${state.totalLabel} across ${state.totalPlays} plays!")
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "My Meoify listening stats (${range.label}): ${state.totalLabel} across ${state.totalPlays} plays!"
+        )
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching {

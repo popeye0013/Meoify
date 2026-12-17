@@ -266,7 +266,7 @@ private fun HighlightBentoCard(
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
         Row(
@@ -348,7 +348,10 @@ fun StatsCard(
 }
 
 @Composable
-fun TopArtistSpotlight(artist: StatsArtist) {
+fun TopArtistSpotlight(
+    artist: StatsArtist,
+    sort: StatsSort = StatsSort.TIME,
+) {
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -395,8 +398,13 @@ fun TopArtistSpotlight(artist: StatsArtist) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
+                val playsText = "${artist.plays} ${if (artist.plays == 1) "play" else "plays"}"
                 Text(
-                    text = "${artist.plays} ${if (artist.plays == 1) "play" else "plays"} • ${artist.listenedLabel}",
+                    text = if (sort == StatsSort.TIME) {
+                        "${artist.listenedLabel} • $playsText"
+                    } else {
+                        "$playsText • ${artist.listenedLabel}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -409,6 +417,7 @@ fun TopArtistSpotlight(artist: StatsArtist) {
 @Composable
 fun TopTrackSpotlight(
     track: StatsTrack,
+    sort: StatsSort = StatsSort.TIME,
     onClick: (() -> Unit)? = null,
 ) {
     Surface(
@@ -480,8 +489,13 @@ fun TopTrackSpotlight(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
+                val playsText = "${track.plays} ${if (track.plays == 1) "play" else "plays"}"
                 Text(
-                    text = "${track.artist} • ${track.plays} ${if (track.plays == 1) "play" else "plays"}",
+                    text = if (sort == StatsSort.TIME) {
+                        "${track.artist} • ${track.listenedLabel} • $playsText"
+                    } else {
+                        "${track.artist} • $playsText • ${track.listenedLabel}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -497,6 +511,7 @@ fun TopTrackSpotlight(
 fun TopArtistRow(
     rank: Int,
     artist: StatsArtist,
+    sort: StatsSort = StatsSort.TIME,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
 ) {
     val animatedShare by animateFloatAsState(
@@ -506,7 +521,7 @@ fun TopArtistRow(
     )
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -551,8 +566,13 @@ fun TopArtistRow(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
+                val playsText = "${artist.plays} ${if (artist.plays == 1) "play" else "plays"}"
                 Text(
-                    text = "${artist.plays} ${if (artist.plays == 1) "play" else "plays"} • ${artist.listenedLabel}",
+                    text = if (sort == StatsSort.TIME) {
+                        "${artist.listenedLabel} • $playsText"
+                    } else {
+                        "$playsText • ${artist.listenedLabel}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -583,6 +603,7 @@ fun TopArtistRow(
 fun TopTrackRow(
     rank: Int,
     track: StatsTrack,
+    sort: StatsSort = StatsSort.TIME,
     onClick: (() -> Unit)? = null,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
 ) {
@@ -593,7 +614,7 @@ fun TopTrackRow(
     )
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -684,14 +705,15 @@ fun TopTrackRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
+            val playsText = "${track.plays} ${if (track.plays == 1) "play" else "plays"}"
             Text(
-                text = "${track.plays} ${if (track.plays == 1) "play" else "plays"}",
+                text = if (sort == StatsSort.TIME) track.listenedLabel else playsText,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                text = track.listenedLabel,
+                text = if (sort == StatsSort.TIME) playsText else track.listenedLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -708,7 +730,7 @@ fun TopAlbumCard(
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.width(148.dp),
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -778,7 +800,7 @@ fun WeekActivityCard(
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -957,7 +979,7 @@ fun ListeningRhythmCard(
 ) {
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -1155,7 +1177,7 @@ fun RecentPlayRow(
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

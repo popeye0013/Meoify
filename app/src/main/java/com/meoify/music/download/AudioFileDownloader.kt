@@ -113,13 +113,31 @@ object AudioFileDownloader {
                     )
                 }
 
+                probe.code == 403 -> {
+                    // Some CDN edges reject Range: bytes=0-0 probes or custom headers with 403;
+                    // fall through to a direct GET request below.
+                }
+
                 else -> throw IOException("Download failed with HTTP ${probe.code}.")
             }
         }
 
         rangedResult?.let { return@withContext it }
 
-        val single = downloadSingle(url, headers, destination, onCall, onProgress, isActive)
+        val single = try {
+            downloadSingle(url, headers, destination, onCall, onProgress, isActive)
+        } catch (e: IOException) {
+            if (e.message?.contains("403") == true) {
+                runCatching { destination.delete() }
+                val browserHeaders = mapOf(
+                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    "Accept" to "*/*",
+                )
+                downloadSingle(url, browserHeaders, destination, onCall, onProgress, isActive)
+            } else {
+                throw e
+            }
+        }
         if (!isActive()) throw CancellationException("Download cancelled")
         if (single <= 0L) throw IOException("The server returned an empty file.")
         DownloadResult(single, mimeType, downloadExtension(mimeType, null, url))

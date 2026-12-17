@@ -29,6 +29,7 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.ConcurrentHashMap
@@ -102,12 +103,21 @@ class StreamResolver(
     private val videoCache = ConcurrentHashMap<String, CachedVideo>()
     private val locks = ConcurrentHashMap<String, Mutex>()
 
-    init {
-        NewPipe.init(
-            NewPipeDownloader(client),
-            Localization("en", "US"),
-            ContentCountry("US"),
-        )
+    @Volatile
+    private var newPipeReady = false
+    private val newPipeInitLock = Any()
+
+    private fun ensureNewPipeInitialized() {
+        if (newPipeReady) return
+        synchronized(newPipeInitLock) {
+            if (newPipeReady) return
+            NewPipe.init(
+                NewPipeDownloader(client),
+                Localization("en", "US"),
+                ContentCountry("US"),
+            )
+            newPipeReady = true
+        }
     }
 
     suspend fun resolve(track: Track, force: Boolean = false): ResolvedAudio = withContext(Dispatchers.IO) {
@@ -168,15 +178,45 @@ class StreamResolver(
         return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED)
     }
 
+    suspend fun resolveCandidates(track: Track, force: Boolean = false): List<ResolvedAudio> =
+        withContext(Dispatchers.IO) {
+            if (settings.settings.value.offlineMode) {
+                throw StreamUnavailableException("Offline mode is enabled — play downloaded tracks.")
+            }
+            val quality = settings.settings.value.quality
+            val candidates = extractCandidates(track.id, quality, includeWebFallback = force)
+            candidates.firstOrNull()?.let { first ->
+                cache[cacheKey(track.id, quality)] = CachedAudio(first, System.currentTimeMillis())
+            }
+            candidates
+        }
+
     private fun extract(videoId: String, quality: AudioQuality): ResolvedAudio {
+        return extractCandidates(videoId, quality, includeWebFallback = false).first()
+    }
+
+    private fun extractCandidates(
+        videoId: String,
+        quality: AudioQuality,
+        includeWebFallback: Boolean,
+    ): List<ResolvedAudio> {
+        ensureNewPipeInitialized()
         val cap = bitrateCap(quality)
         return try {
-            val info = try {
+            val musicInfo = runCatching {
                 StreamInfo.getInfo(ServiceList.YouTube, "https://music.youtube.com/watch?v=$videoId")
-            } catch (e: Exception) {
-                StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
+            }.getOrNull()
+            val musicStreams = musicInfo?.audioStreams?.filter { !it.url.isNullOrBlank() }.orEmpty()
+            val webStreams = if (musicStreams.isEmpty() || includeWebFallback) {
+                runCatching {
+                    StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
+                        .audioStreams
+                        .filter { !it.url.isNullOrBlank() }
+                }.getOrDefault(emptyList())
+            } else {
+                emptyList()
             }
-            val available = info.audioStreams.filter { !it.url.isNullOrBlank() }
+            val available = (musicStreams + webStreams).distinctBy { it.url }
             if (available.isEmpty()) {
                 throw StreamUnavailableException("This track can't be streamed right now.")
             }
@@ -184,22 +224,28 @@ class StreamResolver(
             fun bitrateOf(stream: AudioStream): Int =
                 stream.averageBitrate.takeIf { it > 0 } ?: stream.bitrate
 
-            // Prefer the best stream that respects the tier's ceiling. If
-            // YouTube has no stream below it, use the lowest one available so
-            // playback still works rather than failing the track.
-            val underCap = available.filter { bitrateOf(it) <= cap }
-            val chosen = underCap.maxByOrNull { bitrateOf(it) }
-                ?: available.minByOrNull { bitrateOf(it) }
-                ?: throw StreamUnavailableException("This track can't be streamed right now.")
+            // Prefer progressive HTTP audio streams so both playback and offline
+            // downloads get a direct audio URL instead of a DASH manifest.
+            val progressive = available.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+            val pool = progressive.ifEmpty { available }
+            val underCap = pool.filter { bitrateOf(it) <= cap }.sortedByDescending { bitrateOf(it) }
+            val overCap = pool.filter { bitrateOf(it) > cap }.sortedBy { bitrateOf(it) }
+            val ordered = (underCap + overCap).distinctBy { it.url }
+            if (ordered.isEmpty()) {
+                throw StreamUnavailableException("This track can't be streamed right now.")
+            }
 
-            val bitrate = bitrateOf(chosen)
-            ResolvedAudio(
-                url = chosen.url ?: throw StreamUnavailableException("This track can't be streamed right now."),
-                // NewPipe reports bits/sec; ResolvedAudio uses kbps.
-                bitrateKbps = if (bitrate > 0) (bitrate + 500) / 1_000 else null,
-                format = chosen.format?.name ?: "audio",
-                source = AudioSource.YOUTUBE_MUSIC,
-            )
+            ordered.mapNotNull { stream ->
+                val streamUrl = stream.url ?: return@mapNotNull null
+                val bitrate = bitrateOf(stream)
+                ResolvedAudio(
+                    url = streamUrl,
+                    // NewPipe reports bits/sec; ResolvedAudio uses kbps.
+                    bitrateKbps = if (bitrate > 0) (bitrate + 500) / 1_000 else null,
+                    format = stream.format?.name ?: "audio",
+                    source = AudioSource.YOUTUBE_MUSIC,
+                )
+            }
         } catch (e: StreamUnavailableException) {
             throw e
         } catch (e: Exception) {
@@ -225,6 +271,7 @@ class StreamResolver(
             return@withContext cached.video
         }
         runCatching {
+            ensureNewPipeInitialized()
             val baseInfo = try {
                 StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$targetId")
             } catch (_: Exception) {
@@ -328,6 +375,7 @@ class StreamResolver(
     ): List<VideoSearchCandidate> = withContext(Dispatchers.IO) {
         if (title.isBlank()) return@withContext emptyList()
         runCatching {
+            ensureNewPipeInitialized()
             val query = listOf(title, artist, "music video")
                 .filter { it.isNotBlank() }
                 .joinToString(" ")

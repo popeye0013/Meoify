@@ -135,7 +135,7 @@ object ListeningStatsEngine {
             timeSlots = timeSlots,
             topArtists = topArtists(aggregates, sort),
             topTracks = topTracks(aggregates, sort),
-            topAlbums = topAlbums(aggregates),
+            topAlbums = topAlbums(aggregates, sort),
             weekBars = week.bars,
             recentPlays = recentPlays,
             usingRecentFallback = usingFallback && plays.isNotEmpty(),
@@ -241,7 +241,7 @@ object ListeningStatsEngine {
         }
     }
 
-    private fun topAlbums(aggregates: List<TrackAggregate>): List<StatsAlbum> {
+    private fun topAlbums(aggregates: List<TrackAggregate>, sort: StatsSort): List<StatsAlbum> {
         return aggregates
             .mapNotNull { aggregate ->
                 val album = aggregate.album?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -250,14 +250,25 @@ object ListeningStatsEngine {
             .groupBy { (_, album) -> album.lowercase(Locale.US) }
             .map { (_, group) ->
                 val album = group.first().second
-                StatsAlbum(
+                val totalMs = group.sumOf { (aggregate, _) -> aggregate.totalMs }
+                totalMs to StatsAlbum(
                     name = album,
                     artist = group.first().first.artist.trim().ifBlank { "Unknown artist" },
                     plays = group.sumOf { (aggregate, _) -> aggregate.plays },
                     artworkUrl = group.firstNotNullOfOrNull { (aggregate, _) -> aggregate.artworkUrl },
                 )
             }
-            .sortedWith(compareByDescending<StatsAlbum> { it.plays }.thenByDescending { it.name })
+            .sortedWith(
+                when (sort) {
+                    StatsSort.TIME -> compareByDescending<Pair<Long, StatsAlbum>> { it.first }
+                        .thenByDescending { it.second.plays }
+                        .thenByDescending { it.second.name }
+                    StatsSort.PLAYS -> compareByDescending<Pair<Long, StatsAlbum>> { it.second.plays }
+                        .thenByDescending { it.first }
+                        .thenByDescending { it.second.name }
+                },
+            )
+            .map { it.second }
             .take(6)
     }
 

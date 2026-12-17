@@ -167,6 +167,7 @@ import com.meoify.music.ui.viewmodel.ProfileViewModelFactory
 import com.meoify.music.util.copyText
 import com.meoify.music.util.openUpiPayment
 import com.meoify.music.util.openUrl
+import com.meoify.music.util.showTimedToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1156,7 +1157,8 @@ fun SettingsScreen(
                                         icon = Icons.Filled.Backup,
                                         title = "Auto backup",
                                         subtitle = if (settings.localLastBackupAt > 0L) {
-                                            "Saves JSON to Downloads/Meoify"
+                                            val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
+                                            "Last backup: ${fmt.format(java.util.Date(settings.localLastBackupAt))}"
                                         } else {
                                             "Automatically save JSON to Downloads/Meoify"
                                         },
@@ -1250,7 +1252,7 @@ fun SettingsScreen(
                                     val clipboard =
                                         context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", DeveloperInfo.UPI_ID))
-                                    Toast.makeText(context, DeveloperInfo.UPI_ID, Toast.LENGTH_LONG).show()
+                                    context.showTimedToast(DeveloperInfo.UPI_ID)
                                 },
                             )
                         }

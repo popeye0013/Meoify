@@ -2,6 +2,7 @@ package com.meoify.music.data
 
 import com.meoify.music.data.local.LibraryStore
 import com.meoify.music.data.model.MediaCard
+import com.meoify.music.data.model.MediaKind
 import com.meoify.music.data.model.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,10 +116,22 @@ class YtLibrarySync(
 
                 val playlistsResult = playlistsJob.await()
                 playlistsResult.onSuccess { all ->
-                    playlists = all.filterNot { it.id == "LM" || it.id == "SE" }
+                    playlists = all.filterNot { it.id == "SE" }
                 }
                 val likedResult = likedJob.await()
                 likedResult.getOrNull()?.let { liked = it }
+                if (liked != null && playlists.none { it.id.removePrefix("VL") == "LM" }) {
+                    val likedTracks = liked.orEmpty()
+                    playlists = listOf(
+                        MediaCard(
+                            id = "LM",
+                            title = "Liked Music",
+                            subtitle = "${likedTracks.size} songs",
+                            thumbnailUrl = likedTracks.firstOrNull()?.thumbnailUrl,
+                            kind = MediaKind.PLAYLIST,
+                        ),
+                    ) + playlists
+                }
                 val playedResult = playedJob.await()
                 playedResult.onSuccess { playedCount = it }
 
@@ -135,7 +148,10 @@ class YtLibrarySync(
             error = t.message ?: "Couldn't sync your YouTube Music library."
         }
 
-        liked?.let { library.setLiked(it) }
+        liked?.let {
+            library.setLiked(it)
+            repository.updatePlaylistTrackCount("LM", it.size)
+        }
 
         _state.value = State(
             signedIn = true,
@@ -146,6 +162,17 @@ class YtLibrarySync(
             error = error,
             ready = true,
         )
+
+        // Resolve exact track counts for YouTube Music playlists in the background
+        // so the library list matches the real number of songs inside each playlist.
+        val toVerify = playlists.filter { it.id.removePrefix("VL") != "LM" }.take(30)
+        if (toVerify.isNotEmpty()) {
+            scope.launch {
+                toVerify.forEach { card ->
+                    runCatching { repository.playlist(card.id) }
+                }
+            }
+        }
     }
 
     /** Adds or removes [track] from the account's Liked music. */

@@ -156,7 +156,7 @@ private fun TrackCardBody(
 ) {
     val cover = rememberTrackCover(track)
     val actions = LocalAppActions.current
-    val resolvedColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerLow
+    val resolvedColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
         onClick = { if (isCurrent) actions.openPlayer() else onClick() },
         shape = shape,

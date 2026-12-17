@@ -25,9 +25,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -52,6 +54,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meoify.music.ui.navigation.LocalDownloads
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.meoify.music.ui.components.connectedHorizontalItemShape
@@ -102,6 +106,8 @@ internal fun NowPlayingSheet(
     val haptic = LocalHapticFeedback.current
     val cover = rememberTrackCover(track)
     val liked = library.isLiked(track.id)
+    val downloads by LocalDownloads.current.collectAsStateWithLifecycle()
+    val isDownloaded = downloads.any { it.track.id == track.id }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showDetails by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
@@ -241,7 +247,7 @@ internal fun NowPlayingSheet(
                     supporting = "Queue this song right after the current one",
                     iconBg = primaryBg,
                     tint = scheme.onPrimaryContainer,
-                    shape = connectedVerticalItemShape(0, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(0, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen { actions.playNext(track) }
                 }
@@ -251,9 +257,19 @@ internal fun NowPlayingSheet(
                     supporting = "Put this song at the end of the queue",
                     iconBg = secondaryBg,
                     tint = scheme.onSecondaryContainer,
-                    shape = connectedVerticalItemShape(1, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(1, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen { actions.addToQueue(track) }
+                }
+                SheetAction(
+                    icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
+                    label = if (isDownloaded) "Remove download" else "Download song",
+                    supporting = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
+                    iconBg = tertiaryBg,
+                    tint = scheme.onTertiaryContainer,
+                    shape = connectedVerticalItemShape(2, 7, outer = 20.dp, inner = 6.dp),
+                ) {
+                    closeThen { actions.toggleDownload(track) }
                 }
                 SheetAction(
                     icon = Icons.Filled.VideoLibrary,
@@ -261,7 +277,7 @@ internal fun NowPlayingSheet(
                     supporting = "Watch on YouTube Music",
                     iconBg = tertiaryBg,
                     tint = scheme.onTertiaryContainer,
-                    shape = connectedVerticalItemShape(2, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(3, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen(onOpenVideo)
                 }
@@ -271,7 +287,7 @@ internal fun NowPlayingSheet(
                     supporting = "Show synced lyrics on Now Playing",
                     iconBg = primaryBg,
                     tint = if (lyricsPreviewEnabled) accent else scheme.onPrimaryContainer,
-                    shape = connectedVerticalItemShape(3, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(4, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen(onToggleLyricsPreview)
                 }
@@ -282,7 +298,7 @@ internal fun NowPlayingSheet(
                         ?: "Stop playback automatically",
                     iconBg = tertiaryBg,
                     tint = if (sleepLeftMinutes != null) accent else scheme.onTertiaryContainer,
-                    shape = connectedVerticalItemShape(4, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(5, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen(onSleepTimer)
                 }
@@ -292,7 +308,7 @@ internal fun NowPlayingSheet(
                     supporting = "Title, artist, album and more",
                     iconBg = neutralBg,
                     tint = scheme.onSurface,
-                    shape = connectedVerticalItemShape(5, 6, outer = 20.dp, inner = 6.dp),
+                    shape = connectedVerticalItemShape(6, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     showDetails = true
                 }

@@ -59,6 +59,7 @@ class DownloadManager(
 
     // One song can have a probe + 8 chunk calls, so keep all of them per id.
     private val activeCalls = ConcurrentHashMap<String, CopyOnWriteArrayList<Call>>()
+    private val queueLock = Any()
     private var currentJob: Job? = null
     private var queueJob: Job? = null
     private val drainCallbacks = mutableListOf<() -> Unit>()
@@ -81,11 +82,11 @@ class DownloadManager(
     val trackedPlaylists = store.trackedPlaylists
 
     init {
-        runCatching {
-            downloadsDir.mkdirs()
-            tempDir.mkdirs()
-        }
         scope.launch {
+            runCatching {
+                downloadsDir.mkdirs()
+                tempDir.mkdirs()
+            }
             // Keep batch summaries available if the process restarts mid-playlist.
             store.currentQueue()
                 .filterNot { it.batchId.isNullOrBlank() }
@@ -170,7 +171,7 @@ class DownloadManager(
                     sourcePlaylistId = playlistId,
                 )
             }
-            DownloadNotifications.showQueued(appContext, track.title)
+            DownloadNotifications.showQueued(appContext, track.title, sound = true)
             DownloadService.start(appContext)
             startQueue()
         }
@@ -208,6 +209,7 @@ class DownloadManager(
                 appContext,
                 additions.first().track.title,
                 count = additions.size,
+                sound = true,
             )
             DownloadService.start(appContext)
             startQueue()
@@ -369,39 +371,51 @@ class DownloadManager(
      * download is in flight would lose its stop signal and linger forever.
      */
     fun startQueue(onDrained: (() -> Unit)? = null) {
-        if (onDrained != null) drainCallbacks += onDrained
-        if (queueJob?.isActive == true) {
-            // Items can be added while the worker is between passes (or just as
-            // it decides the queue is empty). Flag another pass so nothing gets
-            // stranded until some later action happens to kick the queue again.
-            queueNeedsRestart = true
-            return
-        }
-        queueJob = queueScope.launch {
-            do {
-                queueNeedsRestart = false
-                while (isActive) {
-                    val next = store.currentQueue().firstOrNull { it.state.isRunnable }
-                        ?: break
-                    runCatching { runItem(next) }
-                }
-            } while (queueNeedsRestart && isActive)
-            currentJob = null
-            queueJob = null
-            // A download may finish without the service ever running (e.g. the
-            // service stopped on an empty queue while items were being added).
-            // Clear the progress notification on drain, but keep the Paused
-            // notice so the Resume action stays available.
-            if (store.currentQueue().none { it.state == DownloadState.PAUSED }) {
-                DownloadNotifications.cancelProgress(appContext)
+        synchronized(queueLock) {
+            if (onDrained != null) drainCallbacks += onDrained
+            if (queueJob?.isActive == true) {
+                queueNeedsRestart = true
+                return
             }
-            val callbacks = drainCallbacks.toList()
-            drainCallbacks.clear()
-            callbacks.forEach { runCatching(it) }
+            queueJob = queueScope.launch {
+                try {
+                    while (isActive) {
+                        synchronized(queueLock) { queueNeedsRestart = false }
+                        while (isActive) {
+                            val next = store.currentQueue().firstOrNull { it.state.isRunnable }
+                                ?: break
+                            val job = launch { runItem(next) }
+                            currentJob = job
+                            job.join()
+                            currentJob = null
+                        }
+                        val shouldContinue = synchronized(queueLock) {
+                            if (queueNeedsRestart && isActive) {
+                                true
+                            } else {
+                                currentJob = null
+                                queueJob = null
+                                false
+                            }
+                        }
+                        if (!shouldContinue) break
+                    }
+                } finally {
+                    val callbacks = synchronized(queueLock) {
+                        currentJob = null
+                        queueJob = null
+                        drainCallbacks.toList().also { drainCallbacks.clear() }
+                    }
+                    if (store.currentQueue().none { it.state == DownloadState.PAUSED }) {
+                        DownloadNotifications.cancelProgress(appContext)
+                    }
+                    callbacks.forEach { runCatching(it) }
+                }
+            }
         }
     }
 
-    fun isRunning(): Boolean = queueJob?.isActive == true
+    fun isRunning(): Boolean = synchronized(queueLock) { queueJob?.isActive == true }
 
     /**
      * Bulk downloads use one audible notification, and only when every song in
@@ -566,6 +580,7 @@ class DownloadManager(
                 }
             }
         }
+        DownloadService.start(appContext)
         DownloadNotifications.showProgress(appContext, track.title, 0L, null, paused = false, queueSize = 1)
 
         try {
@@ -591,38 +606,73 @@ class DownloadManager(
 
             val temp = File(tempDir, "${safeDownloadId(id)}_${now}.tmp")
             var lastProgressAt = 0L
-            val result = AudioFileDownloader.download(
-                url = url,
-                headers = downloadHeaders(url),
-                destination = temp,
-                onCall = { registerCall(id, it) },
-                onProgress = { bytes, total ->
-                    val at = System.currentTimeMillis()
-                    if (at - lastProgressAt >= 800L) {
-                        lastProgressAt = at
-                        scope.launch {
-                            store.updateQueue { items ->
-                                items.map {
-                                    if (it.track.id == id) {
-                                        it.copy(downloadedBytes = bytes, totalBytes = total)
-                                    } else {
-                                        it
-                                    }
+            val onProgress: (Long, Long?) -> Unit = { bytes, total ->
+                val at = System.currentTimeMillis()
+                if (at - lastProgressAt >= 800L) {
+                    lastProgressAt = at
+                    scope.launch {
+                        store.updateQueue { items ->
+                            items.map {
+                                if (it.track.id == id) {
+                                    it.copy(downloadedBytes = bytes, totalBytes = total)
+                                } else {
+                                    it
                                 }
                             }
                         }
-                        DownloadNotifications.showProgress(
-                            appContext,
-                            track.title,
-                            bytes,
-                            total,
-                            paused = false,
-                            queueSize = 1,
-                        )
                     }
-                },
-                isActive = { itemContext.isActive },
-            )
+                    DownloadNotifications.showProgress(
+                        appContext,
+                        track.title,
+                        bytes,
+                        total,
+                        paused = false,
+                        queueSize = 1,
+                    )
+                }
+            }
+            val result = try {
+                AudioFileDownloader.download(
+                    url = url,
+                    headers = downloadHeaders(url),
+                    destination = temp,
+                    onCall = { registerCall(id, it) },
+                    onProgress = onProgress,
+                    isActive = { itemContext.isActive },
+                )
+            } catch (e: IOException) {
+                val msg = e.message.orEmpty()
+                if (msg.contains("403") || msg.contains("410")) {
+                    val candidates = resolver.resolveCandidates(track, force = true)
+                        .filterNot { candidate ->
+                            candidate.url == url ||
+                                candidate.mimeType?.contains("dash", ignoreCase = true) == true ||
+                                candidate.mimeType?.contains("manifest", ignoreCase = true) == true ||
+                                candidate.url.contains(".mpd", ignoreCase = true)
+                        }
+                    var downloaded: DownloadResult? = null
+                    var lastError: IOException = e
+                    for (candidate in candidates) {
+                        runCatching { temp.delete() }
+                        try {
+                            downloaded = AudioFileDownloader.download(
+                                url = candidate.url,
+                                headers = downloadHeaders(candidate.url),
+                                destination = temp,
+                                onCall = { registerCall(id, it) },
+                                onProgress = onProgress,
+                                isActive = { itemContext.isActive },
+                            )
+                            break
+                        } catch (attemptError: IOException) {
+                            lastError = attemptError
+                        }
+                    }
+                    downloaded ?: throw lastError
+                } else {
+                    throw e
+                }
+            }
 
             if (result.size > MAX_AUDIO_BYTES) {
                 runCatching { temp.delete() }
@@ -656,7 +706,11 @@ class DownloadManager(
             artwork.prune(store.currentDownloads().map { it.track })
             enforceStorageLimit()
             _events.tryEmit("Downloaded ${track.title}")
-            DownloadNotifications.showCompleted(appContext, track.title)
+            DownloadNotifications.showCompleted(
+                appContext,
+                track.title,
+                sound = item.batchId.isNullOrBlank(),
+            )
         } catch (e: CancellationException) {
             val state = store.currentQueue().firstOrNull { it.track.id == id }?.state
             if (state == DownloadState.RUNNING || state == DownloadState.QUEUED) {
@@ -735,6 +789,11 @@ class DownloadManager(
     }
 
     private fun downloadHeaders(url: String): Map<String, String> {
+        val isMobileClient = url.contains("c=ANDROID", ignoreCase = true) ||
+            url.contains("c=IOS", ignoreCase = true)
+        if (isMobileClient) {
+            return emptyMap()
+        }
         val headers = mutableMapOf("User-Agent" to InnerTube.USER_AGENT)
         if (url.contains("googlevideo.com", ignoreCase = true) ||
             url.contains("youtube.com", ignoreCase = true)

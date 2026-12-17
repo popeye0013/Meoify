@@ -42,6 +42,13 @@ class DetailViewModel(
         }
     }
 
+    fun removeTrackLocally(trackId: String) {
+        val current = (_state.value as? UiState.Success)?.value ?: return
+        _state.value = UiState.Success(
+            current.copy(tracks = current.tracks.filterNot { it.id == trackId }),
+        )
+    }
+
     private suspend fun fetch(): DetailPage = when (destination) {
         is Destination.Album -> repository.album(destination.id)
         is Destination.Playlist -> fetchPlaylistWithOfflineFallback(destination.id)

@@ -97,6 +97,7 @@ class SettingsStore(private val context: Context) {
         val offlineMode = booleanPreferencesKey("offline_mode")
         val videoQuality = stringPreferencesKey("video_quality")
         val statsRange = stringPreferencesKey("stats_range")
+        val statsSort = stringPreferencesKey("stats_sort")
         val gistBackupToken = stringPreferencesKey("gist_backup_token")
         val gistBackupId = stringPreferencesKey("gist_backup_id")
         val gistBackupUsername = stringPreferencesKey("gist_backup_username")
@@ -167,6 +168,7 @@ class SettingsStore(private val context: Context) {
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
                     .getOrDefault(VideoQuality.AUTO),
                 statsRange = prefs[Keys.statsRange] ?: "ALL",
+                statsSort = prefs[Keys.statsSort] ?: "TIME",
                 gistBackupToken = prefs[Keys.gistBackupToken],
                 gistBackupId = prefs[Keys.gistBackupId],
                 gistBackupUsername = prefs[Keys.gistBackupUsername],
@@ -354,6 +356,10 @@ class SettingsStore(private val context: Context) {
 
     fun setStatsRange(range: String) = scope.launch {
         context.settingsStore.edit { it[Keys.statsRange] = range }
+    }
+
+    fun setStatsSort(sort: String) = scope.launch {
+        context.settingsStore.edit { it[Keys.statsSort] = sort }
     }
 
     fun setGistBackupConfig(

@@ -38,7 +38,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -75,6 +79,13 @@ class MusicRepository(
     // already on the device instead of hitting the network again.
     private val searchCache = ConcurrentHashMap<Pair<String, SearchFilter>, Pair<SearchResults, Long>>()
     private val pageCache = ConcurrentHashMap<Pair<String, String>, Pair<DetailPage, Long>>()
+    private val _playlistTrackCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val playlistTrackCounts: StateFlow<Map<String, Int>> = _playlistTrackCounts.asStateFlow()
+
+    fun updatePlaylistTrackCount(playlistId: String, count: Int) {
+        val bare = playlistId.removePrefix("VL")
+        _playlistTrackCounts.update { it + (bare to count.coerceAtLeast(0)) }
+    }
 
     @Volatile
     private var cookiesPresent = false
@@ -504,12 +515,16 @@ class MusicRepository(
                 // next batch so the whole playlist is visible.
                 val full = page.copy(tracks = withContinuations(root, page.tracks))
                 saveOfflinePlaylist(full)
+                updatePlaylistTrackCount(playlistId, full.tracks.size)
                 return@cachedPage full
             }
             fallback = page
         }
-        fallback?.also { saveOfflinePlaylist(it) }
-            ?: loadOfflinePlaylist(playlistId)
+        fallback?.also {
+            saveOfflinePlaylist(it)
+            updatePlaylistTrackCount(playlistId, it.tracks.size)
+        }
+            ?: loadOfflinePlaylist(playlistId)?.also { updatePlaylistTrackCount(playlistId, it.tracks.size) }
             ?: throw MusicApiException("Couldn't load this playlist")
     }
 
@@ -1137,6 +1152,23 @@ class MusicRepository(
     suspend fun deletePlaylist(playlistId: String): Boolean {
         if (!cookiesPresent) return false
         return runCatching { innerTube.deletePlaylist(playlistId) }.getOrDefault(false)
+    }
+
+    fun removeTrackFromCachedPlaylist(playlistId: String, trackId: String) {
+        val bareId = playlistId.removePrefix("VL")
+        var updatedCount: Int? = null
+        listOf("playlist" to bareId, "playlist" to "VL$bareId").forEach { key ->
+            val cached = pageCache[key] ?: return@forEach
+            val updated = cached.first.copy(
+                tracks = cached.first.tracks.filterNot { it.id == trackId },
+            )
+            updatedCount = updated.tracks.size
+            pageCache[key] = updated to cached.second
+        }
+        val count = updatedCount ?: _playlistTrackCounts.value[bareId]?.let { (it - 1).coerceAtLeast(0) }
+        if (count != null) {
+            updatePlaylistTrackCount(bareId, count)
+        }
     }
 
     suspend fun removeSongFromPlaylist(

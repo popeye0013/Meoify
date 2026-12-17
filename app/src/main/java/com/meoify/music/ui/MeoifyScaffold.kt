@@ -914,15 +914,17 @@ private fun MeoifyNavigationBar(
     } else {
         (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
     }
-    val glassBorder = if (settings.blurNavBar) {
-        androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.14f))
-    } else null
+    val navBorder = if (settings.blurNavBar) {
+        androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.16f))
+    } else {
+        androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+    }
     Surface(
-        color = if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
+        color = if (transparent) colors.surfaceContainerHighest.copy(alpha = navAlpha) else colors.surfaceContainerHighest,
         shape = capsuleShape,
-        border = glassBorder,
-        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else if (settings.blurNavBar) 8.dp else 3.dp,
-        shadowElevation = if (transparent) 0.dp else 6.dp,
+        border = navBorder,
+        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else 6.dp,
+        shadowElevation = if (transparent) 4.dp else 14.dp,
         modifier = Modifier,
     ) {
         Box(
@@ -1048,11 +1050,13 @@ private fun SearchNavigationButton(
     } else {
         (settings.navBarTransparency / 100f).coerceIn(0f, 1f)
     }
-    val glassBorder = if (settings.blurNavBar && !selected) {
-        androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.14f))
-    } else null
+    val navBorder = when {
+        selected -> null
+        settings.blurNavBar -> androidx.compose.foundation.BorderStroke(0.75.dp, colors.onSurface.copy(alpha = 0.16f))
+        else -> androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.65f))
+    }
     val containerColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else if (transparent) colors.surfaceContainerHigh.copy(alpha = navAlpha) else colors.primaryContainer,
+        targetValue = if (selected) colors.primary else if (transparent) colors.surfaceContainerHighest.copy(alpha = navAlpha) else colors.surfaceContainerHighest,
         animationSpec = tween(200),
         label = "searchNavColor",
     )
@@ -1068,9 +1072,9 @@ private fun SearchNavigationButton(
         onClick = onClick,
         color = containerColor,
         shape = buttonShape,
-        border = glassBorder,
-        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else if (settings.blurNavBar) 8.dp else 3.dp,
-        shadowElevation = if (transparent) 0.dp else 6.dp,
+        border = navBorder,
+        tonalElevation = if (transparent && !settings.blurNavBar) 0.dp else 6.dp,
+        shadowElevation = if (transparent) 4.dp else 14.dp,
         modifier = Modifier.size(56.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {

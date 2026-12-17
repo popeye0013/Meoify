@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ViewList
@@ -122,8 +123,10 @@ fun LibraryScreen(
     val app = context.applicationContext as MeoifyApplication
     val settings by app.container.settings.settings.collectAsStateWithLifecycle()
     val ytPlaylists = LocalYtPlaylists.current
+    val ytLikedCount = com.meoify.music.ui.navigation.LocalYtLikedCount.current
     val ytLoading = LocalYtLoading.current
     val signedIn = LocalSignedIn.current
+    val liveTrackCounts by app.container.repository.playlistTrackCounts.collectAsStateWithLifecycle()
     val currentTrackId = LocalPlayerState.current.track?.id
     val likedArtists = remember(library.liked) {
         library.liked
@@ -143,8 +146,21 @@ fun LibraryScreen(
     val sortMode = runCatching { LibrarySort.valueOf(settings.librarySort) }
         .getOrDefault(LibrarySort.NAME)
     var showSortSheet by remember { mutableStateOf(false) }
-    val filteredPlaylists = remember(ytPlaylists, sortMode, query) {
-        sortCards(ytPlaylists, sortMode)
+    val filteredPlaylists = remember(ytPlaylists, sortMode, query, liveTrackCounts, ytLikedCount, library.liked.size) {
+        val enriched = ytPlaylists.map { card ->
+            val bareId = card.id.removePrefix("VL")
+            val exactCount = if (bareId == "LM") {
+                if (ytLikedCount > 0) ytLikedCount else library.liked.size
+            } else {
+                liveTrackCounts[bareId]
+            }
+            if (exactCount != null) {
+                card.copy(subtitle = "$exactCount ${if (exactCount == 1) "song" else "songs"}")
+            } else {
+                card
+            }
+        }
+        sortCards(enriched, sortMode)
             .filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
     }
     val sortedLocalPlaylists = remember(library.playlists, sortMode, query) {
@@ -206,29 +222,13 @@ fun LibraryScreen(
     var importFileName by remember { mutableStateOf<String?>(null) }
     var importingPlaylist by remember { mutableStateOf(false) }
     var importStatus by remember { mutableStateOf<String?>(null) }
-    var selectedPlaylistIds by remember { mutableStateOf(emptySet<String>()) }
-    var showBulkDeleteConfirm by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
 
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
     LaunchedEffect(filterName) {
-        selectedPlaylistIds = emptySet()
         if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
             listState.scrollToItem(0)
-        }
-    }
-
-    BackHandler(enabled = selectedPlaylistIds.isNotEmpty()) {
-        selectedPlaylistIds = emptySet()
-    }
-
-    fun togglePlaylistSelection(id: String) {
-        selectedPlaylistIds = if (id in selectedPlaylistIds) {
-            selectedPlaylistIds - id
-        } else {
-            selectedPlaylistIds + id
         }
     }
 
@@ -357,43 +357,86 @@ fun LibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { showSortSheet = true }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Surface(
+                            onClick = { showSortSheet = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = sortMode.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "Sort playlists",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Sort: ${sortMode.label}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         Spacer(Modifier.weight(1f))
+                        val iconCount = if (signedIn) 2 else 1
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { app.container.settings.setLibraryGridView(!gridView) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = if (gridView) Icons.Filled.ViewList else Icons.Filled.GridView,
-                                contentDescription = if (gridView) "Show as list" else "Show as grid",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            if (signedIn) {
+                                Surface(
+                                    onClick = { app.container.ytLibrary.refresh() },
+                                    shape = connectedHorizontalItemShape(0, iconCount, outer = 20.dp, inner = 6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Refresh,
+                                            contentDescription = if (ytLoading) "Syncing playlists" else "Refresh playlists",
+                                            tint = if (ytLoading) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
+                                onClick = { app.container.settings.setLibraryGridView(!gridView) },
+                                shape = connectedHorizontalItemShape(
+                                    iconCount - 1,
+                                    iconCount,
+                                    outer = 20.dp,
+                                    inner = 6.dp,
+                                ),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (gridView) Icons.Filled.ViewList else Icons.Filled.GridView,
+                                        contentDescription = if (gridView) "Show as list" else "Show as grid",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -404,94 +447,16 @@ fun LibraryScreen(
 
         when (filter) {
             LibraryFilter.Playlists -> {
-                item {
-                    LikedSongsRow(
-                        count = library.liked.size,
-                        onClick = actions.openLiked,
-                    )
-                }
-
-                if (selectedPlaylistIds.isNotEmpty() && filter == LibraryFilter.Playlists) {
-                    item(key = "playlist_selection_bar") {
-                        val allIds = if (signedIn) {
-                            filteredPlaylists.map { it.id }.toSet()
-                        } else {
-                            sortedLocalPlaylists.map { it.id }.toSet()
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(
-                                    onClick = { selectedPlaylistIds = emptySet() },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Cancel selection")
-                                }
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "${selectedPlaylistIds.size} selected",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(
-                                    onClick = {
-                                        selectedPlaylistIds = if (selectedPlaylistIds.size == allIds.size) {
-                                            emptySet()
-                                        } else {
-                                            allIds
-                                        }
-                                    },
-                                ) {
-                                    Text(if (selectedPlaylistIds.size == allIds.size) "None" else "All")
-                                }
-                                Spacer(Modifier.width(4.dp))
-                                Surface(
-                                    onClick = { showBulkDeleteConfirm = true },
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            text = "Delete",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                if (!signedIn) {
+                    item {
+                        LikedSongsRow(
+                            count = library.liked.size,
+                            onClick = actions.openLiked,
+                        )
                     }
                 }
 
                 if (signedIn) {
-                    item {
-                        SectionHeader(
-                            title = "Playlists",
-                            actionLabel = if (ytLoading) "Syncing…" else "Refresh",
-                            onAction = { app.container.ytLibrary.refresh() },
-                        )
-                    }
-
                     when {
                         filteredPlaylists.isEmpty() && ytLoading -> items(3) {
                             YtPlaylistSkeleton()
@@ -520,19 +485,10 @@ fun LibraryScreen(
                                     row = row,
                                     rowIdx = rowIdx,
                                     totalRows = playlistRows.size,
-                                    selectedIds = selectedPlaylistIds,
+                                    selectedIds = emptySet(),
                                     downloadedIds = downloadedPlaylistIds,
-                                    onOpen = { card ->
-                                        if (selectedPlaylistIds.isNotEmpty()) {
-                                            togglePlaylistSelection(card.id)
-                                        } else {
-                                            actions.openPlaylist(card.id)
-                                        }
-                                    },
-                                    onLongPress = { card ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        togglePlaylistSelection(card.id)
-                                    },
+                                    onOpen = { card -> actions.openPlaylist(card.id) },
+                                    onLongPress = null,
                                 )
                             }
                         }
@@ -540,20 +496,11 @@ fun LibraryScreen(
                         else -> itemsIndexed(filteredPlaylists, key = { _, it -> it.id }) { idx, card ->
                             PlaylistListCard(
                                 card = card,
-                                selected = card.id in selectedPlaylistIds,
+                                selected = false,
                                 downloaded = card.id in downloadedPlaylistIds,
                                 shape = connectedVerticalItemShape(idx, filteredPlaylists.size, outer = 18.dp, inner = 6.dp),
-                                onClick = {
-                                    if (selectedPlaylistIds.isNotEmpty()) {
-                                        togglePlaylistSelection(card.id)
-                                    } else {
-                                        actions.openPlaylist(card.id)
-                                    }
-                                },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    togglePlaylistSelection(card.id)
-                                },
+                                onClick = { actions.openPlaylist(card.id) },
+                                onLongClick = null,
                             )
                         }
                     }
@@ -593,39 +540,21 @@ fun LibraryScreen(
                                 },
                                 rowIdx = rowIdx,
                                 totalRows = localRows.size,
-                                selectedIds = selectedPlaylistIds,
+                                selectedIds = emptySet(),
                                 downloadedIds = downloadedPlaylistIds,
-                                onOpen = { card ->
-                                    if (selectedPlaylistIds.isNotEmpty()) {
-                                        togglePlaylistSelection(card.id)
-                                    } else {
-                                        actions.openLocalPlaylist(card.id)
-                                    }
-                                },
-                                onLongPress = { card ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    togglePlaylistSelection(card.id)
-                                },
+                                onOpen = { card -> actions.openLocalPlaylist(card.id) },
+                                onLongPress = null,
                             )
                         }
                     } else {
                         itemsIndexed(sortedLocalPlaylists, key = { _, it -> it.id }) { idx, playlist ->
                             PlaylistListCard(
                                 card = playlist.toCard(),
-                                selected = playlist.id in selectedPlaylistIds,
+                                selected = false,
                                 downloaded = playlist.id in downloadedPlaylistIds,
                                 shape = connectedVerticalItemShape(idx, sortedLocalPlaylists.size, outer = 18.dp, inner = 6.dp),
-                                onClick = {
-                                    if (selectedPlaylistIds.isNotEmpty()) {
-                                        togglePlaylistSelection(playlist.id)
-                                    } else {
-                                        actions.openLocalPlaylist(playlist.id)
-                                    }
-                                },
-                                onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    togglePlaylistSelection(playlist.id)
-                                },
+                                onClick = { actions.openLocalPlaylist(playlist.id) },
+                                onLongClick = null,
                             )
                         }
                     }
@@ -791,39 +720,74 @@ fun LibraryScreen(
     }
 
     if (showSortSheet) {
-        ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        ModalBottomSheet(
+            onDismissRequest = { showSortSheet = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = "Sort playlists by",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
-                LibrarySort.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                app.container.settings.setLibrarySort(option.name)
-                                showSortSheet = false
-                            }
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                val sorts = LibrarySort.entries
+                sorts.forEachIndexed { idx, option ->
+                    val selected = option == sortMode
+                    Surface(
+                        onClick = {
+                            app.container.settings.setLibrarySort(option.name)
+                            showSortSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, sorts.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(option.label, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                option.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (option == sortMode) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = option.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }
@@ -884,38 +848,6 @@ fun LibraryScreen(
                 }
             }
         }
-    }
-
-    if (showBulkDeleteConfirm && selectedPlaylistIds.isNotEmpty()) {
-        val count = selectedPlaylistIds.size
-        AlertDialog(
-            onDismissRequest = { showBulkDeleteConfirm = false },
-            title = { Text(if (count == 1) "Delete playlist?" else "Delete $count playlists?") },
-            text = {
-                Text(
-                    if (count == 1) {
-                        "This playlist will be permanently deleted."
-                    } else {
-                        "These $count playlists will be permanently deleted."
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val toDelete = selectedPlaylistIds.toList()
-                        showBulkDeleteConfirm = false
-                        selectedPlaylistIds = emptySet()
-                        toDelete.forEach { actions.deletePlaylist(it) }
-                    },
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBulkDeleteConfirm = false }) { Text("Cancel") }
-            },
-        )
     }
 
     menuTarget?.let { target ->
@@ -1012,8 +944,10 @@ fun LibraryScreen(
                             label = "Mood mixes",
                             selected = smartMixMoods,
                             shape = connectedHorizontalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             onClick = {
                                 smartMixMoods = !smartMixMoods
+                                selectedMoods = emptySet()
                                 if (smartMixMoods) smartMixArtists = false
                             },
                             modifier = Modifier.weight(1f),
@@ -1023,8 +957,10 @@ fun LibraryScreen(
                             label = "Artist mixes",
                             selected = smartMixArtists,
                             shape = connectedHorizontalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             onClick = {
                                 smartMixArtists = !smartMixArtists
+                                selectedArtists = emptySet()
                                 if (smartMixArtists) smartMixMoods = false
                             },
                             modifier = Modifier.weight(1f),
@@ -1443,7 +1379,7 @@ fun LibraryScreen(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
@@ -1462,7 +1398,7 @@ fun LibraryScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
@@ -1490,7 +1426,7 @@ fun LibraryScreen(
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
@@ -1648,6 +1584,7 @@ private fun SmartMixChipRow(
                     label = option,
                     selected = option in selected,
                     shape = connectedHorizontalItemShape(idx, options.size, outer = 18.dp, inner = 6.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     onClick = { onToggle(option) },
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 )
@@ -1800,7 +1737,7 @@ private fun PlaylistGridRow(
     selectedIds: Set<String> = emptySet(),
     downloadedIds: Set<String> = emptySet(),
     onOpen: (MediaCardModel) -> Unit,
-    onLongPress: (MediaCardModel) -> Unit = {},
+    onLongPress: ((MediaCardModel) -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1812,7 +1749,7 @@ private fun PlaylistGridRow(
             MediaCard(
                 card = card,
                 onClick = { onOpen(card) },
-                onLongClick = { onLongPress(card) },
+                onLongClick = onLongPress?.let { cb -> { cb(card) } },
                 selected = card.id in selectedIds,
                 downloaded = card.id in downloadedIds,
                 shape = connectedGridItemShape(
@@ -1836,7 +1773,7 @@ private fun LikedSongsRow(count: Int, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),

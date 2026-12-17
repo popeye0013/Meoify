@@ -99,7 +99,9 @@ fun ListeningStatsScreen() {
     val selectedRange = remember(appSettings.statsRange) {
         runCatching { StatsRange.valueOf(appSettings.statsRange) }.getOrDefault(StatsRange.ALL)
     }
-    var selectedSort by rememberSaveable { mutableStateOf(StatsSort.TIME) }
+    val selectedSort = remember(appSettings.statsSort) {
+        runCatching { StatsSort.valueOf(appSettings.statsSort) }.getOrDefault(StatsSort.TIME)
+    }
     var showWeekActivity by rememberSaveable { mutableStateOf(true) }
     var showRhythm by rememberSaveable { mutableStateOf(true) }
     var showTopAlbums by rememberSaveable { mutableStateOf(true) }
@@ -338,7 +340,7 @@ fun ListeningStatsScreen() {
                                         )
                                         Surface(
                                             shape = rowShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             modifier = Modifier.fillMaxWidth(),
                                         ) {
                                             RecentPlayRow(
@@ -452,7 +454,10 @@ fun ListeningStatsScreen() {
                         )
                     }
                     item {
-                        TopArtistSpotlight(artist = state.topArtists.first())
+                        TopArtistSpotlight(
+                            artist = state.topArtists.first(),
+                            sort = selectedSort,
+                        )
                     }
                     if (state.topArtists.size > 1) {
                         val restArtists = state.topArtists.drop(1)
@@ -462,6 +467,7 @@ fun ListeningStatsScreen() {
                                     TopArtistRow(
                                         rank = index + 2,
                                         artist = artist,
+                                        sort = selectedSort,
                                         shape = connectedVerticalItemShape(
                                             index = index,
                                             count = restArtists.size,
@@ -479,7 +485,11 @@ fun ListeningStatsScreen() {
                     item {
                         StatsSectionHeader(
                             title = "Top tracks",
-                            subtitle = "Tap any song to play it right away.",
+                            subtitle = if (selectedSort == StatsSort.TIME) {
+                                "Sorted by listening time · tap to play."
+                            } else {
+                                "Sorted by total plays · tap to play."
+                            },
                         )
                     }
                     val firstTrackItem = state.topTracks.first()
@@ -487,6 +497,7 @@ fun ListeningStatsScreen() {
                         val firstTrack = firstTrackItem.track
                         TopTrackSpotlight(
                             track = firstTrackItem,
+                            sort = selectedSort,
                             onClick = if (firstTrack != null && playableTopTracks.isNotEmpty()) {
                                 {
                                     val startIndex = playableTopTracks
@@ -508,6 +519,7 @@ fun ListeningStatsScreen() {
                                     TopTrackRow(
                                         rank = index + 2,
                                         track = item,
+                                        sort = selectedSort,
                                         shape = connectedVerticalItemShape(
                                             index = index,
                                             count = restTracks.size,
@@ -535,7 +547,11 @@ fun ListeningStatsScreen() {
                     item {
                         StatsSectionHeader(
                             title = "Top albums",
-                            subtitle = "The records behind those plays.",
+                            subtitle = if (selectedSort == StatsSort.TIME) {
+                                "Sorted by listening time."
+                            } else {
+                                "Sorted by total plays."
+                            },
                         )
                     }
                     item {
@@ -672,7 +688,7 @@ fun ListeningStatsScreen() {
                                 inner = 6.dp,
                             ),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            onClick = { selectedSort = sort },
+                            onClick = { app.container.settings.setStatsSort(sort.name) },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
@@ -760,7 +776,7 @@ fun ListeningStatsScreen() {
                             ?.let { "@$it • " }
                             .orEmpty()
                         if (appSettings.gistLastBackupAt > 0L) {
-                            val fmt = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+                            val fmt = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
                             "${userPrefix}Last backup: ${fmt.format(Date(appSettings.gistLastBackupAt))}"
                         } else {
                             "${userPrefix}Ready to back up"
@@ -936,17 +952,6 @@ fun ListeningStatsScreen() {
                             }
                         }
                     }
-                }
-
-                if (signedIn) {
-                    StatsOptionAction(
-                        icon = Icons.Rounded.Refresh,
-                        title = "Refresh YouTube Music activity",
-                        onClick = {
-                            showOptionsSheet = false
-                            ytHistoryRefreshTick++
-                        },
-                    )
                 }
             }
         }

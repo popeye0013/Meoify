@@ -38,7 +38,7 @@ object BackupNotifications {
     fun showLocalBackupComplete(context: Context, playlistCount: Int, path: String) {
         createChannel(context)
         val countLabel = "$playlistCount playlist${if (playlistCount == 1) "" else "s"}"
-        val timeLabel = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
+        val timeLabel = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date())
         val summary = "Saved $countLabel to $path"
         val details = "Saved $countLabel and your profile to $path at $timeLabel."
         post(context, LOCAL_NOTIFICATION_ID, "Auto backup complete", summary, details)
@@ -53,7 +53,7 @@ object BackupNotifications {
         createChannel(context)
         val playsLabel = "$totalEvents play${if (totalEvents == 1) "" else "s"}"
         val userSuffix = username?.takeIf { it.isNotBlank() }?.let { " (@$it)" }.orEmpty()
-        val timeLabel = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
+        val timeLabel = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date())
         val summary = "Backed up $playsLabel to GitHub Gist$userSuffix"
         val mergedPart = if (mergedFromRemote > 0) " Merged $mergedFromRemote new plays from remote." else ""
         val details = "Synced $playsLabel to meoify-stats.json$userSuffix at $timeLabel.$mergedPart"
@@ -70,7 +70,7 @@ object BackupNotifications {
         val mergedLabel = "$mergedFromRemote play${if (mergedFromRemote == 1) "" else "s"}"
         val totalLabel = "$totalEvents total"
         val userSuffix = username?.takeIf { it.isNotBlank() }?.let { " (@$it)" }.orEmpty()
-        val timeLabel = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
+        val timeLabel = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date())
         val summary = "Merged $mergedLabel from GitHub Gist ($totalLabel)"
         val details = "Restored stats from meoify-stats.json$userSuffix at $timeLabel: $mergedLabel merged, $totalLabel on device."
         post(context, GIST_RESTORE_NOTIFICATION_ID, "Stats restore complete", summary, details)

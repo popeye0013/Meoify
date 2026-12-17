@@ -15,7 +15,7 @@ import com.meoify.music.data.model.formatDownloadBytes
 
 object DownloadNotifications {
 
-    const val CHANNEL_ID = "downloads"
+    const val CHANNEL_ID = "downloads_active"
     const val COMPLETED_CHANNEL_ID = "downloads_completed"
     const val QUIET_COMPLETED_CHANNEL_ID = "downloads_completed_quiet"
     const val NOTIFICATION_ID = 4101
@@ -27,15 +27,19 @@ object DownloadNotifications {
             NotificationChannel(
                 CHANNEL_ID,
                 "Downloads",
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = "Progress of songs saved for offline playback" },
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Progress of songs saved for offline playback"
+                setSound(null, null)
+                enableVibration(false)
+            },
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 COMPLETED_CHANNEL_ID,
-                "Playlist downloads completed",
+                "Downloads notifications",
                 NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = "A playlist or album finished downloading" },
+            ).apply { description = "Notifies when downloads start or finish" },
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -46,8 +50,9 @@ object DownloadNotifications {
         )
     }
 
-    fun showQueued(context: Context, title: String, count: Int = 1) {
-        val notification = base(context, CHANNEL_ID)
+    fun showQueued(context: Context, title: String, count: Int = 1, sound: Boolean = false) {
+        val channel = if (sound) COMPLETED_CHANNEL_ID else CHANNEL_ID
+        val notification = base(context, channel)
             .setContentTitle(title)
             .setContentText(if (count > 1) "Preparing $count songs" else "Preparing download")
             .setProgress(0, 0, true)

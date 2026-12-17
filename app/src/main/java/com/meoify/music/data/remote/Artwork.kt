@@ -57,33 +57,38 @@ object Artwork {
      * the image simply falls back when the big one is missing.
      */
     fun candidates(url: String?): List<String> {
-        val original = url ?: return emptyList()
-        val high = highRes(original) ?: return emptyList()
-        // Keep the original behind the upscale: an occasional signed or
-        // unusual image URL only serves the exact size it came with.
+        val original = normalizeUrl(url) ?: return emptyList()
+        val high = highRes(original) ?: return listOf(original)
         if (!isVideoStill(high)) {
-            return if (high == original) listOf(high) else listOf(high, original)
+            val medium = if (original.contains("googleusercontent.com") || original.contains("ggpht.com")) {
+                GOOGLE_SIZE.replace(original, "=w544-h544").let {
+                    if (it == original) GOOGLE_SQUARE.replace(original, "=s544") else it
+                }
+            } else {
+                null
+            }
+            return listOfNotNull(high, medium, original).distinct()
         }
-        val videoId = YT_VIDEO_ID.find(high)?.groupValues?.getOrNull(1) ?: return listOf(high)
+        val videoId = YT_VIDEO_ID.find(high)?.groupValues?.getOrNull(1) ?: return listOf(high, original).distinct()
         return listOf(
             "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg",
             "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
-            // Some networks block i.ytimg.com but not img.youtube.com.
             "https://img.youtube.com/vi/$videoId/hqdefault.jpg",
-        )
+            "https://i.ytimg.com/vi/$videoId/mqdefault.jpg",
+        ).distinct()
     }
 
     /** The highest quality version of a cover or still URL. */
     fun highRes(url: String?): String? {
-        if (url.isNullOrBlank()) return null
+        val normalized = normalizeUrl(url) ?: return null
         return when {
-            url.contains("googleusercontent.com") || url.contains("ggpht.com") ->
-                GOOGLE_SIZE.replace(url, "=w1200-h1200")
+            normalized.contains("googleusercontent.com") || normalized.contains("ggpht.com") ->
+                GOOGLE_SIZE.replace(normalized, "=w1200-h1200")
                     .let { upgraded ->
-                        if (upgraded == url) GOOGLE_SQUARE.replace(url, "=s1200") else upgraded
+                        if (upgraded == normalized) GOOGLE_SQUARE.replace(normalized, "=s1200") else upgraded
                     }
 
-            isVideoStill(url) -> url
+            isVideoStill(normalized) -> normalized
                 // maxresdefault is missing for many uploads and leaves a blank
                 // tile, so use the size YouTube always generates here. Songs
                 // resolve their real album art separately.
@@ -92,7 +97,16 @@ object Artwork {
                 .replace("mqdefault", "hqdefault")
                 .replace("/default.jpg", "/hqdefault.jpg")
 
-            else -> url
+            else -> normalized
+        }
+    }
+
+    private fun normalizeUrl(url: String?): String? {
+        val trimmed = url?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return when {
+            trimmed.startsWith("//") -> "https:$trimmed"
+            trimmed.startsWith("http://") -> "https://${trimmed.removePrefix("http://")}"
+            else -> trimmed
         }
     }
 }

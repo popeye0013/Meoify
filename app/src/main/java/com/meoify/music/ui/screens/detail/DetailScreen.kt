@@ -32,7 +32,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -50,12 +52,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,6 +97,7 @@ import com.meoify.music.data.model.UiState
 import com.meoify.music.playback.PlayerUiState
 import com.meoify.music.ui.components.ArtistCard
 import com.meoify.music.ui.components.MediaCard
+import com.meoify.music.ui.components.PillChip
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.DownloadOptionsSheet
 import com.meoify.music.ui.components.PlaylistActionSheet
@@ -113,6 +119,7 @@ import com.meoify.music.ui.screens.equalizer.EqualizerScreen
 import com.meoify.music.ui.theme.ArtworkColorCache
 import com.meoify.music.ui.viewmodel.DetailViewModel
 import com.meoify.music.ui.viewmodel.DetailViewModelFactory
+import kotlinx.coroutines.launch
 
 @Composable
 fun DetailScreen(destination: Destination, onBack: () -> Unit) {
@@ -180,8 +187,19 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
         factory = DetailViewModelFactory(appContainer.repository, destination, appContainer.downloadManager),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // Reload the page when a song is removed from this playlist elsewhere.
+    // Reload the page when returning to it or when a song is removed elsewhere.
+    LaunchedEffect(destination.key) {
+        viewModel.refresh()
+    }
     LaunchedEffect(destination) {
+        launch {
+            appContainer.playlistTrackRemovals.collect { (targetId, trackId) ->
+                val currentId = (viewModel.state.value as? UiState.Success)?.value?.id
+                if (currentId != null && currentId.removePrefix("VL") == targetId.removePrefix("VL")) {
+                    viewModel.removeTrackLocally(trackId)
+                }
+            }
+        }
         appContainer.playlistChanges.collect { changedId ->
             val currentId = (viewModel.state.value as? UiState.Success)?.value?.id
             if (currentId != null && currentId.removePrefix("VL") == changedId.removePrefix("VL")) {
@@ -233,10 +251,11 @@ private fun DetailContent(
     var page by remember(loadedPage.id) { mutableStateOf(loadedPage) }
     LaunchedEffect(loadedPage) { page = loadedPage }
     val context = LocalContext.current
+    val app = context.applicationContext as MeoifyApplication
     val downloads by LocalDownloads.current.collectAsStateWithLifecycle()
     val downloadedIds = remember(downloads) { downloads.map { it.track.id }.toSet() }
     val allDownloaded = page.tracks.isNotEmpty() && page.tracks.all { it.id in downloadedIds }
-    val downloadManager = (context.applicationContext as MeoifyApplication).container.downloadManager
+    val downloadManager = app.container.downloadManager
     val trackedPlaylists by downloadManager.trackedPlaylists.collectAsStateWithLifecycle()
     val isTracked = trackedPlaylists.any { it.id == page.id }
 
@@ -272,7 +291,16 @@ private fun DetailContent(
     // Swipe-right is a playlist shortcut: adding the next song to the queue
     // makes sense there, while album and artist pages are browsed in order.
     val swipeRightToQueue = page.kind == MediaKind.PLAYLIST || page.kind == MediaKind.MIX
-    val isLikedPage = destination is Destination.Liked || page.id == "liked"
+    val isLikedPage = destination is Destination.Liked || isLikedPlaylistId(page.id)
+    LaunchedEffect(page.id, isLikedPage) {
+        app.container.playlistTrackRemovals.collect { (targetId, trackId) ->
+            val samePlaylist = targetId.removePrefix("VL") == page.id.removePrefix("VL") ||
+                (isLikedPage && isLikedPlaylistId(targetId))
+            if (samePlaylist) {
+                page = page.copy(tracks = page.tracks.filterNot { it.id == trackId })
+            }
+        }
+    }
     // Downloading a playlist tracks its future additions; liked songs and albums
     // stay one-off bulk downloads.
     val downloadPlaylistId = localPlaylistId
@@ -280,6 +308,24 @@ private fun DetailContent(
     // YouTube Music returns the editable header only for playlists the signed-in
     // account owns; local playlists are always editable.
     val canEdit = !isLikedPage && (localPlaylistId != null || page.owned)
+    val canSortPlaylist = (page.kind == MediaKind.PLAYLIST || isLikedPage) && page.tracks.size > 1
+    var trackSort by remember(page.id) { mutableStateOf(PlaylistTrackSort.DEFAULT) }
+    var showTrackSortSheet by remember(page.id) { mutableStateOf(false) }
+    val displayedTracks = remember(page.tracks, trackSort, canSortPlaylist) {
+        if (!canSortPlaylist) {
+            page.tracks
+        } else {
+            when (trackSort) {
+                PlaylistTrackSort.DEFAULT -> page.tracks
+                PlaylistTrackSort.TITLE -> page.tracks.sortedBy { it.title.lowercase() }
+                PlaylistTrackSort.ARTIST -> page.tracks.sortedBy { it.artist.lowercase() }
+                PlaylistTrackSort.SHORTEST -> page.tracks.sortedBy {
+                    if (it.durationMs > 0L) it.durationMs else Long.MAX_VALUE
+                }
+                PlaylistTrackSort.LONGEST -> page.tracks.sortedByDescending { it.durationMs }
+            }
+        }
+    }
     val canDelete = canEdit
     val canSave = page.tracks.isNotEmpty() &&
         localPlaylistId == null &&
@@ -345,8 +391,8 @@ private fun DetailContent(
                 onPlay = {
                     if (isCurrentPage) {
                         actions.togglePlayPause()
-                    } else if (page.tracks.isNotEmpty()) {
-                        actions.playTracks(page.tracks, 0, page.title)
+                    } else if (displayedTracks.isNotEmpty()) {
+                        actions.playTracks(displayedTracks, 0, page.title)
                     }
                 },
                 onShuffle = { actions.playShuffled(page.tracks, page.title) },
@@ -390,25 +436,85 @@ private fun DetailContent(
             }
         }
 
-        if (page.tracks.isNotEmpty()) {
-            item { SectionHeader(title = "Tracks") }
-            itemsIndexed(page.tracks, key = { idx, track -> "${track.id}_$idx" }) { idx, track ->
+        if (displayedTracks.isNotEmpty()) {
+            item(key = "tracks_section_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Tracks",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    if (canSortPlaylist) {
+                        Surface(
+                            onClick = { showTrackSortSheet = true },
+                            shape = CircleShape,
+                            color = if (trackSort == PlaylistTrackSort.DEFAULT) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "Sort songs by",
+                                    tint = if (trackSort == PlaylistTrackSort.DEFAULT) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = if (trackSort == PlaylistTrackSort.DEFAULT) {
+                                        "Sort"
+                                    } else {
+                                        trackSort.label
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (trackSort == PlaylistTrackSort.DEFAULT) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            itemsIndexed(displayedTracks, key = { idx, track -> "${trackSort.name}_${track.id}_$idx" }) { idx, track ->
                 TrackCard(
                     track = track,
                     isCurrent = currentTrackId == track.id,
-                    onClick = { actions.playTracks(page.tracks, idx, page.title) },
+                    onClick = { actions.playTracks(displayedTracks, idx, page.title) },
                     onMoreClick = { actions.openTrackMenu(
                         track,
-                        if (localPlaylistId != null) localPlaylistId
-                        else if (!isLikedPage && page.kind == MediaKind.PLAYLIST) page.id
-                        else null,
+                        when {
+                            isLikedPage -> "liked"
+                            localPlaylistId != null -> localPlaylistId
+                            page.kind == MediaKind.PLAYLIST -> page.id
+                            else -> null
+                        },
                     ) },
                     onSwipeRight = if (swipeRightToQueue) {
                         { actions.addToQueue(track) }
                     } else {
                         null
                     },
-                    shape = connectedVerticalItemShape(idx, page.tracks.size),
+                    shape = connectedVerticalItemShape(idx, displayedTracks.size),
                 )
             }
         }
@@ -505,11 +611,14 @@ private fun DetailContent(
                         isCurrent = currentTrackId == track.id,
                         onClick = { actions.playTracks(section.tracks, idx, section.title) },
                         onMoreClick = { actions.openTrackMenu(
-                        track,
-                        if (localPlaylistId != null) localPlaylistId
-                        else if (!isLikedPage && page.kind == MediaKind.PLAYLIST) page.id
-                        else null,
-                    ) },
+                            track,
+                            when {
+                                isLikedPage -> "liked"
+                                localPlaylistId != null -> localPlaylistId
+                                page.kind == MediaKind.PLAYLIST -> page.id
+                                else -> null
+                            },
+                        ) },
                         onSwipeRight = if (swipeRightToQueue) {
                             { actions.addToQueue(track) }
                         } else {
@@ -522,6 +631,75 @@ private fun DetailContent(
         }
 
         item { Spacer(Modifier.height(28.dp)) }
+    }
+
+    if (showTrackSortSheet) {
+        @OptIn(ExperimentalMaterial3Api::class)
+        ModalBottomSheet(
+            onDismissRequest = { showTrackSortSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Sort songs by",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                val sorts = PlaylistTrackSort.entries
+                sorts.forEachIndexed { idx, option ->
+                    val selected = trackSort == option
+                    Surface(
+                        onClick = {
+                            trackSort = option
+                            showTrackSortSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, sorts.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showDownloadSheet) {
@@ -766,8 +944,14 @@ private fun DetailHeader(
             Surface(
                 onClick = onBack,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
-                modifier = Modifier.size(44.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .size(44.dp)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        CircleShape,
+                    ),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -783,8 +967,14 @@ private fun DetailHeader(
                 Surface(
                     onClick = onMenu,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f),
-                    modifier = Modifier.size(44.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                            CircleShape,
+                        ),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -903,8 +1093,9 @@ private fun DetailHeader(
         ) {
             Surface(
                 shape = CircleShape,
-                color = accent.copy(alpha = 0.22f),
+                color = accent.copy(alpha = 0.20f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -930,8 +1121,10 @@ private fun DetailHeader(
         Spacer(Modifier.height(10.dp))
         Text(
             text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.4).sp,
+            ),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -1101,6 +1294,17 @@ private fun MetaPill(
 }
 
 /** "1 hr 12 min" for a header stat, or null when no track reports a duration. */
+private enum class PlaylistTrackSort(val label: String) {
+    DEFAULT("Default"),
+    TITLE("Title A–Z"),
+    ARTIST("Artist A–Z"),
+    SHORTEST("Shortest"),
+    LONGEST("Longest"),
+}
+
+private fun isLikedPlaylistId(id: String?): Boolean =
+    id == "liked" || id?.removePrefix("VL") == "LM"
+
 private fun durationLabel(ms: Long): String? {
     if (ms <= 0L) return null
     val totalMinutes = (ms + 30_000L) / 60_000L

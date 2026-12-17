@@ -46,8 +46,8 @@ class AppContainer(context: Context) {
 
     val settings = SettingsStore(appContext)
     val library = LibraryStore(appContext)
-    val backupManager = BackupManager(appContext, settings, library)
-    val statsGistBackup = StatsGistBackup(settings, library)
+    val backupManager by lazy { BackupManager(appContext, settings, library) }
+    val statsGistBackup by lazy { StatsGistBackup(settings, library) }
     val playback = PlaybackStore(appContext)
     val repository = MusicRepository(settings, library, offlineDir = appContext.filesDir)
     val coverArt = CoverArtResolver(repository, appContext)
@@ -72,9 +72,10 @@ class AppContainer(context: Context) {
     // Broadcasts playlist ids whose contents changed, so open detail screens
     // can refresh instead of showing stale rows after an add/remove.
     val playlistChanges = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val playlistTrackRemovals = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 16)
     val historySync = HistorySync(player, repository, settings) { ytLibrary.notePlayed() }
-    val listenTogether = ListenTogetherManager(player, settings)
-    val audioEngine = AudioEngineController(appContext)
+    val listenTogether by lazy { ListenTogetherManager(player, settings) }
+    val audioEngine by lazy { AudioEngineController(appContext) }
 }
 
 class MeoifyApplication : Application(), SingletonImageLoader.Factory {
@@ -113,14 +114,14 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 root.listFiles()?.forEach { entry ->
-                    // Coil owns the artwork directory. It is cleared separately
-                    // before the image loader opens its disk cache, which avoids
-                    // deleting files out from under a live cache.
-                    if (entry.name == ARTWORK_CACHE_DIR) return@forEach
+                    if (entry.name == "download-export" && ::container.isInitialized && container.downloadManager.isRunning()) {
+                        return@forEach
+                    }
                     runCatching {
                         if (entry.isDirectory) entry.deleteRecursively() else entry.delete()
                     }
                 }
+                File(root, "download-export").mkdirs()
             }
         }
     }

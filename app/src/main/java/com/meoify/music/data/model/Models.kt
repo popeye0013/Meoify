@@ -305,6 +305,8 @@ data class AppSettings(
     val librarySort: String = "RECENT",
     /** Persisted Listening Stats range (StatsRange.name). */
     val statsRange: String = "ALL",
+    /** Persisted Listening Stats sort (StatsSort.name). */
+    val statsSort: String = "TIME",
     /** Shows synced lyrics beside the artwork on Now Playing. */
     val lyricsPreview: Boolean = true,
     val onboardingCompleted: Boolean = false,

@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/** Pill filter chip matching the Search section's primary/surfaceContainerLow pill style. */
+/** Pill filter chip matching the Search bar's surfaceContainerHigh / primary pill style. */
 @Composable
 fun PillChip(
     label: String,
@@ -23,7 +23,7 @@ fun PillChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(50),
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
 ) {
     Surface(

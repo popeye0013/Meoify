@@ -45,7 +45,7 @@ fun AudioQualitySheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = "Audio quality",
@@ -57,12 +57,13 @@ fun AudioQualitySheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(4.dp))
-            AudioQuality.entries.forEach { option ->
+            Spacer(Modifier.height(8.dp))
+            val qualities = AudioQuality.entries
+            qualities.forEachIndexed { idx, option ->
                 val selected = option == quality
                 Surface(
                     onClick = { onSelect(option) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = connectedVerticalItemShape(idx, qualities.size, outer = 20.dp, inner = 6.dp),
                     color = if (selected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -129,7 +130,7 @@ fun VideoQualitySheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = "Music video quality",
@@ -141,12 +142,13 @@ fun VideoQualitySheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(4.dp))
-            VideoQuality.entries.forEach { option ->
+            Spacer(Modifier.height(8.dp))
+            val videoQualities = VideoQuality.entries
+            videoQualities.forEachIndexed { idx, option ->
                 val selected = option == quality
                 Surface(
                     onClick = { onSelect(option) },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = connectedVerticalItemShape(idx, videoQualities.size, outer = 20.dp, inner = 6.dp),
                     color = if (selected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {

@@ -641,7 +641,7 @@ private fun CatalogCardRail(
             Surface(
                 onClick = { onOpen(card) },
                 shape = cardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.width(152.dp),
             ) {
                 Column {
@@ -1159,7 +1159,7 @@ private fun QuickAccessGrid(
                     Surface(
                         onClick = { if (current) actions.openPlayer() else onPlay(track) },
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .weight(1f)
                             .height(64.dp),

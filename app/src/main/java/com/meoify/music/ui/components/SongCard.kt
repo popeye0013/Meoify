@@ -63,7 +63,7 @@ fun SongCard(
     Surface(
         onClick = { if (isCurrent) actions.openPlayer() else onClick() },
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
         Column {
@@ -179,7 +179,7 @@ fun PlaylistCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier,
     ) {
         Column {
@@ -231,7 +231,7 @@ fun PlaylistListCard(
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
         modifier = modifier
             .fillMaxWidth()
