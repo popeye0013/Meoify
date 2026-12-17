@@ -279,7 +279,7 @@ private val LOCAL_3_7_9_RELEASE = UpdateChecker.Release(
     notes = listOf(
         "GitHub Gist stats backup: Back up and restore your listening statistics privately using GitHub Gist in Stats options, with your connected @username displayed and automatic play merging across devices.",
         "Scheduled 9:00 AM auto backups: Added Never, Daily, Weekly, and Monthly backup schedules around 9:00 AM for both GitHub Gist stats and local backups saved to Downloads/Meoify, plus detailed notifications when backups or restores finish.",
-        "Redesigned Settings & sheets: Updated Appearance, Playback, Offline, Library, Backup & restore, About (with a new Behind the Code developer section), Liquid glass (BETA), and Theme Preset with connected card groups.",
+        "Redesigned Settings & sheets: Updated Appearance, Playback, Offline, Library, Backup & restore, About (with a new Behind the Code developer section), Liquid glass (Beta), and Theme Preset with connected card groups.",
         "Stats & Home fixes: Added connected card groups to Top albums and Recent listening activity, simplified Stats options, and fixed Trending now so it always appears on Home even when connected to YouTube Music.",
     ),
 )
@@ -327,7 +327,7 @@ private val LOCAL_3_7_5_RELEASE = UpdateChecker.Release(
     version = "3.7.5",
     url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.5",
     notes = listOf(
-        "MeoJam (BETA): Renamed Listen Together to MeoJam with a floating chat bubble, auto-scrolling chat, MeoJam settings dialog, animated sync button, and host Accept/Reject/Ignore join approvals.",
+        "MeoJam (Beta): Renamed Listen Together to MeoJam with a floating chat bubble, auto-scrolling chat, MeoJam settings dialog, animated sync button, and host Accept/Reject/Ignore join approvals.",
         "Material 3 Expressive loaders: Replaced standard spinners and pull-to-refresh indicators with Material 3 Expressive loading indicators.",
         "Full playlist import & analysis: Fixed large playlist imports on YouTube Music and added a pre-import Analyze view with visibility, track count, and total play time.",
         "Instant next-song artwork: Preloads adjacent queue artwork and keeps cached thumbnail placeholders visible when skipping tracks.",

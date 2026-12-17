@@ -920,7 +920,7 @@ fun ListeningStatsScreen() {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Frequency",
+                            text = "Schedule",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -933,7 +933,7 @@ fun ListeningStatsScreen() {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            val freqs = BackupFrequency.entries
+                            val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
                             freqs.forEachIndexed { idx, freq ->
                                 com.meoify.music.ui.components.PillChip(
                                     label = freq.label,

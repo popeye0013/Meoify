@@ -206,113 +206,131 @@ fun ListenTogetherSheet(
         }
     }
     if (showMeoJamSettings && session.connected) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showMeoJamSettings = false },
-            title = { Text("MeoJam settings", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Surface(
-                        shape = connectedVerticalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "MeoJam settings",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                Surface(
+                    shape = connectedVerticalItemShape(0, 3, outer = 20.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Chat,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Chat bubble",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "Show floating chat bubble on screen",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Chat bubble",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Show floating chat bubble on screen",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = session.chatBubbleEnabled,
+                            onCheckedChange = { listenTogether.setChatBubbleEnabled(it) },
+                        )
+                    }
+                }
+                Surface(
+                    shape = connectedVerticalItemShape(1, 3, outer = 20.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (session.isHost) {
+                                    "Choose whether guests can change tracks or pause"
+                                } else if (session.hostControlsOnly) {
+                                    "Only the host can change tracks right now"
+                                } else {
+                                    "Anyone in the room can queue & control playback"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (session.isHost) {
                             Switch(
-                                checked = session.chatBubbleEnabled,
-                                onCheckedChange = { listenTogether.setChatBubbleEnabled(it) },
+                                checked = session.hostControlsOnly,
+                                onCheckedChange = { listenTogether.setHostControlsOnly(it) },
                             )
                         }
                     }
-                    Surface(
-                        shape = connectedVerticalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (session.hostControlsOnly) "Host-only controls" else "Everyone can control",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = if (session.isHost) {
-                                        "Choose whether guests can change tracks or pause"
-                                    } else if (session.hostControlsOnly) {
-                                        "Only the host can change tracks right now"
-                                    } else {
-                                        "Anyone in the room can queue & control playback"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (session.isHost) {
-                                Switch(
-                                    checked = session.hostControlsOnly,
-                                    onCheckedChange = { listenTogether.setHostControlsOnly(it) },
-                                )
-                            }
-                        }
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showMeoJamSettings = false }) { Text("Done") }
-            },
-        )
+                Button(
+                    onClick = { showMeoJamSettings = false },
+                    shape = connectedVerticalItemShape(2, 3, outer = 20.dp, inner = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Text("Done", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 
@@ -398,52 +416,57 @@ private fun ListenTogetherHeader(
                         )
                     }
                 }
-                val syncRotation = remember { androidx.compose.animation.core.Animatable(0f) }
-                val syncScope = rememberCoroutineScope()
-                val syncHaptic = LocalHapticFeedback.current
-                Surface(
-                    onClick = {
-                        syncHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSync()
-                        syncScope.launch {
-                            syncRotation.snapTo(0f)
-                            syncRotation.animateTo(
-                                targetValue = 360f,
-                                animationSpec = androidx.compose.animation.core.tween(
-                                    durationMillis = 600,
-                                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                                ),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val syncRotation = remember { androidx.compose.animation.core.Animatable(0f) }
+                    val syncScope = rememberCoroutineScope()
+                    val syncHaptic = LocalHapticFeedback.current
+                    Surface(
+                        onClick = {
+                            syncHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSync()
+                            syncScope.launch {
+                                syncRotation.snapTo(0f)
+                                syncRotation.animateTo(
+                                    targetValue = 360f,
+                                    animationSpec = androidx.compose.animation.core.tween(
+                                        durationMillis = 600,
+                                        easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                                    ),
+                                )
+                            }
+                        },
+                        shape = connectedHorizontalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(width = 38.dp, height = 34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = if (session.isHost) "Send live sync pulse" else "Re-sync with host",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = syncRotation.value },
                             )
                         }
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Sync,
-                            contentDescription = if (session.isHost) "Send live sync pulse" else "Re-sync with host",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = syncRotation.value },
-                        )
                     }
-                }
-                Surface(
-                    onClick = onOpenSettings,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = "MeoJam settings",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    Surface(
+                        onClick = onOpenSettings,
+                        shape = connectedHorizontalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(width = 38.dp, height = 34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = "MeoJam settings",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -495,35 +518,36 @@ private fun ConnectedSessionView(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Surface(
-                    onClick = onCopyCode,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.ContentCopy,
-                            contentDescription = "Copy room code",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Surface(
+                        onClick = onCopyCode,
+                        shape = connectedHorizontalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.ContentCopy,
+                                contentDescription = "Copy room code",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
-                }
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    onClick = onShareCode,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Share,
-                            contentDescription = "Share room code",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
+                    Surface(
+                        onClick = onShareCode,
+                        shape = connectedHorizontalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.Share,
+                                contentDescription = "Share room code",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -596,26 +620,36 @@ private fun ConnectedSessionView(
                         )
                     }
                     if (canControl) {
-                        FilledTonalIconButton(onClick = onTogglePlayPause) {
-                            Icon(
-                                imageVector = if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (playerState.isPlaying) "Pause" else "Play",
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            onClick = onSkipNext,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.SkipNext,
-                                    contentDescription = "Next track",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                onClick = onTogglePlayPause,
+                                shape = connectedHorizontalItemShape(0, 2, outer = 18.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        contentDescription = if (playerState.isPlaying) "Pause" else "Play",
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = onSkipNext,
+                                shape = connectedHorizontalItemShape(1, 2, outer = 18.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Filled.SkipNext,
+                                        contentDescription = "Next track",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -651,7 +685,7 @@ private fun ConnectedSessionView(
         val feedShape = connectedVerticalItemShape(2, 3, outer = 22.dp, inner = 6.dp)
         Surface(
             shape = feedShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -689,13 +723,13 @@ private fun ConnectedSessionView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    QuickReplies.forEach { reply ->
+                    QuickReplies.forEachIndexed { idx, reply ->
                         Surface(
                             onClick = { onSendMessage(reply) },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = connectedHorizontalItemShape(idx, QuickReplies.size, outer = 16.dp, inner = 6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ) {
                             Text(
                                 text = reply,
@@ -743,24 +777,27 @@ private fun ConnectedSessionView(
             }
         }
 
-        // Listeners
-        ParticipantsCard(session = session)
-
-        // Leave Session
-        Button(
-            onClick = onLeave,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            ),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Leave Session", fontWeight = FontWeight.Bold)
+        // Listeners + Leave Session connected group
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ParticipantsCard(
+                session = session,
+                shape = connectedVerticalItemShape(0, 2, outer = 22.dp, inner = 6.dp),
+            )
+            Button(
+                onClick = onLeave,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+                shape = connectedVerticalItemShape(1, 2, outer = 22.dp, inner = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Leave Session", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -802,14 +839,17 @@ private fun RoomMessageRow(msg: SessionChatMessage) {
 }
 
 @Composable
-private fun ParticipantsCard(session: SessionState) {
+private fun ParticipantsCard(
+    session: SessionState,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(18.dp),
+) {
     val selfName = session.selfName?.takeIf { it.isNotBlank() } ?: "You"
     val selfAvatar: Any? = session.selfAvatarUrl
         ?: session.selfLocalAvatarPath?.let { File(it) }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -965,124 +1005,126 @@ private fun JoinOrHostSessionView(
         }
 
         if (selectedTab == 0) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(
+                    shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "YOUR ROOM CODE",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.8.sp,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "YOUR ROOM CODE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    letterSpacing = 0.8.sp,
+                                )
+                                Text(
+                                    text = suggestedCode,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 4.sp,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Surface(
+                                    onClick = onRegenerateCode,
+                                    shape = connectedHorizontalItemShape(0, 3, outer = 18.dp, inner = 6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Filled.Casino,
+                                            contentDescription = "New code",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = onCopy,
+                                    shape = connectedHorizontalItemShape(1, 3, outer = 18.dp, inner = 6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Filled.ContentCopy,
+                                            contentDescription = "Copy code",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = onShare,
+                                    shape = connectedHorizontalItemShape(2, 3, outer = 18.dp, inner = 6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Filled.Share,
+                                            contentDescription = "Share code",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Host-only playback controls",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "Guests listen along & chat without skipping",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = hostControlsOnly,
+                                onCheckedChange = onHostControlsOnlyChange,
                             )
-                            Text(
-                                text = suggestedCode,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 4.sp,
-                            )
-                        }
-                        Surface(
-                            onClick = onRegenerateCode,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Casino,
-                                    contentDescription = "New code",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            onClick = onCopy,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.ContentCopy,
-                                    contentDescription = "Copy code",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            onClick = onShare,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Share,
-                                    contentDescription = "Share code",
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
                         }
                     }
+                }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Host-only playback controls",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = "Guests listen along & chat without skipping",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = hostControlsOnly,
-                            onCheckedChange = onHostControlsOnlyChange,
+                Button(
+                    onClick = onHost,
+                    enabled = !isConnecting,
+                    shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    if (isConnecting) {
+                        com.meoify.music.ui.components.ExpressiveLoadingIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
                         )
+                        Spacer(Modifier.width(10.dp))
                     }
+                    Text("Start Hosting", fontWeight = FontWeight.Bold)
                 }
-            }
-
-            Button(
-                onClick = onHost,
-                enabled = !isConnecting,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            ) {
-                if (isConnecting) {
-                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text("Start Hosting", fontWeight = FontWeight.Bold)
             }
         } else {
             OutlinedTextField(

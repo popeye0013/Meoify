@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -74,6 +75,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolunteerActivism
@@ -333,59 +335,33 @@ fun SettingsScreen(
         "crossfade", "gapless", "normaliz", "replaygain", "volume", "fade",
         "battery optimization", "battery",
     )
-    val offlineKeys = arrayOf("Offline", "download", "downloads", "storage", "queue", "like")
-    val syncKeys = arrayOf("Sync", "YouTube Music history", "mirror", "history sync")
+    val offlineKeys = arrayOf("Downloads", "Offline", "download", "downloads", "storage", "queue", "like")
+    val syncKeys = arrayOf("Data & sync", "Sync", "YouTube Music history", "mirror", "history sync")
     val libraryKeys = arrayOf("Library", "clear", "recent", "searches", "listening", "history")
     val backupKeys = arrayOf("Backup", "restore", "export", "import", "json", "file")
-    val supportKeys = arrayOf("Support", "donate", "UPI", "Google Pay", "contribution", "money")
     val developerKeys = arrayOf("Developer", "telegram", "contact", "github", "source")
     val aboutKeys = arrayOf(
         "About", "version", "update", "release", "app", "Meoify",
-        "changelog", "recent", "what's new", "notes",
+        "changelog", "recent", "what's new", "notes", "support", "upi", "chai", "donate",
     )
     val syncMatches = settings.ytCookies != null && matches(*syncKeys)
     val anyMatch = listOf(
         accountKeys, appearanceKeys, playbackKeys, offlineKeys,
-        libraryKeys, backupKeys, supportKeys, developerKeys, aboutKeys,
+        libraryKeys, backupKeys, developerKeys, aboutKeys,
     ).any { matches(*it) } || syncMatches
 
-    val appearanceSummary = buildList {
-        add(
-            when (settings.themeMode) {
-                ThemeMode.SYSTEM -> "System theme"
-                ThemeMode.DARK -> "Dark theme"
-                ThemeMode.LIGHT -> "Light theme"
-            },
-        )
-        add(settings.themePreset.label)
-        add(if (settings.smoothCorners) "Smooth corners" else "Standard corners")
-        add(if (settings.pureBlack) "Pure black" else "Standard dark")
-    }.joinToString(" · ")
+    val appearanceSummary = "Theme, dynamic colors, OLED black & visual effects"
     val crossfadeSeconds = crossfadeDraft.roundToInt().coerceIn(0, 12)
-    val playbackSummary = buildList {
-        add(settings.quality.title)
-        add(if (crossfadeSeconds == 0) "No crossfade" else "Crossfade ${crossfadeSeconds}s")
-        add(if (settings.volumeNormalization) "ReplayGain on" else "Original loudness")
-    }.joinToString(" · ")
-    val offlineSummary = buildList {
-        add(if (downloadPrefs.autoDownloadOnLike) "Auto-download likes" else "Manual downloads")
-        add(if (downloadPrefs.maxOfflineMiB == 0) "Unlimited" else "${downloadPrefs.maxOfflineMiB} MiB limit")
-        add("${formatDownloadBytes(offlineBytes)} saved")
-    }.joinToString(" · ")
+    val playbackSummary = "Audio quality, Spatial & EQ, crossfade & volume leveling"
+    val offlineSummary = "Auto-downloads, storage cap, offline library & queue"
     val syncSummary = when {
-        settings.ytCookies == null -> "Sign in to YouTube Music first"
+        settings.ytCookies == null -> "Sign in to YouTube Music to sync listening activity"
         historyStatus != null -> historyStatus.orEmpty()
-        settings.historySync -> "History sync on"
-        else -> "History sync off"
+        else -> "Mirror listening activity & history with YouTube Music"
     }
-    val librarySummary = "Clear searches and listening history"
-    val backupSummary = "Export or import playlists and profile"
-    val supportSummary = "Donate with UPI · no ads or tracking"
-    val aboutSummary = buildList {
-        add("Version $versionName")
-        add("Updates and changelog")
-        add("Developer links")
-    }.joinToString(" · ")
+    val librarySummary = "Manage recent searches and on-device play history"
+    val backupSummary = "Export, restore & schedule automatic local backups"
+    val aboutSummary = "Version $versionName, updates, support & developer"
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -431,6 +407,7 @@ fun SettingsScreen(
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 14.dp),
@@ -503,65 +480,17 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (matches(*accountKeys)) {
-                item {
-                    val displayName = account?.displayName
-                        ?: settings.localProfileName
-                        ?: AccountInfo.realName(settings.accountName)
-                        ?: "Your profile"
-                    val signedIn = settings.ytCookies != null
-                    val accountDetails = buildList {
-                        if (signedIn) {
-                            account?.handle
-                                ?.removePrefix("@")
-                                ?.trim()
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { add("@$it") }
-                            account?.email
-                                ?.trim()
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { add(it) }
-                            if (isEmpty()) add("Signed in to YouTube Music")
-                        } else {
-                            add(
-                                if (settings.localProfileName != null) {
-                                    "Local profile · not signed in"
-                                } else {
-                                    "No account connected"
-                                },
-                            )
-                        }
-                    }
-                    ProfileCard(
-                        name = displayName,
-                        details = accountDetails,
-                        avatarUrl = account?.avatarUrl
-                            ?: settings.localAvatarPath?.let { File(it) },
-                        initials = account?.initials
-                            ?: settings.localProfileName?.trim()?.take(1)?.uppercase(),
-                        signedIn = settings.ytCookies != null,
-                        loading = profileLoading,
-                        historyStatus = historyStatus,
-                        onRefresh = { profileViewModel.refresh(force = true) },
-                        onEditLocal = {
-                            nameDraft = settings.localProfileName.orEmpty()
-                            editProfile = true
-                        },
-                        onSignIn = onOpenLogin,
-                        onSignOut = { showSignOutDialog = true },
-                    )
-                }
-            }
-
             if (matches(*appearanceKeys)) {
             item {
                 SettingsAccordionCard(
                     icon = Icons.Filled.ColorLens,
                     title = "Appearance",
                     subtitle = appearanceSummary,
-                    expanded = appearanceExpanded || searchQuery.isNotBlank(),
+                    expanded = true,
+                    standalone = true,
                     onToggle = { appearanceExpanded = !appearanceExpanded },
                 ) {
+                    SettingsSectionLabel("Theme & Colors")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, 3) {
                             Column(
@@ -623,6 +552,7 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Visuals & Feedback")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, 5) {
                             ToggleRow(
@@ -636,7 +566,7 @@ fun SettingsScreen(
                         ConnectedSettingItem(1, 5) {
                             ActionRow(
                                 icon = Icons.Filled.BlurOn,
-                                title = "Liquid glass (BETA)",
+                                title = "Liquid glass (Beta)",
                                 subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
                                 onClick = { showBlurSettingsDialog = true },
                             )
@@ -679,9 +609,11 @@ fun SettingsScreen(
                     icon = Icons.Filled.GraphicEq,
                     title = "Playback",
                     subtitle = playbackSummary,
-                    expanded = playbackExpanded || searchQuery.isNotBlank(),
+                    expanded = true,
+                    standalone = true,
                     onToggle = { playbackExpanded = !playbackExpanded },
                 ) {
+                    SettingsSectionLabel("Streaming & Quality")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, 2) {
                             Row(
@@ -728,12 +660,12 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Equalizer & Spatial Audio",
+                                        text = "Spatial & EQ",
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        text = "10/31-band EQ, spatial sound, AI auto-tune & LUFS limiter",
+                                        text = "Dolby-inspired DSP Engine",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -749,6 +681,7 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Audio & Behavior")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, 4) {
                             Row(
@@ -859,11 +792,13 @@ fun SettingsScreen(
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Download,
-                        title = "Offline",
+                        title = "Downloads",
                         subtitle = offlineSummary,
-                        expanded = offlineExpanded || searchQuery.isNotBlank(),
+                        expanded = true,
+                        standalone = true,
                         onToggle = { offlineExpanded = !offlineExpanded },
                     ) {
+                        SettingsSectionLabel("Offline Storage")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 2) {
                                 ToggleRow(
@@ -907,6 +842,7 @@ fun SettingsScreen(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
+                        SettingsSectionLabel("Library & Queue")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1000,11 +936,13 @@ fun SettingsScreen(
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.CloudSync,
-                        title = "Sync",
+                        title = "Data & sync",
                         subtitle = syncSummary,
-                        expanded = syncExpanded || searchQuery.isNotBlank(),
+                        expanded = true,
+                        standalone = true,
                         onToggle = { syncExpanded = !syncExpanded },
                     ) {
+                        SettingsSectionLabel("YouTube Music")
                         SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             ToggleRow(
                                 icon = Icons.Filled.CloudSync,
@@ -1026,9 +964,11 @@ fun SettingsScreen(
                         icon = Icons.Filled.AutoAwesome,
                         title = "Library",
                         subtitle = librarySummary,
-                        expanded = libraryExpanded || searchQuery.isNotBlank(),
+                        expanded = true,
+                        standalone = true,
                         onToggle = { libraryExpanded = !libraryExpanded },
                     ) {
+                        SettingsSectionLabel("History & Cleanup")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 2) {
                                 ActionRow(
@@ -1057,9 +997,11 @@ fun SettingsScreen(
                         icon = Icons.Filled.Backup,
                         title = "Backup & restore",
                         subtitle = backupSummary,
-                        expanded = backupExpanded || searchQuery.isNotBlank(),
+                        expanded = true,
+                        standalone = true,
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
+                        SettingsSectionLabel("Manual")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1145,7 +1087,7 @@ fun SettingsScreen(
                         }
 
                         Spacer(Modifier.height(10.dp))
-
+                        SettingsSectionLabel("Automatic")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Surface(
                                 shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
@@ -1188,7 +1130,7 @@ fun SettingsScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = "Frequency",
+                                        text = "Schedule",
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -1201,7 +1143,7 @@ fun SettingsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        val freqs = BackupFrequency.entries
+                                        val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
                                         freqs.forEachIndexed { idx, freq ->
                                             PillChip(
                                                 label = freq.label,
@@ -1226,47 +1168,14 @@ fun SettingsScreen(
                 }
             }
 
-            if (matches(*supportKeys)) {
-                item {
-                    SettingsAccordionCard(
-                        icon = Icons.Filled.CurrencyRupee,
-                        title = "Support",
-                        subtitle = supportSummary,
-                        expanded = supportExpanded || searchQuery.isNotBlank(),
-                        onToggle = { supportExpanded = !supportExpanded },
-                    ) {
-                        SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                            DonateCard(
-                                onDonate = {
-                                    val started = context.openUpiPayment(
-                                        upiId = DeveloperInfo.UPI_ID,
-                                        payeeName = DeveloperInfo.PAYEE_NAME,
-                                        note = DeveloperInfo.UPI_NOTE,
-                                    )
-                                    if (!started) {
-                                        context.copyText("UPI ID", DeveloperInfo.UPI_ID)
-                                        actions.showSnackbar("No UPI app found — UPI ID copied instead")
-                                    }
-                                },
-                                onCopy = {
-                                    val clipboard =
-                                        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", DeveloperInfo.UPI_ID))
-                                    context.showTimedToast(DeveloperInfo.UPI_ID)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
             if (matches(*aboutKeys, *developerKeys)) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Badge,
                         title = "About",
                         subtitle = aboutSummary,
-                        expanded = aboutExpanded || searchQuery.isNotBlank(),
+                        expanded = true,
+                        standalone = true,
                         onToggle = { aboutExpanded = !aboutExpanded },
                     ) {
                         Surface(
@@ -1372,6 +1281,29 @@ fun SettingsScreen(
                                     onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
                                 )
                             }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        SettingsSectionLabel("Support")
+                        SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            DonateCard(
+                                onDonate = {
+                                    val started = context.openUpiPayment(
+                                        upiId = DeveloperInfo.UPI_ID,
+                                        payeeName = DeveloperInfo.PAYEE_NAME,
+                                        note = DeveloperInfo.UPI_NOTE,
+                                    )
+                                    if (!started) {
+                                        context.copyText("UPI ID", DeveloperInfo.UPI_ID)
+                                        actions.showSnackbar("No UPI app found — UPI ID copied instead")
+                                    }
+                                },
+                                onCopy = {
+                                    val clipboard =
+                                        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", DeveloperInfo.UPI_ID))
+                                    context.showTimedToast(DeveloperInfo.UPI_ID)
+                                },
+                            )
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(
@@ -1643,7 +1575,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "Liquid glass (BETA)",
+                    text = "Liquid glass (Beta)",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -2161,15 +2093,25 @@ private fun DeveloperCard(onOpen: (String) -> Unit) {
             label = "GitHub",
             value = "github.com/${DeveloperInfo.HANDLE}",
             icon = ImageVector.vectorResource(R.drawable.ic_github),
-            brandColor = Color(0xFF24292F),
+            brandColor = MaterialTheme.colorScheme.primaryContainer,
+            iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
             onClick = { onOpen(DeveloperInfo.GITHUB_URL) },
         )
         SocialRow(
             label = "Telegram",
             value = DeveloperInfo.TELEGRAM_LABEL,
             icon = ImageVector.vectorResource(R.drawable.ic_telegram),
-            brandColor = Color(0xFF229ED9),
+            brandColor = MaterialTheme.colorScheme.secondaryContainer,
+            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
             onClick = { onOpen(DeveloperInfo.TELEGRAM_URL) },
+        )
+        SocialRow(
+            label = "Buy me a chai",
+            value = "buymeachaii.pages.dev",
+            icon = Icons.Filled.LocalCafe,
+            brandColor = MaterialTheme.colorScheme.tertiaryContainer,
+            iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+            onClick = { onOpen("https://buymeachaii.pages.dev") },
         )
     }
 }
@@ -2180,6 +2122,7 @@ private fun SocialRow(
     value: String,
     icon: ImageVector,
     brandColor: Color,
+    iconTint: Color = Color.White,
     onClick: () -> Unit,
 ) {
     Row(
@@ -2200,7 +2143,7 @@ private fun SocialRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
+                tint = iconTint,
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -2353,6 +2296,72 @@ private fun SettingsInnerCard(
     }
 }
 
+@Composable
+private fun SettingsSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun SettingsListRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsIconTile(icon = icon, prominent = true)
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open $title",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** A Wrapped-style card whose header expands into its controls. */
 @Composable
 private fun SettingsAccordionCard(
@@ -2360,9 +2369,42 @@ private fun SettingsAccordionCard(
     title: String,
     subtitle: String,
     expanded: Boolean,
+    standalone: Boolean = false,
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (standalone) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SettingsIconTile(icon = icon, prominent = true)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            content()
+        }
+        return
+    }
     SettingsCard {
         Row(
             modifier = Modifier

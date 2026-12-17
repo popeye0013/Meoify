@@ -13,7 +13,7 @@ object DeveloperInfo {
     const val TELEGRAM_LABEL = "t.me/popeye0013"
     const val TELEGRAM_URL = "https://t.me/popeye0013"
 
-    const val UPI_ID = "slalakash123@oksbi"
+    const val UPI_ID = "popeye0013@nyes"
     const val PAYEE_NAME = "Akash"
     const val UPI_NOTE = "Support Meoify"
 }

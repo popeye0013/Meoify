@@ -454,7 +454,9 @@ fun MeoifyScaffold(
                                     beyondViewportPageCount = 1,
                                 ) { page ->
                                     when (tabs[page]) {
-                                        Tab.Home -> HomeScreen()
+                                        Tab.Home -> HomeScreen(
+                                            onOpenLogin = { loginOpen = true },
+                                        )
                                         Tab.Search -> SearchScreen(
                                             pendingSearch = pendingSearch,
                                             onConsumedPending = onConsumedPending,

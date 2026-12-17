@@ -31,19 +31,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -121,7 +130,9 @@ import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen() {
+fun HomeScreen(
+    onOpenLogin: () -> Unit = {},
+) {
     val context = LocalContext.current
     val appContainer = (context.applicationContext as MeoifyApplication).container
     val viewModel: HomeViewModel = viewModel(factory = object : androidx.lifecycle.ViewModelProvider.Factory {
@@ -144,8 +155,26 @@ fun HomeScreen() {
         factory = ProfileViewModelFactory(appContainer.repository),
     )
     val account by profileViewModel.account.collectAsStateWithLifecycle()
+    val profileLoading by profileViewModel.loading.collectAsStateWithLifecycle()
 
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+    var editProfile by remember { mutableStateOf(false) }
+    var nameDraft by remember { mutableStateOf("") }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            runCatching {
+                val dest = File(context.filesDir, "local_avatar.jpg")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dest.outputStream().use { output -> input.copyTo(output) }
+                }
+                appContainer.settings.setLocalAvatarPath(dest.absolutePath)
+                actions.showSnackbar("Profile photo updated")
+            }.onFailure {
+                actions.showSnackbar("Couldn't load selected image")
+            }
+        }
+    }
     var showListenTogether by remember { mutableStateOf(false) }
     var deviceOffline by remember { mutableStateOf(false) }
 
@@ -504,12 +533,148 @@ fun HomeScreen() {
             likedCount = if (signedIn && ytLikedCount > 0) ytLikedCount else library.liked.size,
             playlistCount = if (signedIn && ytPlaylists.isNotEmpty()) ytPlaylists.size else library.playlists.size,
             playsCount = library.listeningHistory.size,
+            profileLoading = profileLoading,
             onDismiss = { showProfileSheet = false },
-            onOpenSettings = {
+            onEditProfile = {
                 showProfileSheet = false
-                actions.openSettings()
+                nameDraft = settings.localProfileName.orEmpty()
+                editProfile = true
+            },
+            onRefresh = {
+                profileViewModel.refresh(force = true)
+                actions.showSnackbar("Refreshing profile…")
+            },
+            onSignIn = {
+                showProfileSheet = false
+                onOpenLogin()
+            },
+            onSignOut = {
+                showProfileSheet = false
+                showSignOutDialog = true
             },
         )
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+            title = { Text("Sign out?") },
+            text = { Text("You'll be signed out of YouTube Music. Your local library and playlists stay on this device.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutDialog = false
+                        appContainer.settings.logoutYouTube()
+                        profileViewModel.clear()
+                        actions.showSnackbar("Signed out of YouTube Music")
+                    },
+                ) {
+                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (editProfile) {
+        ModalBottomSheet(
+            onDismissRequest = { editProfile = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ProfileAvatar(
+                        name = nameDraft.ifBlank { "Profile" },
+                        url = settings.localAvatarPath?.let { File(it) },
+                        initials = nameDraft.trim().take(1).uppercase().ifBlank { "M" },
+                        size = 64.dp,
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Local profile",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Shown around Meoify while you're not signed in",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = { nameDraft = it },
+                    label = { Text("Display name") },
+                    placeholder = { Text("Your name") },
+                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = { avatarPicker.launch("image/*") },
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Icon(
+                            Icons.Filled.PhotoCamera,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (settings.localAvatarPath == null) "Add photo" else "Change photo")
+                    }
+                    if (settings.localAvatarPath != null) {
+                        TextButton(
+                            onClick = {
+                                appContainer.settings.setLocalAvatarPath(null)
+                                actions.showSnackbar("Profile photo removed")
+                            },
+                        ) {
+                            Text("Remove")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        onClick = { editProfile = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            appContainer.settings.setLocalProfileName(nameDraft)
+                            editProfile = false
+                            actions.showSnackbar(
+                                if (nameDraft.isBlank()) "Local profile cleared" else "Local profile saved",
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
     }
 
     if (showListenTogether) {
@@ -813,7 +978,7 @@ private fun HomeHeader(
                         ?.trim()
                         ?.takeIf { it.isNotBlank() }
                         ?.let { "@$it" }
-                        ?: "@xkxexe"
+                        ?: ""
 
                     val prefsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                     ModalBottomSheet(
@@ -888,13 +1053,15 @@ private fun HomeHeader(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(
-                                            text = profileHandle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = modalSubtext,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        if (profileHandle.isNotBlank()) {
+                                            Text(
+                                                text = profileHandle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = modalSubtext,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -911,14 +1078,14 @@ private fun HomeHeader(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                            // 1. MeoJam (BETA)
+                            // 1. MeoJam (Beta)
                             PreferencesMenuRow(
                                 icon = Icons.Filled.Group,
-                                title = "MeoJam (BETA)",
+                                title = "MeoJam (Beta)",
                                 subtitle = if (listenTogetherActive) {
                                     "Live session active"
                                 } else {
-                                    "Sync playback, vibes & chat"
+                                    "Listen together with friends"
                                 },
                                 iconBg = scheme.primaryContainer,
                                 iconTint = if (listenTogetherActive) scheme.primary else scheme.onPrimaryContainer,
@@ -932,11 +1099,11 @@ private fun HomeHeader(
                                 },
                             )
 
-                            // 2. Equalizer
+                            // 2. Spatial & EQ
                             PreferencesMenuRow(
                                 icon = Icons.Filled.GraphicEq,
-                                title = "Equalizer",
-                                subtitle = "Spatial audio, 10/31-band EQ & LUFS",
+                                title = "Spatial & EQ",
+                                subtitle = "Dolby-inspired DSP Engine",
                                 iconBg = scheme.secondaryContainer,
                                 iconTint = scheme.onSecondaryContainer,
                                 titleColor = modalText,
@@ -953,9 +1120,9 @@ private fun HomeHeader(
                                 icon = Icons.Filled.CloudOff,
                                 title = "Offline mode",
                                 subtitle = if (offlineMode) {
-                                    "Playing downloaded tracks only"
+                                    "Play downloaded songs only"
                                 } else {
-                                    "Stream & download normally"
+                                    "Stream and download normally"
                                 },
                                 iconBg = scheme.tertiaryContainer,
                                 iconTint = scheme.onTertiaryContainer,
@@ -975,7 +1142,7 @@ private fun HomeHeader(
                             PreferencesMenuRow(
                                 icon = Icons.Filled.Settings,
                                 title = "Settings",
-                                subtitle = "Audio quality, theme & backup",
+                                subtitle = "Theme, audio quality & backups",
                                 iconBg = scheme.surfaceContainerHighest,
                                 iconTint = scheme.primary,
                                 titleColor = modalText,
@@ -1377,8 +1544,12 @@ private fun UserProfilePopupSheet(
     likedCount: Int,
     playlistCount: Int,
     playsCount: Int,
+    profileLoading: Boolean,
     onDismiss: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onEditProfile: () -> Unit,
+    onRefresh: () -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1390,27 +1561,55 @@ private fun UserProfilePopupSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-                .padding(bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Profile",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = onDismiss,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
                         ProfileAvatar(
                             name = name,
                             url = avatarUrl,
                             initials = initials ?: name.take(1).uppercase(),
-                            size = 76.dp,
+                            size = 64.dp,
                             ring = signedIn,
                         )
                         Surface(
@@ -1422,7 +1621,7 @@ private fun UserProfilePopupSheet(
                             },
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(26.dp),
+                                .size(22.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -1433,86 +1632,189 @@ private fun UserProfilePopupSheet(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    modifier = Modifier.size(15.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (connectedServices.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            connectedServices.forEach { service ->
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = service,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (connectedServices.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                connectedServices.forEach { service ->
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Text(
+                                            text = service,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    ProfileSummaryMetric(value = likedCount, label = "Liked")
-                    ProfileSummaryMetric(value = playlistCount, label = "Playlists")
-                    ProfileSummaryMetric(value = playsCount, label = "Plays")
-                }
-            }
-            Spacer(Modifier.height(18.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FilledTonalButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Text("Close")
+                val metrics = listOf(
+                    likedCount to "Liked",
+                    playlistCount to "Playlists",
+                    playsCount to "Plays",
+                )
+                metrics.forEachIndexed { idx, (value, label) ->
+                    Surface(
+                        shape = connectedHorizontalItemShape(idx, metrics.size, outer = 20.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ProfileSummaryMetric(value = value, label = label)
+                        }
+                    }
                 }
-                Button(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    Text(if (signedIn) "Account settings" else "Manage profile")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (signedIn) {
+                    Surface(
+                        onClick = onRefresh,
+                        shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (profileLoading) "Refreshing…" else "Refresh",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onSignOut,
+                        shape = connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Sign out",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        onClick = onEditProfile,
+                        shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Edit profile",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onSignIn,
+                        shape = connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Login,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Sign in",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
                 }
             }
         }
