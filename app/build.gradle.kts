@@ -15,8 +15,8 @@ android {
         applicationId = "com.meoify.music"
         minSdk = 26
         targetSdk = 38
-        versionCode = 88
-        versionName = "3.7.9"
+        versionCode = 89
+        versionName = "3.7.10"
     }
 
     buildFeatures {
