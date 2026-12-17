@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.7.10" }) {
+        val combined = if (remote.any { it.version == "3.7.11" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_10_RELEASE) + remote
+            listOf(LOCAL_3_7_11_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,17 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_11_RELEASE = UpdateChecker.Release(
+    version = "3.7.11",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.11",
+    notes = listOf(
+        "Redesigned Profile & Preferences: Updated the Profile bottom sheet with connected metrics, Edit profile, Refresh, and Sign in / Sign out actions, removed the hardcoded @xkxexe handle on Local profiles, and added cleaner descriptions for MeoJam (Beta), Spatial & EQ (Dolby-inspired DSP Engine), Offline mode, and Settings.",
+        "Organized Settings list: Divided Appearance, Playback, Downloads, Data & sync, Library, and Backup & restore with clear sub-section titles, renamed Offline to Downloads and Sync to Data & sync, and renamed backup Frequency to Schedule (Daily, Weekly, Monthly).",
+        "About & Support updates: Moved UPI Support (popeye0013@nyes) into About, added a Buy me a chai link under Behind the Code, and updated the GitHub and Telegram icons to follow dynamic theme colors.",
+        "MeoJam (Beta) UI polish: Added connected button groups to the MeoJam header, room code actions, quick replies, and Host card.",
+    ),
+)
 
 private val LOCAL_3_7_10_RELEASE = UpdateChecker.Release(
     version = "3.7.10",
