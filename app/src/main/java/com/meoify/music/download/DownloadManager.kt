@@ -1,8 +1,11 @@
 package com.meoify.music.download
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import com.meoify.music.data.local.DownloadStore
+import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.AudioSource
 import com.meoify.music.data.model.DownloadFailure
 import com.meoify.music.data.model.DownloadQueueItem
@@ -384,6 +387,22 @@ class DownloadManager(
                         while (isActive) {
                             val next = store.currentQueue().firstOrNull { it.state.isRunnable }
                                 ?: break
+                            if (store.currentPreferences().wifiOnly && !isOnWifi()) {
+                                store.updateQueue { items ->
+                                    items.map {
+                                        if (it.state.isRunnable) {
+                                            it.copy(
+                                                state = DownloadState.PAUSED,
+                                                lastError = "Waiting for Wi-Fi",
+                                                updatedAt = System.currentTimeMillis(),
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                }
+                                break
+                            }
                             val job = launch { runItem(next) }
                             currentJob = job
                             job.join()
@@ -538,6 +557,57 @@ class DownloadManager(
     fun setMaxOfflineMiB(mib: Int) = store.setMaxOfflineMiB(mib)
 
     fun setAutoDownloadOnLike(enabled: Boolean) = store.setAutoDownloadOnLike(enabled)
+
+    fun setShowDeviceFiles(enabled: Boolean) = store.setShowDeviceFiles(enabled)
+
+    fun setWifiOnly(enabled: Boolean) {
+        store.setWifiOnly(enabled)
+        if (!enabled) {
+            worker.launch {
+                val hasWaiting = store.currentQueue().any {
+                    it.state == DownloadState.PAUSED && it.lastError == "Waiting for Wi-Fi"
+                }
+                if (hasWaiting) resumeAll()
+            }
+        }
+    }
+
+    fun setDownloadRecentSongs(enabled: Boolean, recentTracks: List<Track> = emptyList()) {
+        store.setDownloadRecentSongs(enabled)
+        if (enabled && recentTracks.isNotEmpty()) {
+            val candidates = recentTracks
+                .filter { it.localUri == null }
+                .distinctBy { it.id }
+                .take(200)
+            if (candidates.isNotEmpty()) {
+                downloadAll(candidates, source = "Recently played")
+            }
+        }
+    }
+
+    fun setDownloadQuality(quality: AudioQuality) = store.setDownloadQuality(quality)
+
+    fun onTrackPlayed(track: Track) {
+        if (track.localUri != null) return
+        worker.launch {
+            if (store.currentPreferences().downloadRecentSongs) {
+                val downloadedIds = store.currentDownloads().map { it.track.id }.toSet()
+                val queuedIds = store.currentQueue().map { it.track.id }.toSet()
+                if (track.id !in downloadedIds && track.id !in queuedIds) {
+                    download(track)
+                }
+            }
+        }
+    }
+
+    private fun isOnWifi(): Boolean {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
 
     private suspend fun enforceStorageLimit() {
         val limitMiB = store.currentPreferences().maxOfflineMiB
@@ -777,14 +847,15 @@ class DownloadManager(
     }
 
     private suspend fun resolveForDownload(track: Track, refresh: Boolean): ResolvedAudio {
+        val downloadQuality = store.currentPreferences().downloadQuality
         return try {
-            resolver.resolve(track, force = refresh)
+            resolver.resolve(track, force = refresh, qualityOverride = downloadQuality)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Stream URLs expire quickly; a refreshed resolution is worth one
             // extra attempt before failing the item.
-            resolver.resolve(track, force = true)
+            resolver.resolve(track, force = true, qualityOverride = downloadQuality)
         }
     }
 

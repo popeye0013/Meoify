@@ -101,6 +101,7 @@ class MeoifyApplication : Application(), SingletonImageLoader.Factory {
             val initial = container.settings.current()
             BackupScheduler.scheduleLocal(this@MeoifyApplication, initial.localBackupFrequency)
             BackupScheduler.scheduleGist(this@MeoifyApplication, initial.gistBackupFrequency)
+            BackupScheduler.runAutoBackupIfDue(this@MeoifyApplication)
         }
     }
 

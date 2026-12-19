@@ -27,6 +27,8 @@ data class Track(
     val thumbnailUrl: String? = null,
     val plays: String? = null,
     val explicit: Boolean = false,
+    /** Content/file URI for local device audio files. */
+    val localUri: String? = null,
 ) {
     val subtitle: String get() = listOfNotNull(artist.ifBlank { null }, album).joinToString(" • ")
 }
@@ -158,6 +160,7 @@ data class LocalPlaylist(
     val tracks: List<Track> = emptyList(),
     val createdAt: Long = 0L,
     val coverUrl: String? = null,
+    val isMix: Boolean = false,
 ) {
     val artworkUrl: String?
         get() = coverUrl?.takeIf { it.isNotBlank() }
@@ -323,7 +326,16 @@ data class AppSettings(
     val localAutoBackup: Boolean = false,
     val localBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
     val localLastBackupAt: Long = 0L,
+    val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.LIST,
+    val dynamicQueue: Boolean = true,
+    val allowExternalDevicesPlayback: Boolean = true,
+    val continueOnConnectedDevices: Boolean = true,
 )
+
+enum class SettingsLayoutMode(val label: String) {
+    LIST("List"),
+    PAGE("Page"),
+}
 
 enum class BackupFrequency(val label: String, val intervalDays: Long) {
     NEVER("Never", 0L),

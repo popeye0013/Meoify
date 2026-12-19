@@ -3,6 +3,8 @@ package com.meoify.music.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutCubic
@@ -337,12 +339,45 @@ fun MeoifyScaffold(
                     AnimatedContent(
                         targetState = screenTarget,
                         transitionSpec = {
+                            fun ShellScreen.isPlaylistScreen(): Boolean =
+                                this is ShellScreen.Detail && (
+                                    destination is Destination.Playlist ||
+                                        destination is Destination.LocalPlaylist ||
+                                        destination is Destination.Liked
+                                    )
+
+                            val targetIsPlaylist = targetState.isPlaylistScreen()
+                            val initialIsPlaylist = initialState.isPlaylistScreen()
                             val targetIsSubPage =
                                 targetState is ShellScreen.Detail || targetState is ShellScreen.Settings
                             val initialIsSubPage =
                                 initialState is ShellScreen.Detail || initialState is ShellScreen.Settings
                             when {
-                                // Opening Equalizer, Playlists, Settings, or other sub-pages:
+                                // Opening a playlist: smooth scale-up + fade in.
+                                targetIsPlaylist && !initialIsPlaylist ->
+                                    (fadeIn(tween(220, easing = EaseOutCubic)) + scaleIn(
+                                        initialScale = 0.94f,
+                                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    )).togetherWith(
+                                        fadeOut(tween(180, easing = EaseInCubic)) + scaleOut(
+                                            targetScale = 0.97f,
+                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                        ),
+                                    )
+
+                                // Closing a playlist: smooth scale-down + fade out.
+                                !targetIsPlaylist && initialIsPlaylist ->
+                                    (fadeIn(tween(220, easing = EaseOutCubic)) + scaleIn(
+                                        initialScale = 0.97f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                    )).togetherWith(
+                                        fadeOut(tween(180, easing = EaseInCubic)) + scaleOut(
+                                            targetScale = 0.94f,
+                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                        ),
+                                    )
+
+                                // Opening Equalizer, Settings, or other sub-pages:
                                 // snappy 250ms ease-out slide-and-fade from right.
                                 targetIsSubPage && !initialIsSubPage ->
                                     (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(

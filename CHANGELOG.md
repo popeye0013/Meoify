@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.7.12
+- **Library upgrades**: Added **Artists**, **Podcasts**, and **Device files** pills; fixed the **Albums** pill to show your saved YouTube Music albums; enabled **Sort**, **Refresh**, and **List/Grid** controls across all pills; and updated subtitles to show `Playlist` / `Mix • Username • N tracks` and `Auto playlist` under **Liked Music**.
+- **Downloads & offline controls**: Added **Audio quality** (Low, Medium, High), **Recently played songs** (auto-downloads up to 200 recent tracks), **Download over Wi-Fi only**, and **Show device files** options under **Downloads** settings.
+- **Playback & Now Playing improvements**: Added **Dynamic queue**, **External playback**, and **Connected devices** toggles; made **Shuffle** and **Repeat** survive app restarts; added smooth artwork swipes for next/previous tracks; fixed **Play next** in the Now Playing 3-dot menu; kept the artwork steady while lyrics update; and pinned the media notification & lock screen controls while music is playing.
+- **Settings, Home & backups**: Added a **Settings layout** bottom sheet (**List** / **Page**), added **Podcasts** and **Relax** pills to **Home**, updated auto-backups to run once per selected period when opening the app, and added a smooth scale-and-fade transition when opening and closing playlists.
+
 ## 3.7.11
 - **Redesigned Profile & Preferences**: Updated the Profile bottom sheet with connected metrics, **Edit profile**, **Refresh**, and **Sign in / Sign out** actions.
 - **Organized Settings list**: Divided **Appearance**, **Playback**, **Downloads**, **Data & sync**, **Library**, and **Backup & restore** with clear sub-section titles.

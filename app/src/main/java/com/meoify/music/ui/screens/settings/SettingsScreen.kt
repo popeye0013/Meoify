@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
@@ -93,6 +94,7 @@ import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -148,9 +150,11 @@ import com.meoify.music.R
 import com.meoify.music.data.UpdateChecker
 import com.meoify.music.data.backup.BackupManager
 import com.meoify.music.data.model.AccountInfo
+import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.BackupFrequency
 import com.meoify.music.data.model.DeveloperInfo
 import com.meoify.music.data.model.DownloadState
+import com.meoify.music.data.model.SettingsLayoutMode
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
 import com.meoify.music.data.model.formatDownloadBytes
@@ -176,6 +180,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
+
+private enum class SettingsPage(val title: String) {
+    APPEARANCE("Appearance"),
+    PLAYBACK("Playback"),
+    OFFLINE("Downloads & Offline"),
+    SYNC("Data & sync"),
+    LIBRARY("Library"),
+    BACKUP("Backup & Restore"),
+    ABOUT("About"),
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -231,6 +245,8 @@ fun SettingsScreen(
     var editProfile by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showDownloadQualitySheet by remember { mutableStateOf(false) }
+    var showSettingsLayoutSheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -241,6 +257,7 @@ fun SettingsScreen(
     var backupExpanded by rememberSaveable { mutableStateOf(false) }
     var supportExpanded by rememberSaveable { mutableStateOf(false) }
     var aboutExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var nameDraft by remember { mutableStateOf("") }
 
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -327,15 +344,19 @@ fun SettingsScreen(
         "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
         "smooth corners", "liquid glass", "glass", "blur", "high refresh rate",
-        "refresh", "haptic feedback", "haptics",
+        "refresh", "haptic feedback", "haptics", "settings layout", "page", "list", "layout",
     )
     val playbackKeys = arrayOf(
         "Playback", "audio", "quality", "low", "normal", "high", "always high",
         "youtube", "bitrate", "kbps", "data",
         "crossfade", "gapless", "normaliz", "replaygain", "volume", "fade",
-        "battery optimization", "battery",
+        "battery optimization", "battery", "dynamic queue", "consistent volume",
+        "external devices", "bluetooth", "headset", "connected devices", "car",
     )
-    val offlineKeys = arrayOf("Downloads", "Offline", "download", "downloads", "storage", "queue", "like")
+    val offlineKeys = arrayOf(
+        "Downloads", "Offline", "download", "downloads", "storage", "queue", "like",
+        "device files", "wifi", "wi-fi", "recently played",
+    )
     val syncKeys = arrayOf("Data & sync", "Sync", "YouTube Music history", "mirror", "history sync")
     val libraryKeys = arrayOf("Library", "clear", "recent", "searches", "listening", "history")
     val backupKeys = arrayOf("Backup", "restore", "export", "import", "json", "file")
@@ -363,6 +384,13 @@ fun SettingsScreen(
     val backupSummary = "Export, restore & schedule automatic local backups"
     val aboutSummary = "Version $versionName, updates, support & developer"
 
+    val isPageMode = settings.settingsLayoutMode == SettingsLayoutMode.PAGE
+    val activePage = if (isPageMode && searchQuery.isBlank()) selectedPage else null
+    BackHandler(enabled = activePage != null) { selectedPage = null }
+    LaunchedEffect(activePage) {
+        runCatching { searchListState.scrollToItem(0) }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -374,7 +402,9 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    onClick = onBack,
+                    onClick = {
+                        if (activePage != null) selectedPage = null else onBack()
+                    },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.size(44.dp),
@@ -402,7 +432,7 @@ fun SettingsScreen(
                     )
                 } else {
                     Text(
-                        text = "Settings",
+                        text = activePage?.title ?: "Settings",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
@@ -480,7 +510,36 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (matches(*appearanceKeys)) {
+            val showPageOverview = isPageMode && searchQuery.isBlank() && activePage == null
+            if (showPageOverview) {
+                val pages = buildList {
+                    add(Triple(SettingsPage.APPEARANCE, Icons.Filled.ColorLens, appearanceSummary))
+                    add(Triple(SettingsPage.PLAYBACK, Icons.Filled.GraphicEq, playbackSummary))
+                    add(Triple(SettingsPage.OFFLINE, Icons.Filled.Download, offlineSummary))
+                    if (settings.ytCookies != null) {
+                        add(Triple(SettingsPage.SYNC, Icons.Filled.CloudSync, syncSummary))
+                    }
+                    add(Triple(SettingsPage.LIBRARY, Icons.Filled.AutoAwesome, librarySummary))
+                    add(Triple(SettingsPage.BACKUP, Icons.Filled.Backup, backupSummary))
+                    add(Triple(SettingsPage.ABOUT, Icons.Filled.Badge, aboutSummary))
+                }
+                item {
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        pages.forEachIndexed { idx, (page, icon, summary) ->
+                            ConnectedSettingItem(idx, pages.size) {
+                                ActionRow(
+                                    icon = icon,
+                                    title = page.title,
+                                    subtitle = summary,
+                                    onClick = { selectedPage = page },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (!showPageOverview && ((activePage == null && matches(*appearanceKeys)) || activePage == SettingsPage.APPEARANCE)) {
             item {
                 SettingsAccordionCard(
                     icon = Icons.Filled.ColorLens,
@@ -554,7 +613,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Visuals & Feedback")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 5) {
+                        ConnectedSettingItem(0, 6) {
                             ToggleRow(
                                 icon = Icons.Filled.AutoAwesome,
                                 title = "Use Smooth Corners",
@@ -563,7 +622,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setSmoothCorners(it) },
                             )
                         }
-                        ConnectedSettingItem(1, 5) {
+                        ConnectedSettingItem(1, 6) {
                             ActionRow(
                                 icon = Icons.Filled.BlurOn,
                                 title = "Liquid glass (Beta)",
@@ -571,7 +630,7 @@ fun SettingsScreen(
                                 onClick = { showBlurSettingsDialog = true },
                             )
                         }
-                        ConnectedSettingItem(2, 5) {
+                        ConnectedSettingItem(2, 6) {
                             ToggleRow(
                                 icon = Icons.Filled.Speed,
                                 title = "High refresh rate",
@@ -580,7 +639,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
                             )
                         }
-                        ConnectedSettingItem(3, 5) {
+                        ConnectedSettingItem(3, 6) {
                             ToggleRow(
                                 icon = Icons.Filled.Vibration,
                                 title = "Haptic feedback",
@@ -589,7 +648,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
                             )
                         }
-                        ConnectedSettingItem(4, 5) {
+                        ConnectedSettingItem(4, 6) {
                             ToggleRow(
                                 icon = Icons.Filled.DarkMode,
                                 title = "Pure black",
@@ -598,12 +657,20 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setPureBlack(it) },
                             )
                         }
+                        ConnectedSettingItem(5, 6) {
+                            ActionRow(
+                                icon = Icons.Filled.Layers,
+                                title = "Settings layout",
+                                subtitle = "${settings.settingsLayoutMode.label} • Switch between a scrollable list or category pages",
+                                onClick = { showSettingsLayoutSheet = true },
+                            )
+                        }
                     }
                 }
             }
             }
 
-            if (matches(*playbackKeys)) {
+            if (!showPageOverview && ((activePage == null && matches(*playbackKeys)) || activePage == SettingsPage.PLAYBACK)) {
             item {
                 SettingsAccordionCard(
                     icon = Icons.Filled.GraphicEq,
@@ -683,7 +750,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Audio & Behavior")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 4) {
+                        ConnectedSettingItem(0, 7) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -724,7 +791,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        ConnectedSettingItem(1, 4) {
+                        ConnectedSettingItem(1, 7) {
                             ToggleRow(
                                 icon = Icons.Filled.Timeline,
                                 title = "Gapless playback",
@@ -738,7 +805,7 @@ fun SettingsScreen(
                                 enabled = crossfadeSeconds == 0,
                             )
                         }
-                        ConnectedSettingItem(2, 4) {
+                        ConnectedSettingItem(2, 7) {
                             ToggleRow(
                                 icon = Icons.Filled.VolumeUp,
                                 title = "Enable ReplayGain",
@@ -747,7 +814,34 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
                             )
                         }
-                        ConnectedSettingItem(3, 4) {
+                        ConnectedSettingItem(3, 7) {
+                            ToggleRow(
+                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                title = "Dynamic queue",
+                                subtitle = "Get queue and radio updates based on your listening behaviour.",
+                                checked = settings.dynamicQueue,
+                                onCheckedChange = { app.container.settings.setDynamicQueue(it) },
+                            )
+                        }
+                        ConnectedSettingItem(4, 7) {
+                            ToggleRow(
+                                icon = Icons.Filled.MusicNote,
+                                title = "External playback",
+                                subtitle = "Allow car Bluetooth & wired headsets to start playback",
+                                checked = settings.allowExternalDevicesPlayback,
+                                onCheckedChange = { app.container.settings.setAllowExternalDevicesPlayback(it) },
+                            )
+                        }
+                        ConnectedSettingItem(5, 7) {
+                            ToggleRow(
+                                icon = Icons.Filled.CloudSync,
+                                title = "Connected devices",
+                                subtitle = "Resume your active queue across car screens and smart speakers. When on, what you're playing may be visible on these shared screens.",
+                                checked = settings.continueOnConnectedDevices,
+                                onCheckedChange = { app.container.settings.setContinueOnConnectedDevices(it) },
+                            )
+                        }
+                        ConnectedSettingItem(6, 7) {
                             val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                             val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
                             ActionRow(
@@ -788,7 +882,7 @@ fun SettingsScreen(
                 }
                 }
             }
-            if (matches(*offlineKeys)) {
+            if (!showPageOverview && ((activePage == null && matches(*offlineKeys)) || activePage == SettingsPage.OFFLINE)) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Download,
@@ -800,7 +894,7 @@ fun SettingsScreen(
                     ) {
                         SettingsSectionLabel("Offline Storage")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ConnectedSettingItem(0, 2) {
+                            ConnectedSettingItem(0, 6) {
                                 ToggleRow(
                                     icon = Icons.Filled.Favorite,
                                     title = "Download liked songs",
@@ -809,7 +903,53 @@ fun SettingsScreen(
                                     onCheckedChange = { app.container.downloadManager.setAutoDownloadOnLike(it) },
                                 )
                             }
-                            ConnectedSettingItem(1, 2) {
+                            ConnectedSettingItem(1, 6) {
+                                ToggleRow(
+                                    icon = Icons.Filled.History,
+                                    title = "Recently played songs",
+                                    subtitle = "We'll download up to 200 of your recently played songs.",
+                                    checked = downloadPrefs.downloadRecentSongs,
+                                    onCheckedChange = { enabled ->
+                                        app.container.downloadManager.setDownloadRecentSongs(
+                                            enabled = enabled,
+                                            recentTracks = library.recent,
+                                        )
+                                    },
+                                )
+                            }
+                            ConnectedSettingItem(2, 6) {
+                                ToggleRow(
+                                    icon = Icons.Filled.Wifi,
+                                    title = "Download over Wi-Fi only",
+                                    subtitle = "Only download songs when connected to Wi-Fi",
+                                    checked = downloadPrefs.wifiOnly,
+                                    onCheckedChange = { app.container.downloadManager.setWifiOnly(it) },
+                                )
+                            }
+                            ConnectedSettingItem(3, 6) {
+                                ToggleRow(
+                                    icon = Icons.Filled.Folder,
+                                    title = "Show device files",
+                                    subtitle = "Show all audio files on your device",
+                                    checked = downloadPrefs.showDeviceFiles,
+                                    onCheckedChange = { app.container.downloadManager.setShowDeviceFiles(it) },
+                                )
+                            }
+                            ConnectedSettingItem(4, 6) {
+                                val dlQualityLabel = when (downloadPrefs.downloadQuality) {
+                                    AudioQuality.LOW -> "Low"
+                                    AudioQuality.NORMAL -> "Medium"
+                                    AudioQuality.HIGH -> "High"
+                                    AudioQuality.ALWAYS_HIGH -> "High"
+                                }
+                                ActionRow(
+                                    icon = Icons.Filled.HighQuality,
+                                    title = "Audio quality",
+                                    subtitle = "$dlQualityLabel • Quality for downloaded songs",
+                                    onClick = { showDownloadQualitySheet = true },
+                                )
+                            }
+                            ConnectedSettingItem(5, 6) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -932,7 +1072,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (syncMatches) {
+            if (!showPageOverview && ((activePage == null && syncMatches) || (activePage == SettingsPage.SYNC && settings.ytCookies != null))) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.CloudSync,
@@ -958,7 +1098,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (matches(*libraryKeys)) {
+            if (!showPageOverview && ((activePage == null && matches(*libraryKeys)) || activePage == SettingsPage.LIBRARY)) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.AutoAwesome,
@@ -991,7 +1131,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (matches(*backupKeys)) {
+            if (!showPageOverview && ((activePage == null && matches(*backupKeys)) || activePage == SettingsPage.BACKUP)) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Backup,
@@ -1135,7 +1275,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        text = "Scheduled around 9:00 AM. Runs when a connection is available.",
+                                        text = "Runs automatically once per selected period when you open the app.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1168,7 +1308,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (matches(*aboutKeys, *developerKeys)) {
+            if (!showPageOverview && ((activePage == null && matches(*aboutKeys, *developerKeys)) || activePage == SettingsPage.ABOUT)) {
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Badge,
@@ -1390,6 +1530,183 @@ fun SettingsScreen(
             },
             onDismiss = { showQualitySheet = false },
         )
+    }
+
+    if (showDownloadQualitySheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showDownloadQualitySheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Download audio quality",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose audio quality for downloaded songs",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val options = listOf(
+                    Triple(AudioQuality.LOW, "Low", "48 kbps • Smallest file size"),
+                    Triple(AudioQuality.NORMAL, "Medium", "128 kbps • Balanced size and clarity"),
+                    Triple(AudioQuality.HIGH, "High", "256 kbps • Best clarity, larger files"),
+                )
+                options.forEachIndexed { idx, (quality, title, subtitle) ->
+                    val selected = downloadPrefs.downloadQuality == quality ||
+                        (downloadPrefs.downloadQuality == AudioQuality.ALWAYS_HIGH && quality == AudioQuality.HIGH)
+                    Surface(
+                        onClick = {
+                            app.container.downloadManager.setDownloadQuality(quality)
+                            showDownloadQualitySheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, options.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSettingsLayoutSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showSettingsLayoutSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Settings layout",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose how settings are organized",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val layoutOptions = listOf(
+                    Triple(SettingsLayoutMode.LIST, "List", "All settings sections in a single scrollable list"),
+                    Triple(SettingsLayoutMode.PAGE, "Page", "Category overview that opens each section as a page"),
+                )
+                layoutOptions.forEachIndexed { idx, (mode, title, subtitle) ->
+                    val selected = settings.settingsLayoutMode == mode
+                    Surface(
+                        onClick = {
+                            app.container.settings.setSettingsLayoutMode(mode)
+                            if (mode == SettingsLayoutMode.LIST) {
+                                selectedPage = null
+                            }
+                            showSettingsLayoutSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, layoutOptions.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showSignOutDialog) {

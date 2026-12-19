@@ -1190,7 +1190,18 @@ private fun HomeHeader(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val chips = listOf("All", "Pop", "Chill", "Workout", "Focus", "Party", "Energize", "Romance")
+            val chips = listOf(
+                "All",
+                "Pop",
+                "Chill",
+                "Workout",
+                "Focus",
+                "Party",
+                "Energize",
+                "Romance",
+                "Podcasts",
+                "Relax",
+            )
             itemsIndexed(chips) { idx, chip ->
                 com.meoify.music.ui.components.PillChip(
                     label = chip,

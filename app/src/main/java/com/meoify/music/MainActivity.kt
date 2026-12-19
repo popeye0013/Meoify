@@ -20,7 +20,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.meoify.music.data.backup.BackupScheduler
 import com.meoify.music.data.local.SplashPreferences
 import com.meoify.music.ui.MeoifyApp
 
@@ -91,8 +93,8 @@ class MainActivity : ComponentActivity() {
         val bestMode = modes
             .filter { mode ->
                 current == null ||
-                    (mode.physicalWidth == current.physicalWidth &&
-                        mode.physicalHeight == current.physicalHeight)
+                        (mode.physicalWidth == current.physicalWidth &&
+                                mode.physicalHeight == current.physicalHeight)
             }
             .maxByOrNull { it.refreshRate }
             ?: modes.maxByOrNull { it.refreshRate }
@@ -125,6 +127,9 @@ class MainActivity : ComponentActivity() {
         // The controller was released in onStop so a paused service could shut
         // down; reconnect if playback kept running in the background.
         app.container.player.onAppForegrounded()
+        lifecycleScope.launch(Dispatchers.IO) {
+            BackupScheduler.runAutoBackupIfDue(app)
+        }
     }
 
     override fun onStop() {

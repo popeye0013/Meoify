@@ -355,6 +355,7 @@ class PlayerConnection(
                     it.copy(track = track, streamDetails = mediaItem.mediaMetadata.streamDetails())
                 }
                 downloads?.setPlayingTrack(track.id)
+                downloads?.onTrackPlayed(track)
                 library.addRecent(track)
             }
             refresh()
@@ -626,10 +627,15 @@ class PlayerConnection(
                     knownDurationMs = safeDuration(mediaController),
                 )
             }
-        } else if (queue.isNotEmpty()) {
-            // The service was stopped with a queue on screen: keep showing the
-            // last song and load it again when the person presses play.
-            restored = true
+        } else {
+            // The service was stopped or freshly started: preserve any restored
+            // shuffle/repeat state on the newly connected controller before refresh().
+            mediaController.shuffleModeEnabled = _state.value.shuffle
+            mediaController.repeatMode = _state.value.repeatMode
+            if (queue.isNotEmpty()) {
+                // Keep showing the last song and load it again when the person presses play.
+                restored = true
+            }
         }
         refresh()
     }
@@ -800,8 +806,8 @@ class PlayerConnection(
             isPreparing = !preservePlayback,
             positionMs = startPositionMs.coerceAtLeast(0),
             durationMs = tracks[start].durationMs.coerceAtLeast(0),
-            shuffle = if (preservePlayback) previous.shuffle else false,
-            repeatMode = if (preservePlayback) previous.repeatMode else Player.REPEAT_MODE_OFF,
+            shuffle = previous.shuffle,
+            repeatMode = previous.repeatMode,
             queue = queue,
             queueIndex = start,
             sourceTitle = sourceTitle,
@@ -867,6 +873,8 @@ class PlayerConnection(
                 val tailCount = c.mediaItemCount - currentIndex - 1
                 if (tailCount > 0) c.removeMediaItems(currentIndex + 1, tailCount)
             } else {
+                c.shuffleModeEnabled = _state.value.shuffle
+                c.repeatMode = _state.value.repeatMode
                 c.setMediaItems(listOf(playTrack.toMediaItem(audio)), 0, resumeAt)
                 if (preservePlayback) {
                     c.playWhenReady = resumePlaying
@@ -886,6 +894,7 @@ class PlayerConnection(
                     streamDetails = audio.asStreamDetails(),
                 )
             }
+            downloads?.onTrackPlayed(playTrack)
             library.addRecent(playTrack)
             refresh()
             persist(force = true)
@@ -1232,7 +1241,7 @@ class PlayerConnection(
 
     private fun addTrack(track: Track, playNext: Boolean) {
         val c = controller
-        if (queue.isEmpty() || c == null || !c.isConnected) {
+        if (queue.isEmpty() || c == null || !c.isConnected || (restored && c.mediaItemCount == 0)) {
             // The player is empty but the last session is still on screen: add
             // to that queue instead of replacing it with a single song.
             if (restored && queue.isNotEmpty()) {
@@ -1266,10 +1275,15 @@ class PlayerConnection(
                 }
             }
             try {
-                val audio = resolveAudio(track)
-                val item = track.toMediaItem(audio)
+                val currentItem = c.currentMediaItem
+                val item = if (currentItem != null && currentItem.mediaId == track.id) {
+                    currentItem
+                } else {
+                    track.toMediaItem(resolveAudio(track))
+                }
                 if (playNext) {
-                    c.addMediaItem(c.currentMediaItemIndex + 1, item)
+                    val controllerInsertAt = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
+                    c.addMediaItem(controllerInsertAt, item)
                     val mutable = queue.toMutableList()
                     val insertAt = (queueIndex + 1).coerceIn(0, mutable.size)
                     mutable.add(insertAt, track)
@@ -1664,10 +1678,19 @@ class PlayerConnection(
         }
     }
 
-    /** Offline files take priority; network resolution is the fallback. */
+    /** Offline files and device audio take priority; network resolution is the fallback. */
     private suspend fun resolveAudio(track: Track, force: Boolean = false): ResolvedAudio {
         val local = downloads?.localAudio(track)
         if (local != null) return local
+        val deviceUri = track.localUri?.takeIf { it.isNotBlank() }
+        if (deviceUri != null) {
+            return ResolvedAudio(
+                url = deviceUri,
+                bitrateKbps = null,
+                format = "Local",
+                note = "Device file",
+            )
+        }
         return resolver.resolve(track, force = force)
     }
 

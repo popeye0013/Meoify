@@ -244,12 +244,12 @@ internal fun NowPlayingSheet(
                 SheetAction(
                     icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                     label = "Play next",
-                    supporting = "Queue this song right after the current one",
+                    supporting = "Skip to the next song in your queue",
                     iconBg = primaryBg,
                     tint = scheme.onPrimaryContainer,
                     shape = connectedVerticalItemShape(0, 7, outer = 20.dp, inner = 6.dp),
                 ) {
-                    closeThen { actions.playNext(track) }
+                    closeThen { actions.skipNext() }
                 }
                 SheetAction(
                     icon = Icons.AutoMirrored.Filled.QueueMusic,

@@ -66,6 +66,10 @@ data class DownloadPreferences(
     /** Offline storage limit in MiB. Zero means unlimited. */
     val maxOfflineMiB: Int = 0,
     val autoDownloadOnLike: Boolean = false,
+    val showDeviceFiles: Boolean = true,
+    val wifiOnly: Boolean = false,
+    val downloadRecentSongs: Boolean = false,
+    val downloadQuality: AudioQuality = AudioQuality.HIGH,
 )
 
 /** Failures shown in the queue UI, grouped so retry guidance is useful. */

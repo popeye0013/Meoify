@@ -184,19 +184,87 @@ object YTMusicParser {
      * (musicResponsiveListItemRenderer) instead, so both shapes are read.
      * Albums, artists and bare browse shortcuts are dropped.
      */
-    fun parseLibraryPlaylists(root: JsonObject): List<MediaCard> {
+    fun parseLibraryPlaylists(root: JsonObject): List<MediaCard> =
+        parseLibraryItems(
+            root = root,
+            acceptTwoRow = { card -> card.kind == MediaKind.PLAYLIST || card.kind == MediaKind.MIX },
+            acceptRow = { browseId, pageType ->
+                when {
+                    pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPREb") -> null
+                    pageType == "MUSIC_PAGE_TYPE_ARTIST" || pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" -> null
+                    browseId.startsWith("UC") -> null
+                    browseId.startsWith("RD") -> MediaKind.MIX
+                    pageType == "MUSIC_PAGE_TYPE_PLAYLIST" ||
+                        browseId.startsWith("VL") || browseId.startsWith("PL") -> MediaKind.PLAYLIST
+                    else -> null
+                }
+            },
+        )
+
+    fun parseLibraryAlbums(root: JsonObject): List<MediaCard> =
+        parseLibraryItems(
+            root = root,
+            acceptTwoRow = { card -> card.kind == MediaKind.ALBUM },
+            acceptRow = { browseId, pageType ->
+                if (pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPREb")) {
+                    MediaKind.ALBUM
+                } else {
+                    null
+                }
+            },
+        )
+
+    fun parseLibraryArtists(root: JsonObject): List<MediaCard> =
+        parseLibraryItems(
+            root = root,
+            acceptTwoRow = { card -> card.kind == MediaKind.ARTIST },
+            acceptRow = { browseId, pageType ->
+                if (pageType == "MUSIC_PAGE_TYPE_ARTIST" ||
+                    pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" ||
+                    browseId.startsWith("UC")
+                ) {
+                    MediaKind.ARTIST
+                } else {
+                    null
+                }
+            },
+        )
+
+    fun parseLibraryPodcasts(root: JsonObject): List<MediaCard> =
+        parseLibraryItems(
+            root = root,
+            acceptTwoRow = { card ->
+                card.id.startsWith("MPSP") ||
+                    card.kind == MediaKind.PLAYLIST && !card.id.startsWith("VL") && card.id != "LM"
+            },
+            acceptRow = { browseId, pageType ->
+                if (pageType == "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" ||
+                    browseId.startsWith("MPSP")
+                ) {
+                    MediaKind.PLAYLIST
+                } else {
+                    null
+                }
+            },
+        )
+
+    private fun parseLibraryItems(
+        root: JsonObject,
+        acceptTwoRow: (MediaCard) -> Boolean,
+        acceptRow: (browseId: String, pageType: String?) -> MediaKind?,
+    ): List<MediaCard> {
         val cards = mutableListOf<MediaCard>()
 
         root.findAll("musicTwoRowItemRenderer").forEach { element ->
             val renderer = element.asObjectOrNull() ?: return@forEach
             parseCard(renderer)?.let { card ->
-                if (card.kind == MediaKind.PLAYLIST || card.kind == MediaKind.MIX) cards.add(card)
+                if (acceptTwoRow(card)) cards.add(card)
             }
         }
 
         root.findAll("musicResponsiveListItemRenderer").forEach { element ->
             val renderer = element.asObjectOrNull() ?: return@forEach
-            parsePlaylistRow(renderer)?.let { cards.add(it) }
+            parseLibraryRow(renderer, acceptRow)?.let { cards.add(it) }
         }
 
         return cards
@@ -205,7 +273,10 @@ object YTMusicParser {
             .take(50)
     }
 
-    private fun parsePlaylistRow(renderer: JsonObject): MediaCard? {
+    private fun parseLibraryRow(
+        renderer: JsonObject,
+        acceptRow: (browseId: String, pageType: String?) -> MediaKind?,
+    ): MediaCard? {
         val columns = renderer["flexColumns"]?.asArrayOrNull()?.mapNotNull { item ->
             item.asObjectOrNull()?.get("musicResponsiveListItemFlexColumnRenderer")?.asObjectOrNull()
         }.orEmpty()
@@ -216,16 +287,7 @@ object YTMusicParser {
         val browseId = endpoint.findAll("browseEndpoint").firstOrNull()?.asObjectOrNull()
             ?.get("browseId")?.readText() ?: return null
         val pageType = endpoint.browsePageType()
-
-        val kind = when {
-            pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPREb") -> return null
-            pageType == "MUSIC_PAGE_TYPE_ARTIST" || pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" -> return null
-            browseId.startsWith("UC") -> return null
-            browseId.startsWith("RD") -> MediaKind.MIX
-            pageType == "MUSIC_PAGE_TYPE_PLAYLIST" ||
-                browseId.startsWith("VL") || browseId.startsWith("PL") -> MediaKind.PLAYLIST
-            else -> return null
-        }
+        val kind = acceptRow(browseId, pageType) ?: return null
 
         val subtitle = columns.getOrNull(1)?.get("text")?.readText()?.trim()?.takeIf { it.isNotBlank() }
         return MediaCard(
@@ -234,6 +296,7 @@ object YTMusicParser {
             title = title,
             subtitle = subtitle,
             thumbnailUrl = renderer.findThumbnail(),
+            round = kind == MediaKind.ARTIST,
         )
     }
 

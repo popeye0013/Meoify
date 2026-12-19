@@ -199,15 +199,17 @@ fun MeoifyApp(
                 // playback and the next search result never plays by mistake.
                 container.player.playTracks(listOf(seed), 0, "Search")
                 container.library.addRecent(seed)
-                scope.launch {
-                    val mix = withTimeoutOrNull(7_000) {
-                        container.repository.radioQueue(seed)
-                    }.orEmpty()
-                    val next = mix.ifEmpty { fallback }
-                        .filterNot { it.id == seed.id }
-                        .distinctBy { it.id }
-                    if (next.isNotEmpty()) {
-                        container.player.addTracksToQueue(next, expectedTrackId = seed.id)
+                if (container.settings.settings.value.dynamicQueue) {
+                    scope.launch {
+                        val mix = withTimeoutOrNull(7_000) {
+                            container.repository.radioQueue(seed)
+                        }.orEmpty()
+                        val next = mix.ifEmpty { fallback }
+                            .filterNot { it.id == seed.id }
+                            .distinctBy { it.id }
+                        if (next.isNotEmpty()) {
+                            container.player.addTracksToQueue(next, expectedTrackId = seed.id)
+                        }
                     }
                 }
             },

@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -132,6 +133,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -247,9 +250,24 @@ fun PlayerScreen(
         }
     }
 
+    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val hasNextTrack = state.queueIndex in 0 until state.queue.lastIndex
+    val hasPrevTrack = state.queueIndex > 0
+
     fun settleCoverSwipe() {
         swipeScope.launch {
             coverSwipeOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
+        }
+    }
+
+    fun completeCoverSwipe(direction: Int, onCommit: () -> Unit) {
+        swipeScope.launch {
+            coverSwipeOffset.animateTo(
+                targetValue = direction * screenWidthPx,
+                animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow),
+            )
+            onCommit()
+            coverSwipeOffset.snapTo(0f)
         }
     }
 
@@ -459,14 +477,16 @@ fun PlayerScreen(
                         onShowVolume = { showVolume = true },
                         coverOffsetX = coverSwipeOffset.value,
                         coverSkipThreshold = skipThreshold,
-                        artworkSwipeModifier = Modifier.pointerInput(Unit) {
+                        artworkSwipeModifier = Modifier.pointerInput(hasNextTrack, hasPrevTrack) {
                             var dragAxisHorizontal: Boolean? = null
                             var horizontalThresholdCrossed = false
+                            val velocityTracker = VelocityTracker()
                             detectDragGestures(
                                 onDragStart = {
                                     dismissTriggered = false
                                     dragAxisHorizontal = null
                                     horizontalThresholdCrossed = false
+                                    velocityTracker.resetTracking()
                                 },
                                 onDrag = { change, dragAmount ->
                                     if (dragAxisHorizontal == null) {
@@ -479,10 +499,14 @@ fun PlayerScreen(
                                     when (dragAxisHorizontal) {
                                         true -> {
                                             change.consume()
-                                            val nextX = (coverSwipeOffset.value + dragAmount.x)
-                                                .coerceIn(-skipThreshold * 1.6f, skipThreshold * 1.6f)
+                                            velocityTracker.addPointerInputChange(change)
+                                            val rawNext = coverSwipeOffset.value + dragAmount.x
+                                            val canMove = (rawNext < 0f && hasNextTrack) || (rawNext > 0f && hasPrevTrack)
+                                            val dampedDelta = if (canMove) dragAmount.x else dragAmount.x * 0.25f
+                                            val nextX = (coverSwipeOffset.value + dampedDelta)
+                                                .coerceIn(-screenWidthPx * 0.9f, screenWidthPx * 0.9f)
                                             swipeScope.launch { coverSwipeOffset.snapTo(nextX) }
-                                            val crossed = kotlin.math.abs(nextX) >= skipThreshold
+                                            val crossed = canMove && kotlin.math.abs(nextX) >= skipThreshold
                                             if (crossed && !horizontalThresholdCrossed) {
                                                 horizontalThresholdCrossed = true
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -511,18 +535,22 @@ fun PlayerScreen(
                                 onDragEnd = {
                                     if (dragAxisHorizontal == true) {
                                         val offset = coverSwipeOffset.value
+                                        val vx = velocityTracker.calculateVelocity().x
+                                        val flingThreshold = 450f
+                                        val minFlingDist = with(density) { 24.dp.toPx() }
                                         when {
-                                            offset <= -skipThreshold -> {
+                                            hasNextTrack && (offset <= -skipThreshold || (vx <= -flingThreshold && offset <= -minFlingDist)) -> {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                actions.skipNext()
+                                                completeCoverSwipe(-1, actions.skipNext)
                                             }
 
-                                            offset >= skipThreshold -> {
+                                            hasPrevTrack && (offset >= skipThreshold || (vx >= flingThreshold && offset >= minFlingDist)) -> {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                actions.skipPrevious()
+                                                completeCoverSwipe(1, actions.skipPrevious)
                                             }
+
+                                            else -> settleCoverSwipe()
                                         }
-                                        settleCoverSwipe()
                                     } else {
                                         settleDismissSwipe()
                                     }
@@ -729,6 +757,64 @@ private fun PlayerMenuItem(
 }
 
 @Composable
+private fun SwipeableArtwork(
+    track: Track?,
+    prevTrack: Track?,
+    nextTrack: Track?,
+    cover: String?,
+    accent: Color,
+    side: androidx.compose.ui.unit.Dp,
+    coverOffsetX: Float,
+    coverSkipThreshold: Float,
+) {
+    val density = LocalDensity.current
+    val spacingPx = with(density) { (side + 24.dp).toPx() }
+    val adjacentTrack = when {
+        coverOffsetX < -2f -> nextTrack
+        coverOffsetX > 2f -> prevTrack
+        else -> null
+    }
+    val adjacentCover = rememberTrackCover(adjacentTrack)
+    Box(contentAlignment = Alignment.Center) {
+        if (adjacentTrack != null) {
+            val adjacentTranslation = if (coverOffsetX < 0f) {
+                coverOffsetX + spacingPx
+            } else {
+                coverOffsetX - spacingPx
+            }
+            MotionCanvas(
+                url = adjacentCover,
+                fallbackUrl = adjacentTrack.thumbnailUrl ?: Artwork.songArt(adjacentTrack.thumbnailUrl),
+                accent = accent,
+                modifier = Modifier
+                    .size(side)
+                    .graphicsLayer {
+                        translationX = adjacentTranslation
+                        val progress = (kotlin.math.abs(coverOffsetX) / spacingPx).coerceIn(0f, 1f)
+                        alpha = 0.55f + 0.45f * progress
+                    }
+                    .shadow(14.dp, RoundedCornerShape(28.dp), clip = false),
+                cornerRadius = 28.dp,
+            )
+        }
+        MotionCanvas(
+            url = cover,
+            fallbackUrl = track?.thumbnailUrl ?: Artwork.songArt(track?.thumbnailUrl),
+            accent = accent,
+            modifier = Modifier
+                .size(side)
+                .graphicsLayer {
+                    translationX = coverOffsetX
+                    alpha =
+                        1f - (kotlin.math.abs(coverOffsetX) / (coverSkipThreshold * 2.8f)).coerceIn(0f, 0.25f)
+                }
+                .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
+            cornerRadius = 28.dp,
+        )
+    }
+}
+
+@Composable
 private fun PlayerMainContent(
     state: PlayerUiState,
     track: Track?,
@@ -760,19 +846,15 @@ private fun PlayerMainContent(
                 contentAlignment = Alignment.Center,
             ) {
                 val side = minOf(maxWidth, maxHeight)
-                MotionCanvas(
-                    url = cover,
-                    fallbackUrl = track?.thumbnailUrl ?: Artwork.songArt(track?.thumbnailUrl),
+                SwipeableArtwork(
+                    track = track,
+                    prevTrack = state.queue.getOrNull(state.queueIndex - 1),
+                    nextTrack = state.queue.getOrNull(state.queueIndex + 1),
+                    cover = cover,
                     accent = accent,
-                    modifier = Modifier
-                        .size(side)
-                        .graphicsLayer {
-                            translationX = coverOffsetX
-                            alpha =
-                                1f - (kotlin.math.abs(coverOffsetX) / (coverSkipThreshold * 2.4f)).coerceIn(0f, 0.35f)
-                        }
-                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                    cornerRadius = 28.dp,
+                    side = side,
+                    coverOffsetX = coverOffsetX,
+                    coverSkipThreshold = coverSkipThreshold,
                 )
             }
             if (lyricsPreviewEnabled) {
@@ -815,19 +897,15 @@ private fun PlayerMainContent(
                 contentAlignment = Alignment.Center,
             ) {
                 val side = minOf(maxWidth, maxHeight)
-                MotionCanvas(
-                    url = cover,
-                    fallbackUrl = track?.thumbnailUrl ?: Artwork.songArt(track?.thumbnailUrl),
+                SwipeableArtwork(
+                    track = track,
+                    prevTrack = state.queue.getOrNull(state.queueIndex - 1),
+                    nextTrack = state.queue.getOrNull(state.queueIndex + 1),
+                    cover = cover,
                     accent = accent,
-                    modifier = Modifier
-                        .size(side)
-                        .graphicsLayer {
-                            translationX = coverOffsetX
-                            alpha =
-                                1f - (kotlin.math.abs(coverOffsetX) / (coverSkipThreshold * 2.4f)).coerceIn(0f, 0.35f)
-                        }
-                        .shadow(18.dp, RoundedCornerShape(28.dp), clip = false),
-                    cornerRadius = 28.dp,
+                    side = side,
+                    coverOffsetX = coverOffsetX,
+                    coverSkipThreshold = coverSkipThreshold,
                 )
             }
             if (lyricsPreviewEnabled) {
@@ -1423,34 +1501,39 @@ private fun LyricsPreview(
     val current = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty()
     val next = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty()
 
-    if (current.isBlank() && next.isBlank()) return
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Box(
+        modifier = modifier.height(64.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (current.isNotBlank()) {
-            Text(
-                text = current,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (next.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = next,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (current.isNotBlank() || next.isNotBlank()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (current.isNotBlank()) {
+                    Text(
+                        text = current,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (next.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = next,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

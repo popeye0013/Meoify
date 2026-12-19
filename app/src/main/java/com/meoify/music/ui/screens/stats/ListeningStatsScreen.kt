@@ -925,7 +925,7 @@ fun ListeningStatsScreen() {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Scheduled around 9:00 AM. Runs when a connection is available.",
+                            text = "Runs automatically once per selected period when you open the app with a connection.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

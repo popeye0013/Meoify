@@ -33,6 +33,9 @@ class YtLibrarySync(
         val signedIn: Boolean = false,
         val loading: Boolean = false,
         val playlists: List<MediaCard> = emptyList(),
+        val albums: List<MediaCard> = emptyList(),
+        val artists: List<MediaCard> = emptyList(),
+        val podcasts: List<MediaCard> = emptyList(),
         val likedCount: Int = 0,
         val playedCount: Int = 0,
         val error: String? = null,
@@ -103,6 +106,9 @@ class YtLibrarySync(
 
         var error: String? = null
         var playlists: List<MediaCard> = current.playlists
+        var albums: List<MediaCard> = current.albums
+        var artists: List<MediaCard> = current.artists
+        var podcasts: List<MediaCard> = current.podcasts
         var liked: List<Track>? = null
         var playedCount = current.playedCount
         try {
@@ -113,11 +119,17 @@ class YtLibrarySync(
                 val likedJob = async { runCatching { repository.likedSongs() } }
                 val playedJob = async { runCatching { repository.playedCount() } }
                 val playlistsJob = async { runCatching { repository.libraryPlaylists() } }
+                val albumsJob = async { runCatching { repository.libraryAlbums() } }
+                val artistsJob = async { runCatching { repository.libraryArtists() } }
+                val podcastsJob = async { runCatching { repository.libraryPodcasts() } }
 
                 val playlistsResult = playlistsJob.await()
                 playlistsResult.onSuccess { all ->
                     playlists = all.filterNot { it.id == "SE" }
                 }
+                albumsJob.await().onSuccess { albums = it }
+                artistsJob.await().onSuccess { artists = it }
+                podcastsJob.await().onSuccess { podcasts = it }
                 val likedResult = likedJob.await()
                 likedResult.getOrNull()?.let { liked = it }
                 if (liked != null && playlists.none { it.id.removePrefix("VL") == "LM" }) {
@@ -157,6 +169,9 @@ class YtLibrarySync(
             signedIn = true,
             loading = false,
             playlists = playlists,
+            albums = albums,
+            artists = artists,
+            podcasts = podcasts,
             likedCount = liked?.size ?: current.likedCount,
             playedCount = playedCount,
             error = error,

@@ -120,11 +120,15 @@ class StreamResolver(
         }
     }
 
-    suspend fun resolve(track: Track, force: Boolean = false): ResolvedAudio = withContext(Dispatchers.IO) {
+    suspend fun resolve(
+        track: Track,
+        force: Boolean = false,
+        qualityOverride: AudioQuality? = null,
+    ): ResolvedAudio = withContext(Dispatchers.IO) {
         if (settings.settings.value.offlineMode) {
             throw StreamUnavailableException("Offline mode is enabled — play downloaded tracks.")
         }
-        val quality = settings.settings.value.quality
+        val quality = qualityOverride ?: settings.settings.value.quality
         // The cache key includes the quality and connection bucket so changing
         // either takes effect on the next track instead of waiting for the TTL.
         val key = cacheKey(track.id, quality)

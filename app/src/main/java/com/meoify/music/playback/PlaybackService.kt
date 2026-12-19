@@ -1,5 +1,8 @@
 package com.meoify.music.playback
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -8,6 +11,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.KeyEvent
 import com.meoify.music.util.showTimedToast
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -32,6 +36,7 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import java.io.File
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ConnectionResult
 import androidx.media3.session.MediaSessionService
@@ -277,6 +282,13 @@ class PlaybackService : MediaSessionService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo,
             ): ConnectionResult {
+                val appSettings = container.settings.settings.value
+                val isInternalOrSystem =
+                    controller.packageName == packageName ||
+                        controller.packageName == "com.android.systemui"
+                if (!appSettings.continueOnConnectedDevices && !isInternalOrSystem) {
+                    return ConnectionResult.reject()
+                }
                 // Custom commands must be advertised to controllers, otherwise
                 // the notification drops the Like and Shuffle buttons.
                 val commands = ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
@@ -287,6 +299,33 @@ class PlaybackService : MediaSessionService() {
                 return ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(commands)
                     .build()
+            }
+
+            override fun onMediaButtonEvent(
+                session: MediaSession,
+                controllerInfo: MediaSession.ControllerInfo,
+                intent: Intent,
+            ): Boolean {
+                val appSettings = container.settings.settings.value
+                if (!appSettings.allowExternalDevicesPlayback &&
+                    controllerInfo.packageName != packageName &&
+                    !session.player.isPlaying
+                ) {
+                    val keyEvent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+                    }
+                    val code = keyEvent?.keyCode
+                    if (code == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                        code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                        code == KeyEvent.KEYCODE_HEADSETHOOK
+                    ) {
+                        return true // Consume without starting playback
+                    }
+                }
+                return super.onMediaButtonEvent(session, controllerInfo, intent)
             }
 
             override fun onCustomCommand(
@@ -330,10 +369,54 @@ class PlaybackService : MediaSessionService() {
             .setMediaButtonPreferences(buildPreferences())
             .build()
 
-        val notificationProvider = DefaultMediaNotificationProvider(this).apply {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = nm.getNotificationChannel(DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+            if (channel == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(
+                        DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
+                        "Playback",
+                        NotificationManager.IMPORTANCE_LOW,
+                    ).apply {
+                        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    },
+                )
+            } else {
+                channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                nm.createNotificationChannel(channel)
+            }
+        }
+        val baseProvider = DefaultMediaNotificationProvider(this).apply {
             setSmallIcon(R.drawable.ic_notification)
         }
-        setMediaNotificationProvider(notificationProvider)
+        val pinnedProvider = object : MediaNotification.Provider {
+            override fun createNotification(
+                mediaSession: MediaSession,
+                mediaButtonPreferences: com.google.common.collect.ImmutableList<CommandButton>,
+                actionFactory: MediaNotification.ActionFactory,
+                onNotificationChangedCallback: MediaNotification.Provider.Callback,
+            ): MediaNotification {
+                val created = baseProvider.createNotification(
+                    mediaSession,
+                    mediaButtonPreferences,
+                    actionFactory,
+                    onNotificationChangedCallback,
+                )
+                created.notification.apply {
+                    visibility = Notification.VISIBILITY_PUBLIC
+                    flags = flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
+                }
+                return created
+            }
+
+            override fun handleCustomCommand(
+                session: MediaSession,
+                action: String,
+                extras: Bundle,
+            ): Boolean = baseProvider.handleCustomCommand(session, action, extras)
+        }
+        setMediaNotificationProvider(pinnedProvider)
 
         // Watching the library keeps the notification heart in step with likes
         // made in the app (or mirrored from YouTube Music).
@@ -355,21 +438,17 @@ class PlaybackService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
         // Only genuinely playing audio keeps the service alive after the task
-        // is removed. A paused session is saved and then torn down, so Meoify
-        // never lingers in the background draining the battery; reopening the
-        // app restores the last song from the saved snapshot.
+        // is removed. A paused session is saved and then torn down so no
+        // background service runs when no music is playing.
         if (player == null || player.mediaItemCount == 0 || !player.playWhenReady) {
             container.player.saveSnapshotNow()
-            // pauseAllPlayersAndStopSelf also disables the 10-minute foreground
-            // timeout, so the service disappears from active apps right away.
             pauseAllPlayersAndStopSelf()
         }
     }
 
     /**
-     * A pause in the background should not leave a foreground service running
-     * (Android lists it under active apps). Give playback a few seconds in case
-     * the pause is just a track change, then stop and keep the snapshot.
+     * A pause in the background stops the foreground service after a short
+     * grace period so Meoify doesn't stay running when no music is playing.
      */
     private fun scheduleIdleStop() {
         if (container.inForeground) return
@@ -380,8 +459,6 @@ class PlaybackService : MediaSessionService() {
             if (player.isPlaying || player.playbackState == Player.STATE_BUFFERING) return@launch
             if (container.inForeground) return@launch
             container.player.saveSnapshotNow()
-            // This is the supported way to leave the foreground state and end
-            // the service even while Media3's idle timeout is still armed.
             pauseAllPlayersAndStopSelf()
         }
     }

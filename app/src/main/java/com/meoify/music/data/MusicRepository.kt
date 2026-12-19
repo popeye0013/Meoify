@@ -942,25 +942,51 @@ class MusicRepository(
      * is the fallback for accounts where the first page is empty or prompts for
      * sign-in. Returns an empty list when nobody is signed in.
      */
-    suspend fun libraryPlaylists(): List<MediaCard> {
+    suspend fun libraryPlaylists(): List<MediaCard> = browseLibrarySection(
+        sources = listOf("FEmusic_liked_playlists", "FEmusic_library_landing"),
+        parse = YTMusicParser::parseLibraryPlaylists,
+    )
+
+    suspend fun libraryAlbums(): List<MediaCard> = browseLibrarySection(
+        sources = listOf("FEmusic_liked_albums", "FEmusic_library_landing"),
+        parse = YTMusicParser::parseLibraryAlbums,
+    )
+
+    suspend fun libraryArtists(): List<MediaCard> = browseLibrarySection(
+        sources = listOf(
+            "FEmusic_library_corpus_track_artists",
+            "FEmusic_library_corpus_artists",
+            "FEmusic_library_landing",
+        ),
+        parse = YTMusicParser::parseLibraryArtists,
+    )
+
+    suspend fun libraryPodcasts(): List<MediaCard> = browseLibrarySection(
+        sources = listOf("FEmusic_library_non_music_audio_list", "FEmusic_liked_podcasts"),
+        parse = YTMusicParser::parseLibraryPodcasts,
+    )
+
+    private suspend fun browseLibrarySection(
+        sources: List<String>,
+        parse: (kotlinx.serialization.json.JsonObject) -> List<MediaCard>,
+    ): List<MediaCard> {
         if (!cookiesPresent) return emptyList()
-        val sources = listOf("FEmusic_liked_playlists", "FEmusic_library_landing")
         for (source in sources) {
             val root = runCatching { innerTube.browse(source) }.getOrNull() ?: continue
-            val playlists = YTMusicParser.parseLibraryPlaylists(root).toMutableList()
-            if (playlists.isEmpty()) continue
+            val items = parse(root).toMutableList()
+            if (items.isEmpty()) continue
 
             var token = YTMusicParser.nextContinuation(root)
             var rounds = 0
-            while (token != null && playlists.size < 200 && rounds < 10) {
+            while (token != null && items.size < 200 && rounds < 10) {
                 val next = runCatching { innerTube.browseContinuation(token) }.getOrNull() ?: break
-                val more = YTMusicParser.parseLibraryPlaylists(next)
+                val more = parse(next)
                 if (more.isEmpty()) break
-                playlists += more
+                items += more
                 token = YTMusicParser.nextContinuation(next)
                 rounds++
             }
-            return playlists.distinctBy { it.id }
+            return items.distinctBy { it.id }
         }
         return emptyList()
     }

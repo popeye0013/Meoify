@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.DownloadPreferences
 import com.meoify.music.data.model.DownloadQueueItem
 import com.meoify.music.data.model.DownloadedTrack
@@ -43,6 +44,10 @@ class DownloadStore(private val context: Context) {
         val trackedPlaylists = stringPreferencesKey("tracked_download_playlists")
         val maxOfflineMiB = intPreferencesKey("max_offline_mib")
         val autoDownloadOnLike = booleanPreferencesKey("auto_download_on_like")
+        val showDeviceFiles = booleanPreferencesKey("show_device_files")
+        val wifiOnly = booleanPreferencesKey("wifi_only")
+        val downloadRecentSongs = booleanPreferencesKey("download_recent_songs")
+        val downloadQuality = stringPreferencesKey("download_quality")
     }
 
     private val data = context.downloadStore.data.catch { error ->
@@ -66,6 +71,12 @@ class DownloadStore(private val context: Context) {
             DownloadPreferences(
                 maxOfflineMiB = prefs[Keys.maxOfflineMiB] ?: 0,
                 autoDownloadOnLike = prefs[Keys.autoDownloadOnLike] ?: false,
+                showDeviceFiles = prefs[Keys.showDeviceFiles] ?: true,
+                wifiOnly = prefs[Keys.wifiOnly] ?: false,
+                downloadRecentSongs = prefs[Keys.downloadRecentSongs] ?: false,
+                downloadQuality = runCatching {
+                    AudioQuality.valueOf(prefs[Keys.downloadQuality] ?: "")
+                }.getOrDefault(AudioQuality.HIGH),
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, DownloadPreferences())
@@ -121,6 +132,22 @@ class DownloadStore(private val context: Context) {
 
     fun setAutoDownloadOnLike(enabled: Boolean) = scope.launch {
         context.downloadStore.edit { it[Keys.autoDownloadOnLike] = enabled }
+    }
+
+    fun setShowDeviceFiles(enabled: Boolean) = scope.launch {
+        context.downloadStore.edit { it[Keys.showDeviceFiles] = enabled }
+    }
+
+    fun setWifiOnly(enabled: Boolean) = scope.launch {
+        context.downloadStore.edit { it[Keys.wifiOnly] = enabled }
+    }
+
+    fun setDownloadRecentSongs(enabled: Boolean) = scope.launch {
+        context.downloadStore.edit { it[Keys.downloadRecentSongs] = enabled }
+    }
+
+    fun setDownloadQuality(quality: AudioQuality) = scope.launch {
+        context.downloadStore.edit { it[Keys.downloadQuality] = quality.name }
     }
 
     private inline fun <reified T> decode(raw: String?): List<T> =

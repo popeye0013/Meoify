@@ -11,6 +11,7 @@ import com.meoify.music.data.backup.BackupScheduler
 import com.meoify.music.data.model.AppSettings
 import com.meoify.music.data.model.AudioQuality
 import com.meoify.music.data.model.BackupFrequency
+import com.meoify.music.data.model.SettingsLayoutMode
 import com.meoify.music.data.model.ThemeMode
 import com.meoify.music.data.model.ThemePreset
 import com.meoify.music.data.model.VideoQuality
@@ -107,6 +108,10 @@ class SettingsStore(private val context: Context) {
         val localAutoBackup = booleanPreferencesKey("local_auto_backup")
         val localBackupFrequency = stringPreferencesKey("local_backup_frequency")
         val localLastBackupAt = longPreferencesKey("local_last_backup_at")
+        val settingsLayoutMode = stringPreferencesKey("settings_layout_mode")
+        val dynamicQueue = booleanPreferencesKey("dynamic_queue")
+        val allowExternalDevicesPlayback = booleanPreferencesKey("allow_external_devices_playback")
+        val continueOnConnectedDevices = booleanPreferencesKey("continue_on_connected_devices")
     }
 
     val settings: StateFlow<AppSettings> = context.settingsStore.data
@@ -182,6 +187,12 @@ class SettingsStore(private val context: Context) {
                     BackupFrequency.valueOf(prefs[Keys.localBackupFrequency] ?: "")
                 }.getOrDefault(if (prefs[Keys.localAutoBackup] == true) BackupFrequency.DAILY else BackupFrequency.NEVER),
                 localLastBackupAt = prefs[Keys.localLastBackupAt] ?: 0L,
+                settingsLayoutMode = runCatching {
+                    SettingsLayoutMode.valueOf(prefs[Keys.settingsLayoutMode] ?: "")
+                }.getOrDefault(SettingsLayoutMode.LIST),
+                dynamicQueue = prefs[Keys.dynamicQueue] ?: true,
+                allowExternalDevicesPlayback = prefs[Keys.allowExternalDevicesPlayback] ?: true,
+                continueOnConnectedDevices = prefs[Keys.continueOnConnectedDevices] ?: true,
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -439,6 +450,22 @@ class SettingsStore(private val context: Context) {
 
     fun setLocalLastBackupAt(timestamp: Long) = scope.launch {
         context.settingsStore.edit { it[Keys.localLastBackupAt] = timestamp }
+    }
+
+    fun setSettingsLayoutMode(mode: SettingsLayoutMode) = scope.launch {
+        context.settingsStore.edit { it[Keys.settingsLayoutMode] = mode.name }
+    }
+
+    fun setDynamicQueue(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.dynamicQueue] = enabled }
+    }
+
+    fun setAllowExternalDevicesPlayback(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.allowExternalDevicesPlayback] = enabled }
+    }
+
+    fun setContinueOnConnectedDevices(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.continueOnConnectedDevices] = enabled }
     }
 
     suspend fun current(): AppSettings = settings.first()
