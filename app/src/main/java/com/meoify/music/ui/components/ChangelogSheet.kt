@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.7.11" }) {
+        val combined = if (remote.any { it.version == "3.7.12" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_11_RELEASE) + remote
+            listOf(LOCAL_3_7_12_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,17 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_12_RELEASE = UpdateChecker.Release(
+    version = "3.7.12",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.12",
+    notes = listOf(
+        "Library upgrades: Added Artists, Podcasts, and Device files pills; fixed the Albums pill to show your saved YouTube Music albums; enabled Sort, Refresh, and List/Grid controls across all pills; and updated subtitles to show Playlist / Mix • Username • N tracks and Auto playlist under Liked Music.",
+        "Downloads & offline controls: Added Audio quality (Low, Medium, High), Recently played songs (auto-downloads up to 200 recent tracks), Download over Wi-Fi only, and Show device files options under Downloads settings.",
+        "Playback & Now Playing improvements: Added Dynamic queue, External playback, and Connected devices toggles; made Shuffle and Repeat survive app restarts; added smooth artwork swipes for next/previous tracks; fixed Play next in the Now Playing 3-dot menu; kept the artwork steady while lyrics update; and pinned the media notification & lock screen controls while music is playing.",
+        "Settings, Home & backups: Added a Settings layout bottom sheet (List / Page), added Podcasts and Relax pills to Home, updated auto-backups to run once per selected period when opening the app, and added a smooth scale-and-fade transition when opening and closing playlists.",
+    ),
+)
 
 private val LOCAL_3_7_11_RELEASE = UpdateChecker.Release(
     version = "3.7.11",
