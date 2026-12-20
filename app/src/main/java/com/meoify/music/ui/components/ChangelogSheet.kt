@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.7.12" }) {
+        val combined = if (remote.any { it.version == "3.7.13" }) {
             remote
         } else {
-            listOf(LOCAL_3_7_12_RELEASE) + remote
+            listOf(LOCAL_3_7_13_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,18 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_7_13_RELEASE = UpdateChecker.Release(
+    version = "3.7.13",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.7.13",
+    notes = listOf(
+        "Search upgrades: Added All as the default search pill to show Tracks, Albums, Artists, Playlists, and Profiles together; added Community playlists, Featured playlists, and Profiles pills; added a Community browse card; and matched the search pill design to the Home screen.",
+        "Library & Home improvements: Added All as the default Library pill showing your sorted Playlists and Albums together, renamed Songs to Tracks in Search and Library, and updated Home's Pop pill to open a page full of Pop playlists.",
+        "Playlist saving & sync fixes: Added a bookmark Save icon on external playlists, renamed Save to playlist to Add to playlist in the 3-dot menu, fixed saving playlists so all songs are added to your YouTube Music library, and fixed missing songs when viewing signed-in YouTube Music playlists.",
+        "Shuffle & theme defaults: Updated the playlist shuffle button to match Now Playing's shuffle toggle and set System as the default app theme.",
+        "Playback, imports & settings polish: Kept Dynamic queue playing continuously in the background without duplicates, added live import progress with background notifications, fixed playback on older Bluetooth speakers, and made Pages the default Settings layout with profile support.",
+    ),
+)
 
 private val LOCAL_3_7_12_RELEASE = UpdateChecker.Release(
     version = "3.7.12",
