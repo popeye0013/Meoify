@@ -27,7 +27,7 @@ class SearchViewModel(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
-    private val _filter = MutableStateFlow(SearchFilter.SONGS)
+    private val _filter = MutableStateFlow(SearchFilter.ALL)
     val filter: StateFlow<SearchFilter> = _filter.asStateFlow()
 
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
@@ -64,7 +64,9 @@ class SearchViewModel(
     fun setFilter(value: SearchFilter) {
         _filter.value = value
         val current = _query.value
-        if (current.isNotBlank()) runSearch(current)
+        if (current.isNotBlank() && _results.value !is UiState.Success) {
+            runSearch(current)
+        }
     }
 
     fun runSearch(value: String = _query.value) {
@@ -76,7 +78,7 @@ class SearchViewModel(
         _results.value = UiState.Loading
         library?.addRecentSearch(q)
         viewModelScope.launch {
-            runCatching { repository.search(q, _filter.value) }
+            runCatching { repository.search(q, SearchFilter.ALL) }
                 .onSuccess { _results.value = UiState.Success(it) }
                 .onFailure { _results.value = UiState.Error(it.message ?: "Search failed.") }
             _isSearching.value = false

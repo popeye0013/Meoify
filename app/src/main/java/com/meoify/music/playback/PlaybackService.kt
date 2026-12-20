@@ -152,7 +152,9 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink? = DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
+                // Standard 16-bit PCM ensures compatibility with older Bluetooth A2DP
+                // speakers and legacy audio HALs that go silent with float PCM.
+                .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                 .setAudioProcessors(
                     arrayOf<AudioProcessor>(VolumeNormalizerAudioProcessor(normalizationEnabled)),
@@ -161,15 +163,13 @@ class PlaybackService : MediaSessionService() {
         }
 
         fun applyGapless(player: ExoPlayer, enabled: Boolean) {
+            // Keep hardware audio offload disabled so playback routes reliably
+            // to older Bluetooth speakers and A2DP devices without dropping audio.
             val preferences = TrackSelectionParameters.AudioOffloadPreferences.Builder()
                 .setAudioOffloadMode(
-                    if (enabled) {
-                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-                    } else {
-                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-                    },
+                    TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
                 )
-                .setIsGaplessSupportRequired(enabled)
+                .setIsGaplessSupportRequired(false)
                 .build()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setAudioOffloadPreferences(preferences)
@@ -405,7 +405,9 @@ class PlaybackService : MediaSessionService() {
                 )
                 created.notification.apply {
                     visibility = Notification.VISIBILITY_PUBLIC
-                    flags = flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
+                    if (container.settings.settings.value.pinMediaPlayer || mediaSession.player.isPlaying) {
+                        flags = flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
+                    }
                 }
                 return created
             }
@@ -437,10 +439,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
-        // Only genuinely playing audio keeps the service alive after the task
-        // is removed. A paused session is saved and then torn down so no
-        // background service runs when no music is playing.
-        if (player == null || player.mediaItemCount == 0 || !player.playWhenReady) {
+        val pinPlayer = container.settings.settings.value.pinMediaPlayer
+        // Only genuinely playing audio (or Pin media player enabled) keeps the
+        // service alive after the task is removed.
+        if (player == null || player.mediaItemCount == 0 || (!player.playWhenReady && !pinPlayer)) {
             container.player.saveSnapshotNow()
             pauseAllPlayersAndStopSelf()
         }
@@ -448,7 +450,7 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * A pause in the background stops the foreground service after a short
-     * grace period so Meoify doesn't stay running when no music is playing.
+     * grace period unless "Pin media player" is enabled.
      */
     private fun scheduleIdleStop() {
         if (container.inForeground) return
@@ -456,6 +458,9 @@ class PlaybackService : MediaSessionService() {
         idleStopJob = scope.launch {
             delay(IDLE_STOP_DELAY_MS)
             val player = mediaSession?.player ?: return@launch
+            if (container.settings.settings.value.pinMediaPlayer && player.mediaItemCount > 0) {
+                return@launch
+            }
             if (player.isPlaying || player.playbackState == Player.STATE_BUFFERING) return@launch
             if (container.inForeground) return@launch
             container.player.saveSnapshotNow()

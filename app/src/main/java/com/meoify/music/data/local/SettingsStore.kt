@@ -112,6 +112,7 @@ class SettingsStore(private val context: Context) {
         val dynamicQueue = booleanPreferencesKey("dynamic_queue")
         val allowExternalDevicesPlayback = booleanPreferencesKey("allow_external_devices_playback")
         val continueOnConnectedDevices = booleanPreferencesKey("continue_on_connected_devices")
+        val pinMediaPlayer = booleanPreferencesKey("pin_media_player")
     }
 
     val settings: StateFlow<AppSettings> = context.settingsStore.data
@@ -119,7 +120,7 @@ class SettingsStore(private val context: Context) {
         .map { prefs ->
             AppSettings(
                 themeMode = runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "") }
-                    .getOrDefault(ThemeMode.LIGHT),
+                    .getOrDefault(ThemeMode.SYSTEM),
                 themePreset = runCatching {
                     when (prefs[Keys.themePreset]) {
                         "SAGE" -> ThemePreset.GREEN
@@ -189,10 +190,11 @@ class SettingsStore(private val context: Context) {
                 localLastBackupAt = prefs[Keys.localLastBackupAt] ?: 0L,
                 settingsLayoutMode = runCatching {
                     SettingsLayoutMode.valueOf(prefs[Keys.settingsLayoutMode] ?: "")
-                }.getOrDefault(SettingsLayoutMode.LIST),
+                }.getOrDefault(SettingsLayoutMode.PAGE),
                 dynamicQueue = prefs[Keys.dynamicQueue] ?: true,
                 allowExternalDevicesPlayback = prefs[Keys.allowExternalDevicesPlayback] ?: true,
                 continueOnConnectedDevices = prefs[Keys.continueOnConnectedDevices] ?: true,
+                pinMediaPlayer = prefs[Keys.pinMediaPlayer] ?: false,
             )
         }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -466,6 +468,10 @@ class SettingsStore(private val context: Context) {
 
     fun setContinueOnConnectedDevices(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.continueOnConnectedDevices] = enabled }
+    }
+
+    fun setPinMediaPlayer(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.pinMediaPlayer] = enabled }
     }
 
     suspend fun current(): AppSettings = settings.first()

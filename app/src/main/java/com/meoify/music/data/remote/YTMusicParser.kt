@@ -230,24 +230,6 @@ object YTMusicParser {
             },
         )
 
-    fun parseLibraryPodcasts(root: JsonObject): List<MediaCard> =
-        parseLibraryItems(
-            root = root,
-            acceptTwoRow = { card ->
-                card.id.startsWith("MPSP") ||
-                    card.kind == MediaKind.PLAYLIST && !card.id.startsWith("VL") && card.id != "LM"
-            },
-            acceptRow = { browseId, pageType ->
-                if (pageType == "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" ||
-                    browseId.startsWith("MPSP")
-                ) {
-                    MediaKind.PLAYLIST
-                } else {
-                    null
-                }
-            },
-        )
-
     private fun parseLibraryItems(
         root: JsonObject,
         acceptTwoRow: (MediaCard) -> Boolean,
@@ -383,7 +365,77 @@ object YTMusicParser {
         val artists = mutableListOf<MediaCard>()
         val playlists = mutableListOf<MediaCard>()
 
-        // Search responses with a filter usually contain one musicShelfRenderer.
+        fun addCard(card: MediaCard) {
+            when (card.kind) {
+                MediaKind.ALBUM -> albums.add(card)
+                MediaKind.ARTIST -> artists.add(card)
+                MediaKind.PLAYLIST, MediaKind.MIX -> playlists.add(card)
+                else -> Unit
+            }
+        }
+
+        if (filter == SearchFilter.ALL) {
+            root.findAll("musicCardShelfRenderer").forEach { element ->
+                val cardShelf = element.asObjectOrNull() ?: return@forEach
+                val onTap = cardShelf["onTap"]?.asObjectOrNull()
+                val title = cardShelf["title"]?.readText()?.trim().orEmpty()
+                val subtitle = cardShelf["subtitle"]?.readText()?.trim()?.takeIf { it.isNotBlank() }
+                val thumb = cardShelf.findThumbnail()
+                if (title.isNotBlank() && onTap != null) {
+                    val browseId = onTap.findAll("browseEndpoint").firstOrNull()?.asObjectOrNull()
+                        ?.get("browseId")?.readText()
+                    val pageType = onTap.browsePageType()
+                    val watchId = onTap.findAll("watchEndpoint").firstOrNull()?.asObjectOrNull()
+                        ?.get("videoId")?.readText()
+                    if (browseId != null) {
+                        val kind = when {
+                            pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPREb") -> MediaKind.ALBUM
+                            pageType == "MUSIC_PAGE_TYPE_ARTIST" || pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" ||
+                                browseId.startsWith("UC") -> MediaKind.ARTIST
+                            browseId.startsWith("RD") -> MediaKind.MIX
+                            else -> MediaKind.PLAYLIST
+                        }
+                        addCard(
+                            MediaCard(
+                                id = browseId,
+                                kind = kind,
+                                title = title,
+                                subtitle = subtitle,
+                                thumbnailUrl = thumb,
+                                round = kind == MediaKind.ARTIST,
+                            ),
+                        )
+                    } else if (watchId != null) {
+                        val artistName = subtitle?.split("•")
+                            ?.map { it.trim() }
+                            ?.firstOrNull { it.isNotBlank() && it.lowercase() !in SUBTITLE_LABELS }
+                            .orEmpty()
+                        tracks.add(
+                            Track(
+                                id = watchId,
+                                title = title,
+                                artist = artistName,
+                                thumbnailUrl = thumb,
+                            ),
+                        )
+                    }
+                }
+                cardShelf["contents"]?.asArrayOrNull()?.forEach { item ->
+                    val obj = item.asObjectOrNull() ?: return@forEach
+                    obj["musicResponsiveListItemRenderer"]?.asObjectOrNull()?.let { renderer ->
+                        val card = parseResponsiveListItemCard(renderer)
+                        if (card != null) {
+                            addCard(card)
+                        } else {
+                            parseTrack(renderer)?.let { tracks.add(it) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Search responses with a filter usually contain one musicShelfRenderer;
+        // unfiltered responses contain multiple shelves across all media kinds.
         root.findAll("musicShelfRenderer").forEach { element ->
             val shelf = element.asObjectOrNull() ?: return@forEach
             val items = shelf["contents"]?.asArrayOrNull() ?: return@forEach
@@ -391,20 +443,28 @@ object YTMusicParser {
                 val obj = item.asObjectOrNull() ?: return@forEach
                 obj["musicResponsiveListItemRenderer"]?.asObjectOrNull()?.let { renderer ->
                     when (filter) {
-                        SearchFilter.SONGS -> parseTrack(renderer)?.let { tracks.add(it) }
-                        SearchFilter.ARTISTS -> parseArtistCard(renderer)?.let { artists.add(it) }
-                        SearchFilter.ALBUMS, SearchFilter.PLAYLISTS -> Unit
+                        SearchFilter.ALL -> {
+                            val card = parseResponsiveListItemCard(renderer)
+                            if (card != null) {
+                                addCard(card)
+                            } else {
+                                parseTrack(renderer)?.let { tracks.add(it) }
+                            }
+                        }
+                        SearchFilter.SONGS ->
+                            parseTrack(renderer)?.let { tracks.add(it) }
+                        SearchFilter.ARTISTS, SearchFilter.PROFILES ->
+                            parseArtistCard(renderer)?.let { artists.add(it) }
+                        SearchFilter.ALBUMS ->
+                            parseResponsiveListItemCard(renderer)?.let { albums.add(it) }
+                        SearchFilter.PLAYLISTS,
+                        SearchFilter.COMMUNITY_PLAYLISTS,
+                        SearchFilter.FEATURED_PLAYLISTS ->
+                            parseResponsiveListItemCard(renderer)?.let { playlists.add(it) }
                     }
                 }
                 obj["musicTwoRowItemRenderer"]?.asObjectOrNull()?.let { renderer ->
-                    parseCard(renderer)?.let { card ->
-                        when (card.kind) {
-                            MediaKind.ALBUM -> albums.add(card)
-                            MediaKind.ARTIST -> artists.add(card)
-                            MediaKind.PLAYLIST, MediaKind.MIX -> playlists.add(card)
-                            else -> Unit
-                        }
-                    }
+                    parseCard(renderer)?.let(::addCard)
                 }
             }
         }
@@ -599,7 +659,7 @@ object YTMusicParser {
                 parseTrack(renderer)?.let { tracks.add(it) }
             }
         }
-        return tracks.distinctBy { it.id }
+        return tracks.distinctBy { it.setVideoId ?: it.id }
     }
 
     /**
@@ -701,18 +761,28 @@ object YTMusicParser {
 
     /** Continuation token for the next batch of rows, if the page has one. */
     fun nextContinuation(root: JsonObject): String? {
-        root.findAll("continuationItemRenderer").forEach { element ->
-            val token = element.asObjectOrNull()
-                ?.findAll("continuationCommand")
-                ?.firstOrNull()
-                ?.asObjectOrNull()
-                ?.get("token")
-                ?.readText()
-            if (!token.isNullOrBlank()) return token
+        // Prioritize playlist-specific containers so a "Related playlists" shelf
+        // continuation below the track list never hijacks playlist pagination.
+        val prioritizedScopes = buildList {
+            root.findAll("musicPlaylistShelfRenderer").forEach { add(it) }
+            root.findAll("musicPlaylistShelfContinuation").forEach { add(it) }
+            root.findAll("appendContinuationItemsAction").forEach { add(it) }
+            add(root)
         }
-        root.findAll("nextContinuationData").forEach { element ->
-            val token = element.asObjectOrNull()?.get("continuation")?.readText()
-            if (!token.isNullOrBlank()) return token
+        for (scope in prioritizedScopes) {
+            scope.findAll("continuationItemRenderer").forEach { element ->
+                val token = element.asObjectOrNull()
+                    ?.findAll("continuationCommand")
+                    ?.firstOrNull()
+                    ?.asObjectOrNull()
+                    ?.get("token")
+                    ?.readText()
+                if (!token.isNullOrBlank()) return token
+            }
+            scope.findAll("nextContinuationData").forEach { element ->
+                val token = element.asObjectOrNull()?.get("continuation")?.readText()
+                if (!token.isNullOrBlank()) return token
+            }
         }
         return root.findAll("continuationCommand")
             .mapNotNull { it.asObjectOrNull()?.get("token")?.readText() }
@@ -880,6 +950,38 @@ object YTMusicParser {
         )
     }
 
+    private fun parseResponsiveListItemCard(renderer: JsonObject): MediaCard? {
+        val columns = renderer["flexColumns"]?.asArrayOrNull()?.mapNotNull { item ->
+            item.asObjectOrNull()?.get("musicResponsiveListItemFlexColumnRenderer")?.asObjectOrNull()
+        }.orEmpty()
+        val navEndpoint = renderer["navigationEndpoint"]?.asObjectOrNull()
+            ?: columns.firstOrNull()?.get("text")?.asObjectOrNull()
+                ?.get("runs")?.asArrayOrNull()?.firstOrNull()?.asObjectOrNull()
+                ?.get("navigationEndpoint")?.asObjectOrNull()
+            ?: return null
+        val browseId = navEndpoint.findAll("browseEndpoint").firstOrNull()?.asObjectOrNull()
+            ?.get("browseId")?.readText() ?: return null
+        val pageType = navEndpoint.browsePageType()
+        val title = columns.firstOrNull()?.get("text")?.readText()?.trim().orEmpty()
+        if (title.isBlank()) return null
+        val subtitle = columns.getOrNull(1)?.get("text")?.readText()?.trim()?.takeIf { it.isNotBlank() }
+        val kind = when {
+            pageType == "MUSIC_PAGE_TYPE_ALBUM" || browseId.startsWith("MPREb") -> MediaKind.ALBUM
+            pageType == "MUSIC_PAGE_TYPE_ARTIST" || pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" ||
+                browseId.startsWith("UC") -> MediaKind.ARTIST
+            browseId.startsWith("RD") -> MediaKind.MIX
+            else -> MediaKind.PLAYLIST
+        }
+        return MediaCard(
+            id = browseId,
+            kind = kind,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = renderer.findThumbnail(),
+            round = kind == MediaKind.ARTIST,
+        )
+    }
+
     private fun parseArtistCard(renderer: JsonObject): MediaCard? {
         val columns = renderer["flexColumns"]?.asArrayOrNull()?.mapNotNull { item ->
             item.asObjectOrNull()?.get("musicResponsiveListItemFlexColumnRenderer")?.asObjectOrNull()
@@ -1022,7 +1124,16 @@ object YTMusicParser {
 
     fun JsonElement.asArrayOrNull(): JsonArray? = this as? JsonArray
 
-    enum class SearchFilter { SONGS, ALBUMS, ARTISTS, PLAYLISTS }
+    enum class SearchFilter {
+        ALL,
+        SONGS,
+        ALBUMS,
+        ARTISTS,
+        PLAYLISTS,
+        COMMUNITY_PLAYLISTS,
+        FEATURED_PLAYLISTS,
+        PROFILES,
+    }
 
     data class SearchPageResult(
         val tracks: List<Track>,

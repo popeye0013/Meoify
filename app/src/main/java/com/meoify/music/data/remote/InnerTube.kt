@@ -236,10 +236,28 @@ class InnerTube(private val client: OkHttpClient) {
         true
     }.getOrDefault(false)
 
+    /** Adds or removes a playlist or podcast show from the account's library. */
+    suspend fun ratePlaylist(playlistId: String, liked: Boolean): Boolean = runCatching {
+        val bare = playlistId.removePrefix("VL")
+        val endpoint = if (liked) "like/like" else "like/removelike"
+        post(
+            endpoint,
+            buildJsonObject {
+                putJsonObject("target") { put("playlistId", bare) }
+            },
+        )
+        true
+    }.getOrDefault(false)
+
     /** Creates a private playlist in the account and returns its id. */
-    suspend fun createPlaylist(title: String, videoIds: List<String> = emptyList()): String? {
+    suspend fun createPlaylist(
+        title: String,
+        videoIds: List<String> = emptyList(),
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): String? {
         val cleanIds = videoIds.filter { it.isNotBlank() }.distinct()
         val initialBatch = cleanIds.take(50)
+        val total = cleanIds.size
         var root = runCatching {
             post(
                 "playlist/create",
@@ -269,16 +287,33 @@ class InnerTube(private val client: OkHttpClient) {
             playlistId = root?.get("playlistId")?.jsonPrimitive?.contentOrNull
         }
         val finalId = playlistId ?: return null
+        var uploaded = if (addedInitial) initialBatch.size else 0
+        if (total > 0) onProgress(uploaded, total)
         val remaining = if (addedInitial) cleanIds.drop(50) else cleanIds
         if (remaining.isNotEmpty()) {
             for (chunk in remaining.chunked(25)) {
                 val ok = addVideosBatch(finalId, chunk)
                 if (!ok && chunk.size > 1) {
                     for (sub in chunk.chunked(5)) {
-                        addVideosBatch(finalId, sub)
+                        if (addVideosBatch(finalId, sub)) {
+                            uploaded = (uploaded + sub.size).coerceAtMost(total)
+                            onProgress(uploaded, total)
+                        } else if (sub.size > 1) {
+                            for (vid in sub) {
+                                if (addVideosBatch(finalId, listOf(vid))) {
+                                    uploaded = (uploaded + 1).coerceAtMost(total)
+                                    onProgress(uploaded, total)
+                                }
+                                kotlinx.coroutines.delay(40L)
+                            }
+                        }
                         kotlinx.coroutines.delay(80L)
                     }
                 } else {
+                    if (ok) {
+                        uploaded = (uploaded + chunk.size).coerceAtMost(total)
+                        onProgress(uploaded, total)
+                    }
                     kotlinx.coroutines.delay(120L)
                 }
             }

@@ -67,6 +67,8 @@ class AppContainer(context: Context) {
         coverArt,
         playback,
         downloadManager,
+        settings,
+        onFetchRadioQueue = { track -> repository.radioQueue(track) },
     )
 
     // Broadcasts playlist ids whose contents changed, so open detail screens

@@ -491,7 +491,7 @@ fun HomeScreen(
         OfflineHomeModal(
             visible = showOfflineModal,
             retrying = refreshing || state is UiState.Loading,
-            onPlayOfflineSongs = { actions.openDownloads() },
+            onPlayOfflineSongs = { actions.openLibraryDownloads() },
             onRetryConnection = {
                 if (settings.offlineMode) {
                     appContainer.settings.setOfflineMode(false)
@@ -1199,7 +1199,6 @@ private fun HomeHeader(
                 "Party",
                 "Energize",
                 "Romance",
-                "Podcasts",
                 "Relax",
             )
             itemsIndexed(chips) { idx, chip ->
@@ -1545,7 +1544,7 @@ private fun PreferencesMenuRow(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun UserProfilePopupSheet(
+internal fun UserProfilePopupSheet(
     name: String,
     subtitle: String,
     avatarUrl: Any?,

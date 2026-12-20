@@ -33,9 +33,9 @@ class YtLibrarySync(
         val signedIn: Boolean = false,
         val loading: Boolean = false,
         val playlists: List<MediaCard> = emptyList(),
+        val songs: List<Track> = emptyList(),
         val albums: List<MediaCard> = emptyList(),
         val artists: List<MediaCard> = emptyList(),
-        val podcasts: List<MediaCard> = emptyList(),
         val likedCount: Int = 0,
         val playedCount: Int = 0,
         val error: String? = null,
@@ -106,9 +106,9 @@ class YtLibrarySync(
 
         var error: String? = null
         var playlists: List<MediaCard> = current.playlists
+        var songs: List<Track> = current.songs
         var albums: List<MediaCard> = current.albums
         var artists: List<MediaCard> = current.artists
-        var podcasts: List<MediaCard> = current.podcasts
         var liked: List<Track>? = null
         var playedCount = current.playedCount
         try {
@@ -117,11 +117,11 @@ class YtLibrarySync(
                 // playlists or likes request must not discard the Played count
                 // (and vice versa).
                 val likedJob = async { runCatching { repository.likedSongs() } }
+                val songsJob = async { runCatching { repository.librarySongs() } }
                 val playedJob = async { runCatching { repository.playedCount() } }
                 val playlistsJob = async { runCatching { repository.libraryPlaylists() } }
                 val albumsJob = async { runCatching { repository.libraryAlbums() } }
                 val artistsJob = async { runCatching { repository.libraryArtists() } }
-                val podcastsJob = async { runCatching { repository.libraryPodcasts() } }
 
                 val playlistsResult = playlistsJob.await()
                 playlistsResult.onSuccess { all ->
@@ -129,9 +129,12 @@ class YtLibrarySync(
                 }
                 albumsJob.await().onSuccess { albums = it }
                 artistsJob.await().onSuccess { artists = it }
-                podcastsJob.await().onSuccess { podcasts = it }
                 val likedResult = likedJob.await()
                 likedResult.getOrNull()?.let { liked = it }
+                val librarySongs = songsJob.await().getOrNull()
+                if (librarySongs != null || liked != null) {
+                    songs = (librarySongs.orEmpty() + liked.orEmpty()).distinctBy { it.id }
+                }
                 if (liked != null && playlists.none { it.id.removePrefix("VL") == "LM" }) {
                     val likedTracks = liked.orEmpty()
                     playlists = listOf(
@@ -169,9 +172,9 @@ class YtLibrarySync(
             signedIn = true,
             loading = false,
             playlists = playlists,
+            songs = songs,
             albums = albums,
             artists = artists,
-            podcasts = podcasts,
             likedCount = liked?.size ?: current.likedCount,
             playedCount = playedCount,
             error = error,
@@ -222,8 +225,58 @@ class YtLibrarySync(
         return ok
     }
 
-    suspend fun createPlaylist(name: String, tracks: List<Track> = emptyList()): String? {
-        val id = repository.createPlaylist(name, tracks.map { it.id }) ?: return null
+    suspend fun setPlaylistSaved(page: com.meoify.music.data.model.DetailPage, saved: Boolean): Boolean {
+        if (!repository.signedIn) return false
+        val bare = page.id.removePrefix("VL")
+        val previous = _state.value
+        val card = MediaCard(
+            id = "VL$bare",
+            kind = if (page.kind == com.meoify.music.data.model.MediaKind.MIX) {
+                com.meoify.music.data.model.MediaKind.MIX
+            } else {
+                com.meoify.music.data.model.MediaKind.PLAYLIST
+            },
+            title = page.title,
+            subtitle = page.subtitle,
+            thumbnailUrl = page.thumbnailUrl,
+        )
+        val next = if (saved) {
+            if (previous.playlists.any { it.id.removePrefix("VL") == bare }) {
+                previous.playlists
+            } else {
+                listOf(card) + previous.playlists
+            }
+        } else {
+            previous.playlists.filterNot { it.id.removePrefix("VL") == bare }
+        }
+        _state.value = previous.copy(playlists = next)
+
+        var ok = repository.setPlaylistSaved(page.id, saved)
+        if (!ok && saved && page.tracks.isNotEmpty()) {
+            val createdId = repository.createPlaylist(page.title, page.tracks.map { it.id })
+            if (createdId != null) {
+                ok = true
+                _state.value = previous.copy(
+                    playlists = listOf(card.copy(id = createdId)) + previous.playlists,
+                )
+            }
+        }
+        if (!ok) {
+            _state.value = previous
+        } else {
+            repository.invalidatePlaylistCache(page.id)
+            scope.launch { sync(force = true) }
+        }
+        return ok
+    }
+
+    suspend fun createPlaylist(
+        name: String,
+        tracks: List<Track> = emptyList(),
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): String? {
+        val id = repository.createPlaylist(name, tracks.map { it.id }, onProgress) ?: return null
+        repository.invalidatePlaylistCache(id)
         sync(force = true)
         return id
     }

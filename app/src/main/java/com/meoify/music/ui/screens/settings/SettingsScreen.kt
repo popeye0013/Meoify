@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
@@ -184,8 +185,8 @@ import kotlin.math.roundToInt
 private enum class SettingsPage(val title: String) {
     APPEARANCE("Appearance"),
     PLAYBACK("Playback"),
-    OFFLINE("Downloads & Offline"),
-    SYNC("Data & sync"),
+    OFFLINE("Download & Offline"),
+    SYNC("Data & Sync"),
     LIBRARY("Library"),
     BACKUP("Backup & Restore"),
     ABOUT("About"),
@@ -243,6 +244,7 @@ fun SettingsScreen(
     }
 
     var editProfile by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadQualitySheet by remember { mutableStateOf(false) }
@@ -352,6 +354,7 @@ fun SettingsScreen(
         "crossfade", "gapless", "normaliz", "replaygain", "volume", "fade",
         "battery optimization", "battery", "dynamic queue", "consistent volume",
         "external devices", "bluetooth", "headset", "connected devices", "car",
+        "pin media player", "pin",
     )
     val offlineKeys = arrayOf(
         "Downloads", "Offline", "download", "downloads", "storage", "queue", "like",
@@ -433,7 +436,11 @@ fun SettingsScreen(
                 } else {
                     Text(
                         text = activePage?.title ?: "Settings",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = if (activePage != null) {
+                            MaterialTheme.typography.titleLarge
+                        } else {
+                            MaterialTheme.typography.headlineLarge
+                        },
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
@@ -512,6 +519,66 @@ fun SettingsScreen(
             }
             val showPageOverview = isPageMode && searchQuery.isBlank() && activePage == null
             if (showPageOverview) {
+                item {
+                    val profileName = account?.displayName
+                        ?: settings.localProfileName?.takeIf { it.isNotBlank() }
+                        ?: AccountInfo.realName(settings.accountName)
+                        ?: "Akash :)"
+                    val profileHandle = account?.handle
+                        ?.removePrefix("@")
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { "@$it" }
+                        ?: ""
+                    val avatarUrl = account?.avatarUrl ?: settings.accountAvatarUrl ?: settings.localAvatarPath
+                    Surface(
+                        onClick = { showProfileSheet = true },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, bottom = 6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ProfileAvatar(
+                                name = profileName,
+                                url = avatarUrl,
+                                initials = account?.initials ?: profileName.take(1).uppercase(),
+                                size = 48.dp,
+                                ring = signedIn,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = profileName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (profileHandle.isNotBlank()) {
+                                    Text(
+                                        text = profileHandle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Open profile",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
                 val pages = buildList {
                     add(Triple(SettingsPage.APPEARANCE, Icons.Filled.ColorLens, appearanceSummary))
                     add(Triple(SettingsPage.PLAYBACK, Icons.Filled.GraphicEq, playbackSummary))
@@ -547,6 +614,7 @@ fun SettingsScreen(
                     subtitle = appearanceSummary,
                     expanded = true,
                     standalone = true,
+                    showHeader = activePage == null,
                     onToggle = { appearanceExpanded = !appearanceExpanded },
                 ) {
                     SettingsSectionLabel("Theme & Colors")
@@ -678,6 +746,7 @@ fun SettingsScreen(
                     subtitle = playbackSummary,
                     expanded = true,
                     standalone = true,
+                    showHeader = activePage == null,
                     onToggle = { playbackExpanded = !playbackExpanded },
                 ) {
                     SettingsSectionLabel("Streaming & Quality")
@@ -750,7 +819,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Audio & Behavior")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 7) {
+                        ConnectedSettingItem(0, 8) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -791,7 +860,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        ConnectedSettingItem(1, 7) {
+                        ConnectedSettingItem(1, 8) {
                             ToggleRow(
                                 icon = Icons.Filled.Timeline,
                                 title = "Gapless playback",
@@ -805,7 +874,7 @@ fun SettingsScreen(
                                 enabled = crossfadeSeconds == 0,
                             )
                         }
-                        ConnectedSettingItem(2, 7) {
+                        ConnectedSettingItem(2, 8) {
                             ToggleRow(
                                 icon = Icons.Filled.VolumeUp,
                                 title = "Enable ReplayGain",
@@ -814,7 +883,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
                             )
                         }
-                        ConnectedSettingItem(3, 7) {
+                        ConnectedSettingItem(3, 8) {
                             ToggleRow(
                                 icon = Icons.AutoMirrored.Filled.QueueMusic,
                                 title = "Dynamic queue",
@@ -823,7 +892,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setDynamicQueue(it) },
                             )
                         }
-                        ConnectedSettingItem(4, 7) {
+                        ConnectedSettingItem(4, 8) {
                             ToggleRow(
                                 icon = Icons.Filled.MusicNote,
                                 title = "External playback",
@@ -832,7 +901,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setAllowExternalDevicesPlayback(it) },
                             )
                         }
-                        ConnectedSettingItem(5, 7) {
+                        ConnectedSettingItem(5, 8) {
                             ToggleRow(
                                 icon = Icons.Filled.CloudSync,
                                 title = "Connected devices",
@@ -841,7 +910,16 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setContinueOnConnectedDevices(it) },
                             )
                         }
-                        ConnectedSettingItem(6, 7) {
+                        ConnectedSettingItem(6, 8) {
+                            ToggleRow(
+                                icon = Icons.Filled.PushPin,
+                                title = "Pin media player",
+                                subtitle = "Keep media player pinned in notifications and prevent background stop",
+                                checked = settings.pinMediaPlayer,
+                                onCheckedChange = { app.container.settings.setPinMediaPlayer(it) },
+                            )
+                        }
+                        ConnectedSettingItem(7, 8) {
                             val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                             val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
                             ActionRow(
@@ -886,10 +964,11 @@ fun SettingsScreen(
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.Download,
-                        title = "Downloads",
+                        title = "Download & Offline",
                         subtitle = offlineSummary,
                         expanded = true,
                         standalone = true,
+                        showHeader = activePage == null,
                         onToggle = { offlineExpanded = !offlineExpanded },
                     ) {
                         SettingsSectionLabel("Offline Storage")
@@ -1076,10 +1155,11 @@ fun SettingsScreen(
                 item {
                     SettingsAccordionCard(
                         icon = Icons.Filled.CloudSync,
-                        title = "Data & sync",
+                        title = "Data & Sync",
                         subtitle = syncSummary,
                         expanded = true,
                         standalone = true,
+                        showHeader = activePage == null,
                         onToggle = { syncExpanded = !syncExpanded },
                     ) {
                         SettingsSectionLabel("YouTube Music")
@@ -1106,6 +1186,7 @@ fun SettingsScreen(
                         subtitle = librarySummary,
                         expanded = true,
                         standalone = true,
+                        showHeader = activePage == null,
                         onToggle = { libraryExpanded = !libraryExpanded },
                     ) {
                         SettingsSectionLabel("History & Cleanup")
@@ -1139,6 +1220,7 @@ fun SettingsScreen(
                         subtitle = backupSummary,
                         expanded = true,
                         standalone = true,
+                        showHeader = activePage == null,
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
                         SettingsSectionLabel("Manual")
@@ -1316,6 +1398,7 @@ fun SettingsScreen(
                         subtitle = aboutSummary,
                         expanded = true,
                         standalone = true,
+                        showHeader = activePage == null,
                         onToggle = { aboutExpanded = !aboutExpanded },
                     ) {
                         Surface(
@@ -1707,6 +1790,55 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showProfileSheet) {
+        val displayName = account?.displayName
+            ?: settings.localProfileName
+            ?: AccountInfo.realName(settings.accountName)
+            ?: "Your profile"
+        val subtitle = if (signedIn) {
+            listOfNotNull(
+                account?.handle?.removePrefix("@")?.trim()?.takeIf { it.isNotBlank() }?.let { "@$it" },
+                account?.email?.trim()?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ").ifBlank { "Signed in to YouTube Music" }
+        } else if (!settings.localProfileName.isNullOrBlank()) {
+            "Local profile · not signed in"
+        } else {
+            "No account connected"
+        }
+        com.meoify.music.ui.screens.home.UserProfilePopupSheet(
+            name = displayName,
+            subtitle = subtitle,
+            avatarUrl = account?.avatarUrl ?: settings.localAvatarPath?.let { File(it) },
+            initials = account?.initials ?: settings.localProfileName?.trim()?.take(1)?.uppercase(),
+            signedIn = signedIn,
+            connectedServices = buildList {
+                if (signedIn) add("YouTube Music")
+            },
+            likedCount = if (signedIn && ytLibrary.likedCount > 0) ytLibrary.likedCount else library.liked.size,
+            playlistCount = if (signedIn && ytLibrary.playlists.isNotEmpty()) ytLibrary.playlists.size else library.playlists.size,
+            playsCount = library.listeningHistory.size,
+            profileLoading = profileLoading,
+            onDismiss = { showProfileSheet = false },
+            onEditProfile = {
+                showProfileSheet = false
+                nameDraft = settings.localProfileName.orEmpty()
+                editProfile = true
+            },
+            onRefresh = {
+                profileViewModel.refresh(force = true)
+                actions.showSnackbar("Refreshing profile…")
+            },
+            onSignIn = {
+                showProfileSheet = false
+                onOpenLogin()
+            },
+            onSignOut = {
+                showProfileSheet = false
+                showSignOutDialog = true
+            },
+        )
     }
 
     if (showSignOutDialog) {
@@ -2687,6 +2819,7 @@ private fun SettingsAccordionCard(
     subtitle: String,
     expanded: Boolean,
     standalone: Boolean = false,
+    showHeader: Boolean = true,
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -2694,28 +2827,30 @@ private fun SettingsAccordionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 6.dp),
+                .padding(top = if (showHeader) 10.dp else 4.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SettingsIconTile(icon = icon, prominent = true)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (showHeader) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SettingsIconTile(icon = icon, prominent = true)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             content()

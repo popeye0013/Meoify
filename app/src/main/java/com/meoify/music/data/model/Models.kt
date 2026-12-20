@@ -114,6 +114,9 @@ data class SearchResults(
     val albums: List<MediaCard> = emptyList(),
     val artists: List<MediaCard> = emptyList(),
     val playlists: List<MediaCard> = emptyList(),
+    val communityPlaylists: List<MediaCard> = emptyList(),
+    val featuredPlaylists: List<MediaCard> = emptyList(),
+    val profiles: List<MediaCard> = emptyList(),
 )
 
 @Serializable
@@ -263,7 +266,7 @@ enum class ThemePreset(
 }
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Palette source for the app theme engine. */
     val themePreset: ThemePreset = ThemePreset.DYNAMIC,
     /** When enabled, the app theme follows the current album artwork colors. */
@@ -326,10 +329,11 @@ data class AppSettings(
     val localAutoBackup: Boolean = false,
     val localBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
     val localLastBackupAt: Long = 0L,
-    val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.LIST,
+    val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.PAGE,
     val dynamicQueue: Boolean = true,
     val allowExternalDevicesPlayback: Boolean = true,
     val continueOnConnectedDevices: Boolean = true,
+    val pinMediaPlayer: Boolean = false,
 )
 
 enum class SettingsLayoutMode(val label: String) {
