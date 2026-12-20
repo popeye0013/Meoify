@@ -50,54 +50,50 @@
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="33%">
+      <td align="center" width="20%">
         <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
-          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-home.png" alt="Home screen" width="210" />
+          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-home.png" alt="Home screen" width="155" />
         </a>
         <br />
         <b>Home</b>
         <br />
-        <sub>Personalised feed &amp; mixes</sub>
+        <sub>Personalised feed</sub>
       </td>
-      <td align="center" width="33%">
+      <td align="center" width="20%">
         <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
-          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-now-playing.png" alt="Now playing screen" width="210" />
-        </a>
-        <br />
-        <b>Now Playing</b>
-        <br />
-        <sub>Artwork, queue &amp; lyrics</sub>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
-          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-search.png" alt="Search screen" width="210" />
-        </a>
-        <br />
-        <b>Search</b>
-        <br />
-        <sub>All results &amp; explore</sub>
-      </td>
-    </tr>
-  </table>
-  <table>
-    <tr>
-      <td align="center" width="50%">
-        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
-          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-library.png" alt="Library screen" width="210" />
-        </a>
-        <br />
-        <b>Library</b>
-        <br />
-        <sub>Playlists, albums &amp; offline</sub>
-      </td>
-      <td align="center" width="50%">
-        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
-          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-stats.png" alt="Statistics screen" width="210" />
+          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-stats.png" alt="Statistics screen" width="155" />
         </a>
         <br />
         <b>Statistics</b>
         <br />
-        <sub>On-device listening stats</sub>
+        <sub>Listening stats</sub>
+      </td>
+      <td align="center" width="20%">
+        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
+          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-library.png" alt="Library screen" width="155" />
+        </a>
+        <br />
+        <b>Library</b>
+        <br />
+        <sub>Playlists &amp; offline</sub>
+      </td>
+      <td align="center" width="20%">
+        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
+          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-search.png" alt="Search screen" width="155" />
+        </a>
+        <br />
+        <b>Search</b>
+        <br />
+        <sub>Results &amp; explore</sub>
+      </td>
+      <td align="center" width="20%">
+        <a href="https://github.com/popeye0013/Dotfiles/tree/main/Meoify/Screenshots">
+          <img src="https://raw.githubusercontent.com/popeye0013/Dotfiles/main/Meoify/Screenshots/meoify-now-playing.png" alt="Now playing screen" width="155" />
+        </a>
+        <br />
+        <b>Now Playing</b>
+        <br />
+        <sub>Artwork &amp; lyrics</sub>
       </td>
     </tr>
   </table>
