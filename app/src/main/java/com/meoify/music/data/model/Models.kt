@@ -114,6 +114,9 @@ data class SearchResults(
     val albums: List<MediaCard> = emptyList(),
     val artists: List<MediaCard> = emptyList(),
     val playlists: List<MediaCard> = emptyList(),
+    val communityPlaylists: List<MediaCard> = emptyList(),
+    val featuredPlaylists: List<MediaCard> = emptyList(),
+    val profiles: List<MediaCard> = emptyList(),
 )
 
 @Serializable
@@ -161,10 +164,51 @@ data class LocalPlaylist(
     val createdAt: Long = 0L,
     val coverUrl: String? = null,
     val isMix: Boolean = false,
+    val creator: String? = null,
+    val sourceId: String? = null,
 ) {
     val artworkUrl: String?
         get() = coverUrl?.takeIf { it.isNotBlank() }
             ?: tracks.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+}
+
+/** Extracts the playlist creator/artist name from a YouTube Music subtitle string. */
+fun extractPlaylistOwner(subtitle: String?): String? {
+    val parts = subtitle.orEmpty()
+        .split("•", "·")
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+    val typeLabels = setOf(
+        "playlist",
+        "album",
+        "single",
+        "ep",
+        "mix",
+        "podcast",
+        "show",
+        "auto playlist",
+        "community playlist",
+        "public",
+        "unlisted",
+        "private",
+    )
+    val countRegex = Regex(
+        """^[\d,.]+[KMBkmb]?\s+(songs?|tracks?|episodes?|views?|listeners?|plays?|likes?|saves?)$""",
+        RegexOption.IGNORE_CASE,
+    )
+    val yearRegex = Regex("""^\d{4}$""")
+    val durationRegex = Regex(
+        """^\d+\+?\s*(hr|hrs|hour|hours|min|mins|minute|minutes|sec|secs|second|seconds)([\s,]+\d+\s*(hr|hrs|hour|hours|min|mins|minute|minutes|sec|secs|second|seconds))*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    val clockDurationRegex = Regex("""^\d+:\d{2}(:\d{2})?$""")
+    return parts.firstOrNull { part ->
+        part.lowercase() !in typeLabels &&
+            !countRegex.matches(part) &&
+            !yearRegex.matches(part) &&
+            !durationRegex.matches(part) &&
+            !clockDurationRegex.matches(part)
+    }
 }
 
 data class LibraryData(
@@ -263,7 +307,7 @@ enum class ThemePreset(
 }
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Palette source for the app theme engine. */
     val themePreset: ThemePreset = ThemePreset.DYNAMIC,
     /** When enabled, the app theme follows the current album artwork colors. */
@@ -326,10 +370,11 @@ data class AppSettings(
     val localAutoBackup: Boolean = false,
     val localBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
     val localLastBackupAt: Long = 0L,
-    val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.LIST,
+    val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.PAGE,
     val dynamicQueue: Boolean = true,
     val allowExternalDevicesPlayback: Boolean = true,
     val continueOnConnectedDevices: Boolean = true,
+    val pinMediaPlayer: Boolean = false,
 )
 
 enum class SettingsLayoutMode(val label: String) {

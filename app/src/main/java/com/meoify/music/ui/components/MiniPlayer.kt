@@ -172,27 +172,19 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    // Long titles scroll gently; every new track fades in so the
-                    // mini player never snaps to a different song.
-                    AnimatedContent(
-                        targetState = track.title,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "miniPlayerTitle",
-                    ) { title ->
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.onPrimaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(
-                                initialDelayMillis = 1200,
-                                repeatDelayMillis = 900,
-                                velocity = 32.dp,
-                            ),
-                        )
-                    }
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(
+                            initialDelayMillis = 1200,
+                            repeatDelayMillis = 900,
+                            velocity = 32.dp,
+                        ),
+                    )
                     Text(
                         text = track.artist,
                         style = MaterialTheme.typography.bodySmall,

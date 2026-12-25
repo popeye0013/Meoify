@@ -172,6 +172,8 @@ fun MeoifyScaffold(
     newPlaylistName: String,
     onNewPlaylistNameChange: (String) -> Unit,
     settingsOpen: Boolean,
+    libraryDownloadsSignal: Int = 0,
+    onConsumedLibraryDownloadsSignal: () -> Unit = {},
     onSettingsOpenChange: (Boolean) -> Unit,
     onDetailDismissed: (Destination) -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -331,87 +333,20 @@ fun MeoifyScaffold(
                 bottom = outerBottomPadding,
             )
             CompositionLocalProvider(LocalBottomContentInset provides contentBottomInset) {
+                val playlistOverlay = (screenTarget as? ShellScreen.Detail)?.takeIf {
+                    it.destination is Destination.Playlist ||
+                        it.destination is Destination.LocalPlaylist ||
+                        it.destination is Destination.Liked ||
+                        it.destination is Destination.Album ||
+                        it.destination is Destination.Artist
+                }
+                val baseTarget = if (playlistOverlay != null) ShellScreen.Tabs else screenTarget
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(contentPadding),
                 ) {
-                    AnimatedContent(
-                        targetState = screenTarget,
-                        transitionSpec = {
-                            fun ShellScreen.isPlaylistScreen(): Boolean =
-                                this is ShellScreen.Detail && (
-                                    destination is Destination.Playlist ||
-                                        destination is Destination.LocalPlaylist ||
-                                        destination is Destination.Liked
-                                    )
-
-                            val targetIsPlaylist = targetState.isPlaylistScreen()
-                            val initialIsPlaylist = initialState.isPlaylistScreen()
-                            val targetIsSubPage =
-                                targetState is ShellScreen.Detail || targetState is ShellScreen.Settings
-                            val initialIsSubPage =
-                                initialState is ShellScreen.Detail || initialState is ShellScreen.Settings
-                            when {
-                                // Opening a playlist: smooth scale-up + fade in.
-                                targetIsPlaylist && !initialIsPlaylist ->
-                                    (fadeIn(tween(220, easing = EaseOutCubic)) + scaleIn(
-                                        initialScale = 0.94f,
-                                        animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                    )).togetherWith(
-                                        fadeOut(tween(180, easing = EaseInCubic)) + scaleOut(
-                                            targetScale = 0.97f,
-                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                        ),
-                                    )
-
-                                // Closing a playlist: smooth scale-down + fade out.
-                                !targetIsPlaylist && initialIsPlaylist ->
-                                    (fadeIn(tween(220, easing = EaseOutCubic)) + scaleIn(
-                                        initialScale = 0.97f,
-                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
-                                    )).togetherWith(
-                                        fadeOut(tween(180, easing = EaseInCubic)) + scaleOut(
-                                            targetScale = 0.94f,
-                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                        ),
-                                    )
-
-                                // Opening Equalizer, Settings, or other sub-pages:
-                                // snappy 250ms ease-out slide-and-fade from right.
-                                targetIsSubPage && !initialIsSubPage ->
-                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
-                                        tween(250, easing = EaseOutCubic),
-                                    ) { it / 4 }).togetherWith(
-                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
-                                            tween(200, easing = EaseInCubic),
-                                        ) { -it / 8 },
-                                    )
-
-                                // Closing sub-pages: snappy 200ms ease-in slide-and-fade to right.
-                                !targetIsSubPage && initialIsSubPage ->
-                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
-                                        tween(250, easing = EaseOutCubic),
-                                    ) { -it / 8 }).togetherWith(
-                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
-                                            tween(200, easing = EaseInCubic),
-                                        ) { it / 4 },
-                                    )
-
-                                // Navigating between sub-pages (e.g. Settings -> Equalizer):
-                                else ->
-                                    (fadeIn(tween(250, easing = EaseOutCubic)) + slideInHorizontally(
-                                        tween(250, easing = EaseOutCubic),
-                                    ) { it / 5 }).togetherWith(
-                                        fadeOut(tween(200, easing = EaseInCubic)) + slideOutHorizontally(
-                                            tween(200, easing = EaseInCubic),
-                                        ) { -it / 8 },
-                                    )
-                            }.using(SizeTransform(clip = false))
-                        },
-                        label = "screen",
-                    ) { target ->
-                        when (target) {
+                    when (val target = baseTarget) {
                             // Login wins over onboarding: tapping "Sign in" on the
                             // welcome screen must actually open the sign-in page.
                             ShellScreen.Login -> YouTubeLoginScreen(
@@ -501,12 +436,24 @@ fun MeoifyScaffold(
                                         Tab.Library -> LibraryScreen(
                                             onShowCreatePlaylist = onShowCreatePlaylist,
                                             onAddToPlaylist = onAddToPlaylist,
+                                            selectDownloadsSignal = libraryDownloadsSignal,
+                                            onConsumedDownloadsSignal = onConsumedLibraryDownloadsSignal,
                                         )
 
                                         Tab.Stats -> ListeningStatsScreen()
                                     }
                                 }
                             }
+                    }
+                    if (playlistOverlay != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            DetailScreen(
+                                destination = playlistOverlay.destination,
+                                onBack = { closeDetail() },
+                            )
                         }
                     }
                 }

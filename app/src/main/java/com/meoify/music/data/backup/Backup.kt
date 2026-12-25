@@ -29,6 +29,8 @@ data class BackupPlaylist(
     val name: String,
     val tracks: List<Track> = emptyList(),
     val createdAt: Long = 0L,
+    val creator: String? = null,
+    val sourceId: String? = null,
 )
 
 /** The local (signed-out) profile: display name and an embedded profile picture. */
@@ -173,6 +175,8 @@ class BackupManager(
                     name = playlist.name,
                     tracks = playlist.tracks,
                     createdAt = playlist.createdAt,
+                    creator = playlist.creator,
+                    sourceId = playlist.sourceId,
                 )
             },
         )
@@ -195,6 +199,8 @@ class BackupManager(
                 name = playlist.name.trim().ifBlank { "Playlist ${index + 1}" },
                 tracks = playlist.tracks,
                 createdAt = playlist.createdAt,
+                creator = playlist.creator?.trim()?.takeIf { it.isNotBlank() },
+                sourceId = playlist.sourceId?.removePrefix("VL")?.takeIf { it.isNotBlank() },
             )
         }
         library.replacePlaylists(playlists)

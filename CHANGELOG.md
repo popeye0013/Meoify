@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.0
+- **Search upgrades**: Added **All** as the default search pill to show Tracks, Albums, Artists, Playlists, and Profiles together; added **Community playlists**, **Featured playlists**, and **Profiles** pills; replaced **Podcasts** with **Community** under Browse; and matched the scrollable search pill design to the Home screen.
+- **Library & Home improvements**: Added **All** as the default Library pill showing your sorted Playlists and Albums together, renamed **Songs** to **Tracks** in Search and Library, and updated Home's **Pop** pill to open a page of Pop playlists.
+- **Playlist saving & sync fixes**: Added a **Bookmark** save icon on external playlists, renamed **Save to playlist** to **Add to playlist** in the 3-dot menu, fixed saving playlists so all songs are added to your YouTube Music library, fixed missing songs in signed-in YouTube Music playlists, and synced the playlist **Shuffle** button with Now Playing's shuffle toggle.
+- **Settings & theme defaults**: Made **Page** the default Settings layout with your **Profile** card at the top, removed duplicate section headers inside Settings sub-pages, renamed **Downloads** to **Download & Offline** and **Data & sync** to **Data & Sync**, set **System** as the default app theme, and added a **Pin media player** toggle in **Playback** to keep media controls pinned in notifications.
+- **Playback, imports & navigation**: Kept **Dynamic queue** playing continuously without duplicates, added background playlist import progress with notifications, fixed playback compatibility on older Bluetooth speakers, and removed cross-fade animations across screen transitions, the mini player title, and the player/lyrics toggle.
+
 ## 3.7.12
 - **Library upgrades**: Added **Artists**, **Podcasts**, and **Device files** pills; fixed the **Albums** pill to show your saved YouTube Music albums; enabled **Sort**, **Refresh**, and **List/Grid** controls across all pills; and updated subtitles to show `Playlist` / `Mix • Username • N tracks` and `Auto playlist` under **Liked Music**.
 - **Downloads & offline controls**: Added **Audio quality** (Low, Medium, High), **Recently played songs** (auto-downloads up to 200 recent tracks), **Download over Wi-Fi only**, and **Show device files** options under **Downloads** settings.

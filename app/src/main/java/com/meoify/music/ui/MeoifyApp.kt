@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,9 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meoify.music.AppContainer
 import com.meoify.music.data.model.AppSettings
 import com.meoify.music.data.model.LibraryData
+import com.meoify.music.data.model.MediaKind
 import com.meoify.music.data.model.PlaylistEdit
 import com.meoify.music.data.model.Track
 import com.meoify.music.data.model.UiState
+import com.meoify.music.data.model.extractPlaylistOwner
 import com.meoify.music.download.DownloadService
 import com.meoify.music.playback.PlayerUiState
 import com.meoify.music.ui.navigation.AppActions
@@ -101,6 +104,12 @@ fun MeoifyApp(
         }
     }
 
+    LaunchedEffect(Unit) {
+        com.meoify.music.data.PlaylistImportService.events.collect { message ->
+            showTimedSnackbar(message)
+        }
+    }
+
     LaunchedEffect(settings.ytCookies) {
         container.repository.applyCookies(settings.ytCookies)
         if (settings.ytCookies != null) {
@@ -131,6 +140,7 @@ fun MeoifyApp(
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var settingsOpen by remember { mutableStateOf(false) }
+    var libraryDownloadsSignal by remember { mutableIntStateOf(0) }
     // Download screens opened from Settings should return there on back.
     var returnToSettingsFromDownloads by remember { mutableStateOf(false) }
 
@@ -193,25 +203,11 @@ fun MeoifyApp(
                     container.library.addRecent(tracks.getOrNull(index) ?: tracks.first())
                 }
             },
-            playFromSearch = { seed, fallback ->
-                // Start the song right away; the genre mix is appended as soon
-                // as YouTube Music returns it, so a slow lookup never delays
-                // playback and the next search result never plays by mistake.
+            playFromSearch = { seed, _ ->
+                // Start the song right away; PlayerConnection's dynamic queue
+                // appends related tracks automatically when enabled.
                 container.player.playTracks(listOf(seed), 0, "Search")
                 container.library.addRecent(seed)
-                if (container.settings.settings.value.dynamicQueue) {
-                    scope.launch {
-                        val mix = withTimeoutOrNull(7_000) {
-                            container.repository.radioQueue(seed)
-                        }.orEmpty()
-                        val next = mix.ifEmpty { fallback }
-                            .filterNot { it.id == seed.id }
-                            .distinctBy { it.id }
-                        if (next.isNotEmpty()) {
-                            container.player.addTracksToQueue(next, expectedTrackId = seed.id)
-                        }
-                    }
-                }
             },
             playShuffled = { tracks, source ->
                 if (tracks.isNotEmpty()) {
@@ -285,6 +281,13 @@ fun MeoifyApp(
                 returnToSettingsFromDownloads = false
                 detailStack.clear()
                 tab = Tab.Library
+            },
+            openLibraryDownloads = {
+                returnToSettingsFromDownloads = false
+                settingsOpen = false
+                detailStack.clear()
+                tab = Tab.Library
+                libraryDownloadsSignal++
             },
             openSettings = {
                 returnToSettingsFromDownloads = false
@@ -386,6 +389,43 @@ fun MeoifyApp(
                     }
                 } else {
                     container.library.savePlaylist(name, tracks)
+                    showTimedSnackbar("Saved to library")
+                }
+            },
+            toggleSavePlaylist = { page ->
+                val bare = page.id.removePrefix("VL")
+                if (container.repository.signedIn) {
+                    val currentYt = container.ytLibrary.state.value
+                    val wasSaved = currentYt.playlists.any { it.id.removePrefix("VL") == bare }
+                    scope.launch {
+                        val ok = container.ytLibrary.setPlaylistSaved(page, saved = !wasSaved)
+                        showTimedSnackbar(
+                            when {
+                                ok && !wasSaved -> "Saved to library"
+                                ok && wasSaved -> "Removed from library"
+                                else -> "Couldn't update library"
+                            },
+                        )
+                    }
+                } else {
+                    val existing = library.playlists.firstOrNull {
+                        it.sourceId == bare ||
+                            (it.sourceId == null && !it.creator.isNullOrBlank() && it.name.equals(page.title, ignoreCase = true))
+                    }
+                    if (existing != null) {
+                        container.library.deletePlaylist(existing.id)
+                        showTimedSnackbar("Removed from library")
+                    } else {
+                        container.library.savePlaylist(
+                            name = page.title,
+                            tracks = page.tracks,
+                            coverUrl = page.thumbnailUrl,
+                            isMix = page.kind == MediaKind.MIX,
+                            creator = extractPlaylistOwner(page.subtitle),
+                            sourceId = bare,
+                        )
+                        showTimedSnackbar("Saved to library")
+                    }
                 }
             },
             deletePlaylist = { id ->
@@ -513,6 +553,8 @@ fun MeoifyApp(
             newPlaylistName = newPlaylistName,
             onNewPlaylistNameChange = { newPlaylistName = it },
             settingsOpen = settingsOpen,
+            libraryDownloadsSignal = libraryDownloadsSignal,
+            onConsumedLibraryDownloadsSignal = { libraryDownloadsSignal = 0 },
             onSettingsOpenChange = { open ->
                 settingsOpen = open
                 if (!open) returnToSettingsFromDownloads = false

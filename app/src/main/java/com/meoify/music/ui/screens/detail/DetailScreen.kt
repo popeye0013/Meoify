@@ -34,9 +34,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
@@ -94,6 +95,7 @@ import com.meoify.music.data.model.DetailPage
 import com.meoify.music.data.model.MediaKind
 import com.meoify.music.data.model.PlaylistEdit
 import com.meoify.music.data.model.UiState
+import com.meoify.music.data.model.extractPlaylistOwner
 import com.meoify.music.playback.PlayerUiState
 import com.meoify.music.ui.components.ArtistCard
 import com.meoify.music.ui.components.MediaCard
@@ -155,11 +157,17 @@ fun DetailScreen(destination: Destination, onBack: () -> Unit) {
 
         is Destination.LocalPlaylist -> {
             val pl = library.playlists.firstOrNull { it.id == destination.id }
+            val count = pl?.tracks?.size ?: 0
+            val subtitle = listOfNotNull(
+                "Playlist",
+                pl?.creator?.takeIf { it.isNotBlank() },
+                "$count ${if (count == 1) "song" else "songs"}",
+            ).joinToString(" • ")
             DetailPage(
                 id = destination.id,
                 kind = MediaKind.PLAYLIST,
                 title = pl?.name ?: "Playlist",
-                subtitle = "${pl?.tracks?.size ?: 0} songs",
+                subtitle = subtitle,
                 thumbnailUrl = pl?.artworkUrl,
                 tracks = pl?.tracks ?: emptyList(),
                 owned = true,
@@ -327,6 +335,33 @@ private fun DetailContent(
         }
     }
     val canDelete = canEdit
+    val ytPlaylists = com.meoify.music.ui.navigation.LocalYtPlaylists.current
+    val currentLibrary = LocalLibrary.current
+    val isSignedIn = com.meoify.music.ui.navigation.LocalSignedIn.current
+    var locallyToggledSaved by remember(page.id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(ytPlaylists, currentLibrary.playlists) {
+        locallyToggledSaved = null
+    }
+    val isSaved = locallyToggledSaved ?: remember(
+        page.id,
+        page.title,
+        page.owned,
+        isSignedIn,
+        ytPlaylists,
+        currentLibrary.playlists,
+    ) {
+        val bareId = page.id.removePrefix("VL")
+        if (page.owned) {
+            false
+        } else if (isSignedIn) {
+            ytPlaylists.any { it.id.removePrefix("VL") == bareId }
+        } else {
+            currentLibrary.playlists.any {
+                it.sourceId == bareId ||
+                    (it.sourceId == null && !it.creator.isNullOrBlank() && it.name.equals(page.title, ignoreCase = true))
+            }
+        }
+    }
     val canSave = page.tracks.isNotEmpty() &&
         localPlaylistId == null &&
         !isLikedPage &&
@@ -386,7 +421,9 @@ private fun DetailContent(
                 accent = headerAccent,
                 scrollOffset = headerScroll,
                 isPlayingPage = isPlayingPage,
+                shuffleActive = playerState.shuffle,
                 canSave = canSave,
+                isSaved = isSaved,
                 onBack = onBack,
                 onPlay = {
                     if (isCurrentPage) {
@@ -395,8 +432,18 @@ private fun DetailContent(
                         actions.playTracks(displayedTracks, 0, page.title)
                     }
                 },
-                onShuffle = { actions.playShuffled(page.tracks, page.title) },
-                onSave = { showSave = true },
+                onShuffle = {
+                    if (isCurrentPage) {
+                        actions.toggleShuffle()
+                    } else if (displayedTracks.isNotEmpty()) {
+                        if (!playerState.shuffle) actions.toggleShuffle()
+                        actions.playShuffled(displayedTracks, page.title)
+                    }
+                },
+                onSave = {
+                    locallyToggledSaved = !isSaved
+                    actions.toggleSavePlaylist(page)
+                },
                 onMenu = { showMenu = true },
                 onHeightChange = { headerHeightPx = it.height.toFloat() },
             )
@@ -802,7 +849,7 @@ private fun DetailContent(
             },
             onSave = {
                 showMenu = false
-                showSave = true
+                actions.savePlaylist(page.title, page.tracks)
             },
             onDelete = {
                 showMenu = false
@@ -899,7 +946,9 @@ private fun DetailHeader(
     accent: Color,
     scrollOffset: Float,
     isPlayingPage: Boolean,
+    shuffleActive: Boolean,
     canSave: Boolean,
+    isSaved: Boolean,
     onBack: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -1148,6 +1197,11 @@ private fun DetailHeader(
             )
         }
         val metaPills = buildList {
+            if (page.kind == MediaKind.PLAYLIST) {
+                extractPlaylistOwner(page.subtitle)?.let { owner ->
+                    add(Icons.Filled.Person to owner)
+                }
+            }
             if (page.tracks.isNotEmpty()) {
                 add(
                     Icons.Filled.LibraryMusic to
@@ -1223,13 +1277,14 @@ private fun DetailHeader(
                 icon = Icons.Filled.Shuffle,
                 description = "Shuffle",
                 enabled = page.tracks.isNotEmpty(),
+                active = shuffleActive,
                 shape = connectedHorizontalItemShape(1, actionCount, outer = 24.dp, inner = 6.dp),
             )
             if (canSave) {
                 HeaderAction(
                     onClick = onSave,
-                    icon = Icons.Filled.LibraryAdd,
-                    description = "Save to library",
+                    icon = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    description = if (isSaved) "Saved to library" else "Save to library",
                     shape = connectedHorizontalItemShape(2, actionCount, outer = 24.dp, inner = 6.dp),
                 )
             }
@@ -1243,14 +1298,23 @@ private fun HeaderAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     enabled: Boolean = true,
+    active: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
 ) {
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = if (active) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        },
+        contentColor = if (active) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         modifier = Modifier.size(58.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {

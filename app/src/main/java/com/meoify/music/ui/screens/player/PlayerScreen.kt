@@ -444,28 +444,27 @@ fun PlayerScreen(
                 )
             }
 
-            Crossfade(targetState = showLyrics, label = "playerMode") { inLyrics ->
-                if (inLyrics) {
-                    LyricsView(
-                        lyrics = lyrics,
-                        loading = lyricsLoading,
-                        positionMs = state.positionMs,
-                        durationMs = state.durationMs,
-                        isPlaying = state.isPlaying,
-                        trackTitle = track?.title.orEmpty(),
-                        trackArtist = track?.artist.orEmpty(),
-                        artworkUrl = cover,
-                        accent = accent,
-                        blurBackground = blurLyricsScreen,
-                        onBack = { showLyrics = false },
-                        onSeek = actions.seekTo,
-                        onTogglePlay = actions.togglePlayPause,
-                        onNext = actions.skipNext,
-                        onPrevious = actions.skipPrevious,
-                        onFeedback = actions.showSnackbar,
-                    )
-                } else {
-                    PlayerMainContent(
+            if (showLyrics) {
+                LyricsView(
+                    lyrics = lyrics,
+                    loading = lyricsLoading,
+                    positionMs = state.positionMs,
+                    durationMs = state.durationMs,
+                    isPlaying = state.isPlaying,
+                    trackTitle = track?.title.orEmpty(),
+                    trackArtist = track?.artist.orEmpty(),
+                    artworkUrl = cover,
+                    accent = accent,
+                    blurBackground = blurLyricsScreen,
+                    onBack = { showLyrics = false },
+                    onSeek = actions.seekTo,
+                    onTogglePlay = actions.togglePlayPause,
+                    onNext = actions.skipNext,
+                    onPrevious = actions.skipPrevious,
+                    onFeedback = actions.showSnackbar,
+                )
+            } else {
+                PlayerMainContent(
                         state = state,
                         track = track,
                         lyrics = lyrics,
@@ -566,7 +565,6 @@ fun PlayerScreen(
                             )
                         },
                     )
-                }
             }
         }
     }

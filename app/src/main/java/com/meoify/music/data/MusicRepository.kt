@@ -342,8 +342,94 @@ class MusicRepository(
         title: String,
         subtitle: String? = null,
     ): DetailPage = coroutineScope {
+        if (browseId == "FEmusic_community") {
+            val communityDeferred = async {
+                runCatching { search("community playlists", SearchFilter.PLAYLISTS) }
+                    .getOrNull()?.playlists.orEmpty().take(20)
+            }
+            val curatedDeferred = async {
+                runCatching { search("top playlists", SearchFilter.PLAYLISTS) }
+                    .getOrNull()?.playlists.orEmpty().take(20)
+            }
+            val chillDeferred = async {
+                runCatching { search("chill mix playlists", SearchFilter.PLAYLISTS) }
+                    .getOrNull()?.playlists.orEmpty().take(20)
+            }
+            val hitsDeferred = async {
+                runCatching { search("viral hits playlists", SearchFilter.PLAYLISTS) }
+                    .getOrNull()?.playlists.orEmpty().take(20)
+            }
+            val communityPlaylists = communityDeferred.await()
+            val seen = communityPlaylists.map { it.id }.toMutableSet()
+            val curatedPlaylists = curatedDeferred.await().filter { seen.add(it.id) }
+            val chillPlaylists = chillDeferred.await().filter { seen.add(it.id) }
+            val hitsPlaylists = hitsDeferred.await().filter { seen.add(it.id) }
+            val sections = buildList {
+                if (communityPlaylists.isNotEmpty()) {
+                    add(DetailSection("Community playlists", items = communityPlaylists))
+                }
+                if (curatedPlaylists.isNotEmpty()) {
+                    add(DetailSection("Popular playlists", items = curatedPlaylists))
+                }
+                if (hitsPlaylists.isNotEmpty()) {
+                    add(DetailSection("Trending playlists", items = hitsPlaylists))
+                }
+                if (chillPlaylists.isNotEmpty()) {
+                    add(DetailSection("Mood & vibe playlists", items = chillPlaylists))
+                }
+            }
+            return@coroutineScope DetailPage(
+                id = browseId,
+                kind = MediaKind.BROWSE,
+                title = title,
+                subtitle = subtitle ?: "Community playlists",
+                thumbnailUrl = communityPlaylists.firstOrNull()?.thumbnailUrl
+                    ?: curatedPlaylists.firstOrNull()?.thumbnailUrl,
+                tracks = emptyList(),
+                sections = sections,
+            )
+        }
+
         if (browseId.startsWith("mood:")) {
             val moodName = browseId.removePrefix("mood:").ifBlank { title }
+            if (moodName.equals("Pop", ignoreCase = true)) {
+                val popDeferred = async {
+                    runCatching { search("pop playlists", SearchFilter.PLAYLISTS) }
+                        .getOrNull()?.playlists.orEmpty().take(20)
+                }
+                val popHitsDeferred = async {
+                    runCatching { search("pop hits playlists", SearchFilter.PLAYLISTS) }
+                        .getOrNull()?.playlists.orEmpty().take(20)
+                }
+                val topPopDeferred = async {
+                    runCatching { search("top pop playlists", SearchFilter.PLAYLISTS) }
+                        .getOrNull()?.playlists.orEmpty().take(20)
+                }
+                val popMixDeferred = async {
+                    runCatching { search("pop mix playlists", SearchFilter.PLAYLISTS) }
+                        .getOrNull()?.playlists.orEmpty().take(20)
+                }
+                val pop = popDeferred.await()
+                val seen = pop.map { it.id }.toMutableSet()
+                val popHits = popHitsDeferred.await().filter { seen.add(it.id) }
+                val topPop = topPopDeferred.await().filter { seen.add(it.id) }
+                val popMix = popMixDeferred.await().filter { seen.add(it.id) }
+                val sections = buildList {
+                    if (pop.isNotEmpty()) add(DetailSection("Pop playlists", items = pop))
+                    if (popHits.isNotEmpty()) add(DetailSection("Pop hits", items = popHits))
+                    if (topPop.isNotEmpty()) add(DetailSection("Top pop", items = topPop))
+                    if (popMix.isNotEmpty()) add(DetailSection("Pop mixes", items = popMix))
+                }
+                return@coroutineScope DetailPage(
+                    id = browseId,
+                    kind = MediaKind.BROWSE,
+                    title = title,
+                    subtitle = subtitle ?: "Pop playlists",
+                    thumbnailUrl = pop.firstOrNull()?.thumbnailUrl ?: popHits.firstOrNull()?.thumbnailUrl,
+                    tracks = emptyList(),
+                    sections = sections,
+                )
+            }
             // First try matching a real YouTube Music Moods & Genres category.
             val moodRoot = runCatching { innerTube.browse("FEmusic_moods_and_genres") }.getOrNull()
             val matchedCategory = moodRoot
@@ -428,16 +514,6 @@ class MusicRepository(
             }
         }
 
-        // If Podcasts endpoint returns empty on this account/region, populate with podcast shows & episodes.
-        if (browseId == "FEmusic_podcasts" && tracks.isEmpty() && sections.isEmpty()) {
-            val podPlaylists = runCatching { search("popular podcasts", SearchFilter.PLAYLISTS) }
-                .getOrNull()?.playlists.orEmpty().take(15)
-            val podTracks = runCatching { search("podcast episode", SearchFilter.SONGS) }
-                .getOrNull()?.tracks.orEmpty().take(15)
-            if (podPlaylists.isNotEmpty()) sections += DetailSection("Popular podcasts", items = podPlaylists)
-            tracks = podTracks
-        }
-
         val thumb = tracks.firstOrNull()?.thumbnailUrl
             ?: sections.firstNotNullOfOrNull { s -> s.items.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl }
 
@@ -452,16 +528,84 @@ class MusicRepository(
         )
     }
 
-    suspend fun search(query: String, filter: SearchFilter): SearchResults {
+    suspend fun search(query: String, filter: SearchFilter = SearchFilter.ALL): SearchResults = coroutineScope {
         val key = query.trim() to filter
         val now = System.currentTimeMillis()
-        searchCache[key]?.takeIf { now - it.second < SEARCH_TTL_MS }?.let { return it.first }
+        searchCache[key]?.takeIf { now - it.second < SEARCH_TTL_MS }?.let { return@coroutineScope it.first }
+
+        if (filter == SearchFilter.ALL) {
+            val songsDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_SONGS), SearchFilter.SONGS)
+                }.getOrNull()
+            }
+            val albumsDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_ALBUMS), SearchFilter.ALBUMS)
+                }.getOrNull()
+            }
+            val artistsDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_ARTISTS), SearchFilter.ARTISTS)
+                }.getOrNull()
+            }
+            val playlistsDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_PLAYLISTS), SearchFilter.PLAYLISTS)
+                }.getOrNull()
+            }
+            val communityDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(
+                        innerTube.search(query, FILTER_COMMUNITY_PLAYLISTS),
+                        SearchFilter.COMMUNITY_PLAYLISTS,
+                    )
+                }.getOrNull()
+            }
+            val featuredDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(
+                        innerTube.search(query, FILTER_FEATURED_PLAYLISTS),
+                        SearchFilter.FEATURED_PLAYLISTS,
+                    )
+                }.getOrNull()
+            }
+            val profilesDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_PROFILES), SearchFilter.PROFILES)
+                }.getOrNull()
+            }
+            val songsRes = songsDef.await()
+            val albumsRes = albumsDef.await()
+            val artistsRes = artistsDef.await()
+            val playlistsRes = playlistsDef.await()
+            val communityRes = communityDef.await()
+            val featuredRes = featuredDef.await()
+            val profilesRes = profilesDef.await()
+            val combined = SearchResults(
+                query = query,
+                tracks = songsRes?.tracks.orEmpty().distinctBy { it.id },
+                albums = albumsRes?.albums.orEmpty().distinctBy { it.id },
+                artists = artistsRes?.artists.orEmpty().distinctBy { it.id },
+                playlists = playlistsRes?.playlists.orEmpty().distinctBy { it.id },
+                communityPlaylists = communityRes?.playlists.orEmpty().distinctBy { it.id },
+                featuredPlaylists = featuredRes?.playlists.orEmpty().distinctBy { it.id },
+                profiles = profilesRes?.artists.orEmpty().distinctBy { it.id },
+            )
+            if (searchCache.size >= 120) searchCache.clear()
+            searchCache[key] = combined to System.currentTimeMillis()
+            return@coroutineScope combined
+        }
 
         val params = when (filter) {
+            SearchFilter.ALL -> null
             SearchFilter.SONGS -> FILTER_SONGS
             SearchFilter.ALBUMS -> FILTER_ALBUMS
             SearchFilter.ARTISTS -> FILTER_ARTISTS
             SearchFilter.PLAYLISTS -> FILTER_PLAYLISTS
+            SearchFilter.COMMUNITY_PLAYLISTS -> FILTER_COMMUNITY_PLAYLISTS
+            SearchFilter.FEATURED_PLAYLISTS -> FILTER_FEATURED_PLAYLISTS
+            SearchFilter.PROFILES -> FILTER_PROFILES
         }
         val root = innerTube.search(query, params)
         val parsed = YTMusicParser.parseSearch(root, filter)
@@ -474,7 +618,7 @@ class MusicRepository(
         )
         if (searchCache.size >= 120) searchCache.clear()
         searchCache[key] = results to System.currentTimeMillis()
-        return results
+        results
     }
 
     suspend fun suggestions(query: String): List<String> {
@@ -496,6 +640,13 @@ class MusicRepository(
         if (pageCache.size >= 40) pageCache.clear()
         pageCache[key] = page to System.currentTimeMillis()
         return page
+    }
+
+    fun invalidatePlaylistCache(playlistId: String) {
+        val bare = playlistId.removePrefix("VL")
+        pageCache.remove("playlist" to playlistId)
+        pageCache.remove("playlist" to bare)
+        pageCache.remove("playlist" to "VL$bare")
     }
 
     suspend fun album(albumId: String): DetailPage = cachedPage("album", albumId) {
@@ -738,50 +889,88 @@ class MusicRepository(
         val title = song.title.trim()
         if (title.isBlank()) return null
         val artist = song.artist.trim()
-        val query = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
-        var results: List<Track> = emptyList()
-        for (attempt in 1..3) {
-            val res = runCatching { search(query, SearchFilter.SONGS).tracks }.getOrNull()
-            if (res != null) {
-                results = res
-                break
+        val cleanTitle = cleanTrackTitleForSearch(title)
+        val primaryArtist = primaryArtistForSearch(artist)
+
+        // TuneMyMusic-style multi-pass search:
+        // 1. Exact "Title Artist" in Songs
+        // 2. Cleaned "Title PrimaryArtist" in Songs (strips feat., remastered, radio edit)
+        // 3. Cleaned "Title PrimaryArtist" in All (catches covers, remixes, videos, OSTs)
+        // 4. Cleaned "Title" in All
+        val passes = buildList<Pair<String, Boolean>> {
+            val exactQuery = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
+            add(exactQuery to true)
+            val cleanQuery = listOf(cleanTitle, primaryArtist).filter { it.isNotBlank() }.joinToString(" ")
+            if (cleanQuery.isNotBlank() && !cleanQuery.equals(exactQuery, ignoreCase = true)) {
+                add(cleanQuery to true)
             }
-            if (attempt < 3) delay(350L * attempt)
+            if (cleanQuery.isNotBlank()) {
+                add(cleanQuery to false)
+            }
+            if (cleanTitle.isNotBlank() && primaryArtist.isNotBlank()) {
+                add(cleanTitle to false)
+            }
         }
-        if (results.isEmpty() && artist.isNotBlank()) {
-            results = runCatching { search(title, SearchFilter.SONGS).tracks }.getOrDefault(emptyList())
-        }
-        if (results.isEmpty()) return null
 
-        val probe = Track(
-            id = "",
-            title = title,
-            artist = artist,
-            durationMs = song.durationMs,
-        )
-        val candidates = results.map { result ->
-            result to ArtworkCandidate(
-                title = result.title,
-                artist = result.artist,
-                album = result.album,
-                durationMs = result.durationMs,
-                artworkUrl = result.thumbnailUrl.orEmpty(),
+        val collected = mutableListOf<Track>()
+        for ((query, songsOnly) in passes) {
+            var res: List<Track>? = null
+            for (attempt in 1..2) {
+                res = runCatching {
+                    if (songsOnly) {
+                        search(query, SearchFilter.SONGS).tracks
+                    } else {
+                        YTMusicParser.parseTracks(innerTube.search(query, null))
+                    }
+                }.getOrNull()
+                if (res != null) break
+                delay(250L * attempt)
+            }
+            val found = res.orEmpty()
+            if (found.isEmpty()) continue
+            collected += found
+
+            val probe = Track(
+                id = "",
+                title = cleanTitle.ifBlank { title },
+                artist = primaryArtist.ifBlank { artist },
+                durationMs = song.durationMs,
             )
-        }
-        MusicArtworkMatch.best(probe, candidates.map { it.second })?.let { best ->
-            return candidates.first { it.second === best }.first
+            val candidates = found.map { result ->
+                result to ArtworkCandidate(
+                    title = result.title,
+                    artist = result.artist,
+                    album = result.album,
+                    durationMs = result.durationMs,
+                    artworkUrl = result.thumbnailUrl.orEmpty(),
+                )
+            }
+            MusicArtworkMatch.best(probe, candidates.map { it.second })?.let { best ->
+                return candidates.first { it.second === best }.first
+            }
+            val scored = candidates
+                .map { it.first to MusicArtworkMatch.score(probe, it.second) }
+                .maxByOrNull { it.second }
+            if (scored != null && scored.second >= 25) {
+                return scored.first
+            }
         }
 
-        // A looser fallback keeps a radio edit or a slightly different title
-        // when the strict artwork matcher decides it is not the same recording,
-        // and ultimately falls back to the top search result so no song is dropped.
-        return candidates
-            .map { it.first to MusicArtworkMatch.score(probe, it.second) }
-            .filter { it.second >= 30 }
-            .maxByOrNull { it.second }
-            ?.first
-            ?: results.firstOrNull()
+        return collected.firstOrNull()
     }
+
+    private fun cleanTrackTitleForSearch(raw: String): String = raw
+        .replace(Regex("""\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s*[\(\[]\s*(?:remaster(?:ed)?|radio edit|explicit|clean|album version|single version|bonus track|live|deluxe)[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+-\s+(?:remaster(?:ed)?|radio edit|single version|bonus track).*$""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
+    private fun primaryArtistForSearch(raw: String): String = raw
+        .split(Regex("""\s*(?:,|&|\bfeat\.?\b|\bft\.?\b|\bwith\b)\s*""", RegexOption.IGNORE_CASE))
+        .firstOrNull { it.isNotBlank() }
+        ?.trim()
+        .orEmpty()
 
     /** Reads a playlist id from a YouTube link, or accepts a bare id. */
     internal fun youtubePlaylistId(raw: String): String? = playlistIdFromLink(raw)
@@ -812,7 +1001,7 @@ class MusicRepository(
             token = nextToken
             rounds++
         }
-        return tracks.distinctBy { it.id }
+        return tracks.distinctBy { it.setVideoId ?: it.id }
     }
 
     /** High-resolution square cover art for an album, or null when unavailable. */
@@ -959,11 +1148,6 @@ class MusicRepository(
             "FEmusic_library_landing",
         ),
         parse = YTMusicParser::parseLibraryArtists,
-    )
-
-    suspend fun libraryPodcasts(): List<MediaCard> = browseLibrarySection(
-        sources = listOf("FEmusic_library_non_music_audio_list", "FEmusic_liked_podcasts"),
-        parse = YTMusicParser::parseLibraryPodcasts,
     )
 
     private suspend fun browseLibrarySection(
@@ -1134,32 +1318,27 @@ class MusicRepository(
      * when the request failed so callers can avoid overwriting a good mirror
      * with an empty list.
      */
-    suspend fun likedSongs(limit: Int = 2000): List<Track>? {
+    suspend fun likedSongs(limit: Int = 10_000): List<Track>? {
         if (!cookiesPresent) return null
         return runCatching {
             val root = innerTube.browse("VLLM")
-            val tracks = YTMusicParser.parseTracks(root).toMutableList()
-            var token = YTMusicParser.nextContinuation(root)
-            var rounds = 0
-            while (token != null && tracks.size < limit && rounds < 40) {
-                var next: JsonObject? = null
-                for (attempt in 1..3) {
-                    next = runCatching { innerTube.browseContinuation(token) }.getOrNull()
-                    if (next != null) break
-                    if (attempt < 3) delay(400L * attempt)
-                }
-                if (next == null) break
-                val more = YTMusicParser.parseTracks(next)
-                if (more.isNotEmpty()) {
-                    tracks += more
-                }
-                val nextToken = YTMusicParser.nextContinuation(next)
-                if (nextToken.isNullOrBlank() || nextToken == token) break
-                token = nextToken
-                rounds++
-            }
-            tracks.distinctBy { it.id }.take(limit)
+            withContinuations(root, YTMusicParser.parseTracks(root), max = limit)
+                .take(limit)
         }.getOrNull()
+    }
+
+    /**
+     * All songs saved in the signed-in person's YouTube Music library
+     * (`FEmusic_liked_videos`, falling back to `VLLM`).
+     */
+    suspend fun librarySongs(limit: Int = 10_000): List<Track>? {
+        if (!cookiesPresent) return null
+        val fromLibrary = runCatching {
+            val root = innerTube.browse("FEmusic_liked_videos")
+            withContinuations(root, YTMusicParser.parseTracks(root), max = limit)
+                .take(limit)
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+        return fromLibrary ?: likedSongs(limit)
     }
 
     suspend fun setSongLiked(videoId: String, liked: Boolean): Boolean {
@@ -1167,12 +1346,18 @@ class MusicRepository(
         return runCatching { innerTube.rateSong(videoId, liked) }.getOrDefault(false)
     }
 
+    suspend fun setPlaylistSaved(playlistId: String, saved: Boolean): Boolean {
+        if (!cookiesPresent) return false
+        return runCatching { innerTube.ratePlaylist(playlistId, saved) }.getOrDefault(false)
+    }
+
     suspend fun createPlaylist(
         title: String,
         videoIds: List<String> = emptyList(),
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): String? {
         if (!cookiesPresent) return null
-        return runCatching { innerTube.createPlaylist(title, videoIds) }.getOrNull()
+        return runCatching { innerTube.createPlaylist(title, videoIds, onProgress) }.getOrNull()
     }
 
     suspend fun deletePlaylist(playlistId: String): Boolean {
@@ -1431,6 +1616,9 @@ class MusicRepository(
         const val FILTER_ALBUMS = "EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D"
         const val FILTER_ARTISTS = "EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"
         const val FILTER_PLAYLISTS = "EgWKAQIoAWoKEAkQChAFEAMQBA%3D%3D"
+        const val FILTER_COMMUNITY_PLAYLISTS = "EgeKAQQoAEABagoQCRADEAQQBRAK"
+        const val FILTER_FEATURED_PLAYLISTS = "EgeKAQQoADgBagoQCRADEAUQChAE"
+        const val FILTER_PROFILES = "EgWKAQJYAWoKEAkQChAFEAMQBA%3D%3D"
     }
 }
 

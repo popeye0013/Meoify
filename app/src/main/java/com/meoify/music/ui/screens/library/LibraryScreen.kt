@@ -52,7 +52,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Podcasts
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -100,6 +100,7 @@ import com.meoify.music.data.model.LocalPlaylist
 import com.meoify.music.data.model.MediaCard as MediaCardModel
 import com.meoify.music.data.model.MediaKind
 import com.meoify.music.data.model.Track
+import com.meoify.music.data.model.extractPlaylistOwner
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.MediaCard
 import com.meoify.music.ui.components.PlaylistListCard
@@ -125,6 +126,8 @@ import com.meoify.music.ui.theme.ArtworkColorCache
 fun LibraryScreen(
     onShowCreatePlaylist: (Boolean) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    selectDownloadsSignal: Int = 0,
+    onConsumedDownloadsSignal: () -> Unit = {},
 ) {
     val library = LocalLibrary.current
     val downloads by LocalDownloads.current.collectAsStateWithLifecycle()
@@ -211,9 +214,14 @@ fun LibraryScreen(
             .map { it.id }
         trackedIds + localDownloadedIds
     }
-    val filteredLiked = remember(library.liked, query, sortMode) {
-        val matching = if (query.isBlank()) library.liked
-        else library.liked.filter {
+    val filteredLiked = remember(signedIn, ytLibraryState.songs, library.liked, query, sortMode) {
+        val source = if (signedIn && ytLibraryState.songs.isNotEmpty()) {
+            (ytLibraryState.songs + library.liked).distinctBy { it.id }
+        } else {
+            library.liked
+        }
+        val matching = if (query.isBlank()) source
+        else source.filter {
             it.title.contains(query, ignoreCase = true) ||
                 it.artist.contains(query, ignoreCase = true)
         }
@@ -276,14 +284,6 @@ fun LibraryScreen(
         }
         sortCards(queried, sortMode)
     }
-    val filteredPodcasts = remember(signedIn, ytLibraryState.podcasts, query, sortMode) {
-        val base = if (signedIn) ytLibraryState.podcasts else emptyList()
-        val queried = if (query.isBlank()) base else base.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                (it.subtitle?.contains(query, ignoreCase = true) == true)
-        }
-        sortCards(queried, sortMode)
-    }
     val filteredDownloads = remember(downloads, query, sortMode) {
         val matching = downloads.filter { entry ->
             query.isBlank() ||
@@ -327,11 +327,46 @@ fun LibraryScreen(
         sortTracks(matching, sortMode)
     }
 
-    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.Playlists.name) }
-    val rawFilter = LibraryFilter.valueOf(filterName)
+    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.All.name) }
+    var switchedFromOffline by rememberSaveable { mutableStateOf(false) }
+    var deviceOnline by remember { mutableStateOf(true) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        fun checkOnline(): Boolean {
+            val net = cm?.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        deviceOnline = checkOnline()
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                deviceOnline = true
+            }
+
+            override fun onLost(network: android.net.Network) {
+                deviceOnline = checkOnline()
+            }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+    }
+    LaunchedEffect(selectDownloadsSignal) {
+        if (selectDownloadsSignal > 0) {
+            filterName = LibraryFilter.Downloads.name
+            switchedFromOffline = true
+            onConsumedDownloadsSignal()
+        }
+    }
+    LaunchedEffect(settings.offlineMode, deviceOnline) {
+        if (switchedFromOffline && !settings.offlineMode && deviceOnline) {
+            filterName = LibraryFilter.All.name
+            switchedFromOffline = false
+        }
+    }
+    val rawFilter = runCatching { LibraryFilter.valueOf(filterName) }.getOrDefault(LibraryFilter.All)
     val filter = when {
         settings.offlineMode -> LibraryFilter.Downloads
-        rawFilter == LibraryFilter.DeviceFiles && !downloadPrefs.showDeviceFiles -> LibraryFilter.Playlists
+        rawFilter == LibraryFilter.DeviceFiles && !downloadPrefs.showDeviceFiles -> LibraryFilter.All
         else -> rawFilter
     }
     // The layout lives in settings so it survives opening a playlist and
@@ -481,11 +516,11 @@ fun LibraryScreen(
                     itemsIndexed(visibleFilters, key = { _, it -> it.name }) { idx, f ->
                         com.meoify.music.ui.components.PillChip(
                             label = when (f) {
+                                LibraryFilter.All -> "All"
                                 LibraryFilter.Playlists -> "Playlists"
-                                LibraryFilter.Songs -> "Songs"
+                                LibraryFilter.Songs -> "Tracks"
                                 LibraryFilter.Albums -> "Albums"
                                 LibraryFilter.Artists -> "Artists"
-                                LibraryFilter.Podcasts -> "Podcasts"
                                 LibraryFilter.DeviceFiles -> "Device files"
                                 LibraryFilter.Downloads -> "Downloads"
                             },
@@ -496,7 +531,10 @@ fun LibraryScreen(
                                 outer = 20.dp,
                                 inner = 6.dp,
                             ),
-                            onClick = { filterName = f.name },
+                            onClick = {
+                                filterName = f.name
+                                switchedFromOffline = false
+                            },
                         )
                     }
                 }
@@ -599,6 +637,74 @@ fun LibraryScreen(
         }
 
         when (filter) {
+            LibraryFilter.All -> {
+                val allPlaylists = if (signedIn) {
+                    filteredPlaylists
+                } else {
+                    sortedLocalPlaylists.map { it.toCard(defaultOwnerName) }
+                }
+                val combinedCards = sortCards(allPlaylists + filteredAlbums, sortMode)
+
+                if (signedIn && combinedCards.isEmpty() && ytLoading) {
+                    items(3) { YtPlaylistSkeleton() }
+                } else if (combinedCards.isEmpty()) {
+                    item {
+                        EmptyLibrary(
+                            title = if (query.isBlank()) "Your library is empty" else "Nothing matches “$query”",
+                            message = if (query.isBlank()) {
+                                "Playlists and albums you save appear here."
+                            } else {
+                                "Try a different name."
+                            },
+                            action = if (query.isBlank()) "New playlist" else null,
+                            onAction = { if (query.isBlank()) onShowCreatePlaylist(true) },
+                        )
+                    }
+                } else if (gridView) {
+                    val rows = combinedCards.chunked(2)
+                    itemsIndexed(
+                        items = rows,
+                        key = { _, row -> "all_grid_" + row.joinToString("|") { "${it.kind}_${it.id}" } },
+                    ) { rowIdx, row ->
+                        PlaylistGridRow(
+                            row = row,
+                            rowIdx = rowIdx,
+                            totalRows = rows.size,
+                            selectedIds = emptySet(),
+                            downloadedIds = downloadedPlaylistIds,
+                            onOpen = { card ->
+                                when {
+                                    card.kind == MediaKind.ALBUM -> actions.openAlbum(card.id)
+                                    signedIn -> actions.openPlaylist(card.id)
+                                    else -> actions.openLocalPlaylist(card.id)
+                                }
+                            },
+                            onLongPress = null,
+                        )
+                    }
+                } else {
+                    itemsIndexed(
+                        items = combinedCards,
+                        key = { _, it -> "all_list_${it.kind}_${it.id}" },
+                    ) { idx, card ->
+                        PlaylistListCard(
+                            card = card,
+                            selected = false,
+                            downloaded = card.id in downloadedPlaylistIds,
+                            shape = connectedVerticalItemShape(idx, combinedCards.size, outer = 18.dp, inner = 6.dp),
+                            onClick = {
+                                when {
+                                    card.kind == MediaKind.ALBUM -> actions.openAlbum(card.id)
+                                    signedIn -> actions.openPlaylist(card.id)
+                                    else -> actions.openLocalPlaylist(card.id)
+                                }
+                            },
+                            onLongClick = null,
+                        )
+                    }
+                }
+            }
+
             LibraryFilter.Playlists -> {
                 if (!signedIn) {
                     item {
@@ -825,51 +931,6 @@ fun LibraryScreen(
                             downloaded = false,
                             shape = connectedVerticalItemShape(idx, filteredArtists.size, outer = 18.dp, inner = 6.dp),
                             onClick = { actions.openArtist(card.id) },
-                            onLongClick = null,
-                        )
-                    }
-                }
-            }
-
-            LibraryFilter.Podcasts -> {
-                if (signedIn && filteredPodcasts.isEmpty() && ytLoading) {
-                    items(3) { YtPlaylistSkeleton() }
-                } else if (filteredPodcasts.isEmpty()) {
-                    item {
-                        EmptyLibrary(
-                            title = if (query.isBlank()) "No podcasts yet" else "No podcasts match “$query”",
-                            message = if (!signedIn) {
-                                "Sign in to YouTube Music to see your saved podcasts."
-                            } else if (query.isBlank()) {
-                                "Podcasts you save on YouTube Music appear here."
-                            } else {
-                                "Try a different name."
-                            },
-                            action = null,
-                            onAction = {},
-                        )
-                    }
-                } else if (gridView) {
-                    val podcastRows = filteredPodcasts.chunked(2)
-                    itemsIndexed(podcastRows, key = { _, row -> "podcast_" + row.joinToString("|") { it.id } }) { rowIdx, row ->
-                        PlaylistGridRow(
-                            row = row,
-                            rowIdx = rowIdx,
-                            totalRows = podcastRows.size,
-                            selectedIds = emptySet(),
-                            downloadedIds = emptySet(),
-                            onOpen = { card -> actions.openPlaylist(card.id) },
-                            onLongPress = null,
-                        )
-                    }
-                } else {
-                    itemsIndexed(filteredPodcasts, key = { _, it -> "podcast_${it.id}" }) { idx, card ->
-                        PlaylistListCard(
-                            card = card,
-                            selected = false,
-                            downloaded = false,
-                            shape = connectedVerticalItemShape(idx, filteredPodcasts.size, outer = 18.dp, inner = 6.dp),
-                            onClick = { actions.openPlaylist(card.id) },
                             onLongClick = null,
                         )
                     }
@@ -1466,9 +1527,19 @@ fun LibraryScreen(
         }
     }
 
+    val importProgress by com.meoify.music.data.PlaylistImportService.progress.collectAsStateWithLifecycle()
+    var startedBackgroundImport by remember { mutableStateOf(false) }
+    LaunchedEffect(importProgress, showImportDialog) {
+        if (startedBackgroundImport && importProgress == null) {
+            startedBackgroundImport = false
+            showImportDialog = false
+        }
+    }
+
     if (showImportDialog) {
         var analysis by remember { mutableStateOf<com.meoify.music.data.MusicRepository.PlaylistAnalysis?>(null) }
         var analyzingPlaylist by remember { mutableStateOf(false) }
+        val activeImport = importProgress
         val filePicker = rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument(),
         ) { uri ->
@@ -1498,12 +1569,36 @@ fun LibraryScreen(
 
         AlertDialog(
             onDismissRequest = {
-                if (!importingPlaylist && !analyzingPlaylist) showImportDialog = false
+                if (!analyzingPlaylist) showImportDialog = false
             },
             icon = { Icon(selectedImportSource.icon, contentDescription = null) },
             title = { Text("Import from ${selectedImportSource.title}") },
             text = {
                 Column {
+                    if (activeImport != null) {
+                        Text(
+                            text = activeImport.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (activeImport.total > 0) {
+                            LinearProgressIndicator(
+                                progress = { (activeImport.done.toFloat() / activeImport.total).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = activeImport.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
                     Text(
                         if (selectedImportSource == ImportSource.FILE_OR_TEXT) {
                             "Choose a CSV, TSV, M3U, M3U8, or JSON file, or paste your playlist text below."
@@ -1734,11 +1829,16 @@ fun LibraryScreen(
                             }
                         }
                     }
+                    }
                 }
             },
             confirmButton = {
                 val currentAnalysis = analysis
-                if (currentAnalysis == null) {
+                if (activeImport != null) {
+                    TextButton(
+                        onClick = { showImportDialog = false },
+                    ) { Text("Hide") }
+                } else if (currentAnalysis == null) {
                     TextButton(
                         onClick = {
                             val raw = importUrlDraft.trim()
@@ -1779,70 +1879,28 @@ fun LibraryScreen(
                                 )
                             }
                         },
-                        enabled = !analyzingPlaylist && !importingPlaylist,
+                        enabled = !analyzingPlaylist,
                     ) { Text(if (analyzingPlaylist) "Analyzing…" else "Analyze") }
                 } else {
                     TextButton(
                         onClick = {
-                            importingPlaylist = true
-                            importStatus = if (currentAnalysis.isSpotify || currentAnalysis.externalTracks.isNotEmpty()) {
-                                "Matching songs… 0 of ${currentAnalysis.trackCount}"
-                            } else {
-                                "Saving playlist…"
-                            }
-                            scope.launch {
-                                val result = runCatching {
-                                    app.container.repository.completePlaylistImport(currentAnalysis) { done, total ->
-                                        if (total > 0) {
-                                            scope.launch {
-                                                importStatus = "Matching songs… $done of $total"
-                                            }
-                                        }
-                                    }
-                                }
-                                importingPlaylist = false
-                                importStatus = null
-                                result.fold(
-                                    onSuccess = { playlist ->
-                                        showImportDialog = false
-                                        val count = playlist.tracks.size
-                                        val imported = "Imported “${playlist.title}” " +
-                                            "($count track${if (count == 1) "" else "s"})"
-                                        if (signedIn) {
-                                            val id = app.container.ytLibrary
-                                                .createPlaylist(playlist.title, playlist.tracks)
-                                            if (id != null) {
-                                                app.container.ytLibrary.refresh()
-                                                actions.showSnackbar("$imported on YouTube Music")
-                                            } else {
-                                                app.container.library
-                                                    .savePlaylist(playlist.title, playlist.tracks, playlist.coverUrl)
-                                                actions.showSnackbar("$imported on this device")
-                                            }
-                                        } else {
-                                            app.container.library
-                                                .savePlaylist(playlist.title, playlist.tracks, playlist.coverUrl)
-                                            actions.showSnackbar(imported)
-                                        }
-                                    },
-                                    onFailure = { error ->
-                                        actions.showSnackbar(
-                                            error.message?.takeIf { it.isNotBlank() }
-                                                ?: "Couldn't import that playlist",
-                                        )
-                                    },
-                                )
-                            }
+                            startedBackgroundImport = true
+                            com.meoify.music.data.PlaylistImportService.start(
+                                context = context,
+                                analysis = currentAnalysis,
+                                signedIn = signedIn,
+                            )
                         },
-                        enabled = !importingPlaylist,
-                    ) { Text(if (importingPlaylist) "Importing…" else "Import") }
+                    ) { Text("Import") }
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showImportDialog = false },
-                    enabled = !importingPlaylist,
-                ) { Text("Cancel") }
+                if (activeImport == null) {
+                    TextButton(
+                        onClick = { showImportDialog = false },
+                        enabled = !analyzingPlaylist,
+                    ) { Text("Cancel") }
+                }
             },
         )
     }
@@ -1932,7 +1990,7 @@ private data class PlaylistTarget(
     val fromYouTube: Boolean,
 )
 
-enum class LibraryFilter { Playlists, Songs, Albums, Artists, Podcasts, Downloads, DeviceFiles }
+enum class LibraryFilter { All, Playlists, Songs, Albums, Artists, Downloads, DeviceFiles }
 
 private enum class ImportSource(
     val title: String,
@@ -1974,7 +2032,7 @@ private enum class ImportSource(
         title = "Amazon Music",
         subtitle = "Paste an Amazon Music link",
         placeholder = "music.amazon.com/playlists/…",
-        icon = Icons.Filled.Podcasts,
+        icon = Icons.Filled.QueueMusic,
     ),
     FILE_OR_TEXT(
         title = "File or text",
@@ -2012,7 +2070,7 @@ private fun sortLocalPlaylists(
 }
 
 private fun songCount(subtitle: String?): Int =
-    Regex("\\d+").find(subtitle.orEmpty())?.value?.toIntOrNull() ?: 0
+    songCountOrNull(subtitle) ?: 0
 
 @Composable
 private fun PlaylistGridRow(
@@ -2352,7 +2410,7 @@ private fun LocalPlaylist.toCard(ownerName: String): MediaCardModel = MediaCardM
     title = name,
     subtitle = formatLibrarySubtitle(
         typeLabel = if (isMix) "Mix" else "Playlist",
-        username = ownerName,
+        username = creator?.takeIf { it.isNotBlank() } ?: ownerName,
         trackCount = tracks.size,
     ),
     thumbnailUrl = artworkUrl,
@@ -2370,14 +2428,7 @@ private fun formatLibrarySubtitle(
     }
 }.joinToString(" • ")
 
-private fun extractSubtitleOwner(subtitle: String?): String? {
-    val parts = subtitle.orEmpty().split("•").map { it.trim() }.filter { it.isNotBlank() }
-    val countRegex = Regex("""^\d+\s+(songs?|tracks?|episodes?)$""", RegexOption.IGNORE_CASE)
-    val typeLabels = setOf("playlist", "album", "single", "ep", "mix", "podcast", "show")
-    return parts.firstOrNull { part ->
-        part.lowercase() !in typeLabels && !countRegex.matches(part)
-    }
-}
+private fun extractSubtitleOwner(subtitle: String?): String? = extractPlaylistOwner(subtitle)
 
 private fun songCountOrNull(subtitle: String?): Int? =
     Regex("""(\d+)\s+(?:songs?|tracks?)""", RegexOption.IGNORE_CASE)

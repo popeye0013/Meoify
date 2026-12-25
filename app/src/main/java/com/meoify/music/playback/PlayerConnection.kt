@@ -171,6 +171,8 @@ class PlayerConnection(
     private val coverArt: CoverArtResolver? = null,
     private val playbackStore: PlaybackStore,
     private val downloads: DownloadManager? = null,
+    private val settings: com.meoify.music.data.local.SettingsStore? = null,
+    private val onFetchRadioQueue: (suspend (Track) -> List<Track>)? = null,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -357,6 +359,7 @@ class PlayerConnection(
                 downloads?.setPlayingTrack(track.id)
                 downloads?.onTrackPlayed(track)
                 library.addRecent(track)
+                maybeExtendDynamicQueue(track)
             }
             refresh()
             persist(force = true)
@@ -722,7 +725,9 @@ class PlayerConnection(
         // that pending playback when the screen turns off. Keep it alive while
         // there is any active playback intent; the service stops itself after a
         // real pause.
-        val keepsPlaying = ui.isPlaying || ui.isPreparing ||
+        val pinPlayer = settings?.settings?.value?.pinMediaPlayer == true &&
+            c != null && c.isConnected && c.mediaItemCount > 0
+        val keepsPlaying = ui.isPlaying || ui.isPreparing || pinPlayer ||
             (c != null && c.isConnected && c.mediaItemCount > 0 &&
                 (c.isPlaying || c.playWhenReady || c.playbackState == Player.STATE_BUFFERING))
         if (keepsPlaying) {
@@ -898,6 +903,9 @@ class PlayerConnection(
             library.addRecent(playTrack)
             refresh()
             persist(force = true)
+            if (queue.size == 1) {
+                maybeExtendDynamicQueue(playTrack)
+            }
 
             // Resolve the next few tracks in parallel, then add them in order.
             // Doing these lookups together hides YouTube resolution latency so
@@ -1209,6 +1217,36 @@ class PlayerConnection(
                     delay(100)
                 }
                 pause()
+            }
+        }
+    }
+
+    private var dynamicQueueFetching = false
+
+    private fun maybeExtendDynamicQueue(track: Track) {
+        val fetcher = onFetchRadioQueue ?: return
+        if (settings?.settings?.value?.dynamicQueue != true) return
+        if (track.localUri != null) return
+        val remaining = queue.lastIndex - queueIndex
+        if (remaining > 3) return
+        if (dynamicQueueFetching) return
+        dynamicQueueFetching = true
+        val seed = queue.lastOrNull()?.takeIf { it.localUri == null } ?: track
+        val myGeneration = generation
+        scope.launch(Dispatchers.IO) {
+            try {
+                var related = runCatching { fetcher(seed) }.getOrDefault(emptyList())
+                val existingIds = queue.mapTo(HashSet()) { it.id }
+                var next = related.filterNot { it.id == seed.id || it.id in existingIds }.distinctBy { it.id }
+                if (next.isEmpty() && seed.id != track.id) {
+                    related = runCatching { fetcher(track) }.getOrDefault(emptyList())
+                    next = related.filterNot { it.id == track.id || it.id in existingIds }.distinctBy { it.id }
+                }
+                if (next.isNotEmpty() && generation == myGeneration && _state.value.track?.id == track.id) {
+                    addTracksToQueue(next, expectedTrackId = track.id)
+                }
+            } finally {
+                dynamicQueueFetching = false
             }
         }
     }

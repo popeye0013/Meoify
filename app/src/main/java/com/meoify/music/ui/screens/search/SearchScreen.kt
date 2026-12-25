@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +41,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NewReleases
-import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -293,19 +294,22 @@ private fun FilterRow(
     filter: SearchFilter,
     onFilterChange: (SearchFilter) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        SearchFilter.entries.forEachIndexed { idx, option ->
-            SearchChip(
+        itemsIndexed(SearchFilter.entries) { idx, option ->
+            com.meoify.music.ui.components.PillChip(
                 label = when (option) {
+                    SearchFilter.ALL -> "All"
                     SearchFilter.SONGS -> "Tracks"
                     SearchFilter.ALBUMS -> "Albums"
                     SearchFilter.ARTISTS -> "Artists"
                     SearchFilter.PLAYLISTS -> "Playlists"
+                    SearchFilter.COMMUNITY_PLAYLISTS -> "Community playlists"
+                    SearchFilter.FEATURED_PLAYLISTS -> "Featured playlists"
+                    SearchFilter.PROFILES -> "Profiles"
                 },
                 selected = filter == option,
                 shape = connectedHorizontalItemShape(
@@ -315,42 +319,6 @@ private fun FilterRow(
                     inner = 6.dp,
                 ),
                 onClick = { onFilterChange(option) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SearchChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(50),
-) {
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        modifier = modifier,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             )
         }
     }
@@ -530,14 +498,14 @@ private fun BrowseAll(
                         modifier = Modifier.weight(1f),
                     )
                     ExploreCategoryCard(
-                        title = "Podcasts",
-                        subtitle = "Shows & talk",
-                        icon = Icons.Rounded.Podcasts,
+                        title = "Community",
+                        subtitle = "Curated playlists",
+                        icon = Icons.Rounded.Public,
                         iconBg = scheme.primaryContainer,
                         iconTint = scheme.primary,
                         shape = connectedGridItemShape(1, 1, 2, 2, outer = 22.dp, inner = 6.dp),
                         onClick = {
-                            actions.openBrowse("FEmusic_podcasts", null, "Podcasts", "Shows & talk")
+                            actions.openBrowse("FEmusic_community", null, "Community", "Curated playlists")
                         },
                         modifier = Modifier.weight(1f),
                     )
@@ -748,6 +716,17 @@ private fun Suggestions(query: String, suggestions: List<String>, onPick: (Strin
 }
 
 @Composable
+private fun SearchSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
 private fun SearchResultsBody(
     filter: SearchFilter,
     results: UiState<SearchResults>,
@@ -822,7 +801,9 @@ private fun SearchResultsBody(
             is UiState.Success -> {
                 val data = results.value
                 val isEmpty = data.tracks.isEmpty() && data.albums.isEmpty() &&
-                    data.artists.isEmpty() && data.playlists.isEmpty()
+                    data.artists.isEmpty() && data.playlists.isEmpty() &&
+                    data.communityPlaylists.isEmpty() && data.featuredPlaylists.isEmpty() &&
+                    data.profiles.isEmpty()
                 if (isEmpty) {
                     Box(
                         Modifier.fillMaxSize().padding(24.dp),
@@ -861,6 +842,147 @@ private fun SearchResultsBody(
                     contentPadding = PaddingValues(top = 8.dp, bottom = LocalBottomContentInset.current),
                 ) {
                     when (filter) {
+                        SearchFilter.ALL -> {
+                            if (data.tracks.isNotEmpty()) {
+                                item(key = "all_songs_header") {
+                                    SearchSectionHeader("Tracks")
+                                }
+                                itemsIndexed(
+                                    items = data.tracks,
+                                    key = { index, track -> "all_${track.id}#$index" },
+                                ) { idx, track ->
+                                    TrackCard(
+                                        track = track,
+                                        isCurrent = currentTrackId == track.id,
+                                        onClick = {
+                                            actions.playFromSearch(track, data.tracks.drop(idx + 1))
+                                        },
+                                        onMoreClick = { actions.openTrackMenu(track, null) },
+                                    )
+                                }
+                            }
+                            if (data.artists.isNotEmpty()) {
+                                item(key = "all_artists_header") {
+                                    SearchSectionHeader("Artists")
+                                }
+                                items(
+                                    items = data.artists.chunked(2),
+                                    key = { row -> "all_art_" + row.joinToString("|") { it.id } },
+                                ) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        row.forEach { card ->
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                ArtistCard(
+                                                    card = card,
+                                                    onClick = { actions.openArtist(card.id) },
+                                                    modifier = Modifier.padding(8.dp),
+                                                )
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            if (data.albums.isNotEmpty()) {
+                                item(key = "all_albums_header") {
+                                    SearchSectionHeader("Albums")
+                                }
+                                items(
+                                    items = data.albums.chunked(2),
+                                    key = { row -> "all_alb_" + row.joinToString("|") { it.id } },
+                                ) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        row.forEach { card ->
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                MediaCard(
+                                                    card = card,
+                                                    onClick = { actions.openAlbum(card.id) },
+                                                    modifier = Modifier.padding(8.dp),
+                                                    width = null,
+                                                )
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            val allPlaylists = (data.playlists + data.communityPlaylists + data.featuredPlaylists)
+                                .distinctBy { it.id }
+                            if (allPlaylists.isNotEmpty()) {
+                                item(key = "all_playlists_header") {
+                                    SearchSectionHeader("Playlists")
+                                }
+                                items(
+                                    items = allPlaylists.chunked(2),
+                                    key = { row -> "all_pl_" + row.joinToString("|") { it.id } },
+                                ) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        row.forEach { card ->
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                MediaCard(
+                                                    card = card,
+                                                    onClick = { actions.openPlaylist(card.id) },
+                                                    modifier = Modifier.padding(8.dp),
+                                                    width = null,
+                                                )
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            if (data.profiles.isNotEmpty()) {
+                                item(key = "all_profiles_header") {
+                                    SearchSectionHeader("Profiles")
+                                }
+                                items(
+                                    items = data.profiles.chunked(2),
+                                    key = { row -> "all_prof_" + row.joinToString("|") { it.id } },
+                                ) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        row.forEach { card ->
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                ArtistCard(
+                                                    card = card,
+                                                    onClick = { actions.openArtist(card.id) },
+                                                    modifier = Modifier.padding(8.dp),
+                                                )
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+
                         SearchFilter.SONGS -> itemsIndexed(
                             items = data.tracks,
                             // Search can return the same video twice; include the
@@ -916,6 +1038,78 @@ private fun SearchResultsBody(
                                             onClick = { actions.openPlaylist(card.id) },
                                             modifier = Modifier.padding(8.dp),
                                             width = null,
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+
+                        SearchFilter.COMMUNITY_PLAYLISTS -> items(
+                            data.communityPlaylists.ifEmpty { data.playlists }.chunked(2),
+                        ) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { card ->
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        MediaCard(
+                                            card = card,
+                                            onClick = { actions.openPlaylist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                            width = null,
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+
+                        SearchFilter.FEATURED_PLAYLISTS -> items(
+                            data.featuredPlaylists.ifEmpty { data.playlists }.chunked(2),
+                        ) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { card ->
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        MediaCard(
+                                            card = card,
+                                            onClick = { actions.openPlaylist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                            width = null,
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+
+                        SearchFilter.PROFILES -> items(data.profiles.chunked(2)) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { card ->
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        ArtistCard(
+                                            card = card,
+                                            onClick = { actions.openArtist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
                                         )
                                     }
                                 }

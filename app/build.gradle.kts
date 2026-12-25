@@ -14,9 +14,9 @@ android {
     defaultConfig {
         applicationId = "com.meoify.music"
         minSdk = 26
-        targetSdk = 38
-        versionCode = 91
-        versionName = "3.7.12"
+        targetSdk = 37
+        versionCode = 93
+        versionName = "3.8.0"
     }
 
     buildFeatures {

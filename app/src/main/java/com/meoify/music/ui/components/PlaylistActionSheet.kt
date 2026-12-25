@@ -142,7 +142,7 @@ fun PlaylistActionSheet(
                     add(ActionEntry(Icons.Filled.Download, "Offline options", "Download or manage offline tracks", true, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onDownloads))
                 }
                 if (canSave) {
-                    add(ActionEntry(Icons.Filled.LibraryAdd, "Save to playlist", "Save a copy to your library", true, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onSave))
+                    add(ActionEntry(Icons.Filled.LibraryAdd, "Add to playlist", "Save a copy to your library", true, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onSave))
                 }
                 if (canDelete) {
                     add(ActionEntry(Icons.Filled.Delete, "Delete playlist", "Permanently remove this playlist", true, scheme.errorContainer, scheme.error, scheme.error, onClick = onDelete))

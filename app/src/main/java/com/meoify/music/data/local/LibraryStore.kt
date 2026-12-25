@@ -206,12 +206,14 @@ class LibraryStore(private val context: Context) {
         return id
     }
 
-    /** Creates a playlist with tracks in one edit (used by "Save to library"). */
+    /** Creates a playlist with tracks in one edit (used by "Save to library" and "Add to playlist"). */
     fun savePlaylist(
         name: String,
         tracks: List<Track>,
         coverUrl: String? = null,
         isMix: Boolean = false,
+        creator: String? = null,
+        sourceId: String? = null,
     ): String {
         val id = "local_${System.currentTimeMillis()}_${(100..999).random()}"
         scope.launch {
@@ -224,6 +226,8 @@ class LibraryStore(private val context: Context) {
                     createdAt = System.currentTimeMillis(),
                     coverUrl = coverUrl?.takeIf { it.isNotBlank() },
                     isMix = isMix,
+                    creator = creator?.trim()?.takeIf { it.isNotBlank() },
+                    sourceId = sourceId?.removePrefix("VL")?.takeIf { it.isNotBlank() },
                 )
                 prefs[Keys.playlists] = json.encodeToString(listOf(playlist) + playlists)
             }
