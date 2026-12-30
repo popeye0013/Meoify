@@ -226,12 +226,20 @@ fun PlaylistListCard(
     onLongClick: (() -> Unit)? = null,
     shape: Shape = RoundedCornerShape(18.dp),
 ) {
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
+    val glassOn = settings.blurCards && !selected
+    val glassAlpha = (0.78f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.54f, 0.78f)
     Surface(
         shape = shape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        color = when {
+            selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            glassOn -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassAlpha)
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = if (glassOn) {
+            androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            null
         },
         modifier = modifier
             .fillMaxWidth()

@@ -208,6 +208,8 @@ fun extractPlaylistOwner(subtitle: String?): String? {
             !yearRegex.matches(part) &&
             !durationRegex.matches(part) &&
             !clockDurationRegex.matches(part)
+    }?.let { owner ->
+        if (owner.equals("YouTube Music", ignoreCase = true)) "Meoify" else owner
     }
 }
 
@@ -322,6 +324,9 @@ data class AppSettings(
     val blurMiniPlayer: Boolean = false,
     val blurNavBar: Boolean = false,
     val blurSheetsAndDialogs: Boolean = false,
+    val blurSearchBar: Boolean = false,
+    val blurFilterPills: Boolean = false,
+    val blurCards: Boolean = false,
     /** Blur intensity radius in dp (12..60). */
     val blurIntensity: Int = 36,
     /** Makes navigation bar and mini player translucent. */

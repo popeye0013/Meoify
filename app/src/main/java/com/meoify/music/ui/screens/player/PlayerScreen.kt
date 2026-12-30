@@ -1155,11 +1155,7 @@ private fun PlayerControls(
             Surface(
                 onClick = actions.toggleShuffle,
                 shape = shuffleShape,
-                color = if (shuffleActive) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                },
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp),
@@ -1169,7 +1165,7 @@ private fun PlayerControls(
                         Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (shuffleActive) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
                         },
@@ -1239,11 +1235,7 @@ private fun PlayerControls(
             Surface(
                 onClick = actions.cycleRepeat,
                 shape = repeatShape,
-                color = if (repeatActive) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                },
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp),
@@ -1257,7 +1249,7 @@ private fun PlayerControls(
                         },
                         contentDescription = "Repeat",
                         tint = if (repeatActive) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
                         },
@@ -2064,22 +2056,28 @@ private fun QueueSheet(
                                     ),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 22.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        text = "Remove",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                    )
+                                if (dismissFraction > 0f) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 22.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer.copy(
+                                                alpha = dismissFraction.coerceIn(0f, 1f),
+                                            ),
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = "Remove",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(
+                                                alpha = dismissFraction.coerceIn(0f, 1f),
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         },

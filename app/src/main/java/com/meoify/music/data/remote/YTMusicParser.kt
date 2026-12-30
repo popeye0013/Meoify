@@ -271,12 +271,13 @@ object YTMusicParser {
         val pageType = endpoint.browsePageType()
         val kind = acceptRow(browseId, pageType) ?: return null
 
-        val subtitle = columns.getOrNull(1)?.get("text")?.readText()?.trim()?.takeIf { it.isNotBlank() }
+        val rawSubtitle = columns.getOrNull(1)?.get("text")?.readText()?.trim()?.takeIf { it.isNotBlank() }
+        val isPlaylistLike = kind == MediaKind.PLAYLIST || kind == MediaKind.MIX
         return MediaCard(
             id = browseId,
             kind = kind,
-            title = title,
-            subtitle = subtitle,
+            title = if (isPlaylistLike) rebrandPlaylistBrand(title) else title,
+            subtitle = if (isPlaylistLike) rawSubtitle?.let(::rebrandPlaylistBrand) else rawSubtitle,
             thumbnailUrl = renderer.findThumbnail(),
             round = kind == MediaKind.ARTIST,
         )
@@ -606,10 +607,10 @@ object YTMusicParser {
         return DetailPage(
             id = playlistId,
             kind = MediaKind.PLAYLIST,
-            title = title,
-            subtitle = listOf(subtitle, secondSubtitle).filter { it.isNotBlank() }.joinToString(" • "),
+            title = rebrandPlaylistBrand(title),
+            subtitle = listOf(subtitle, secondSubtitle).filter { it.isNotBlank() }.joinToString(" • ").let(::rebrandPlaylistBrand),
             thumbnailUrl = thumbnail,
-            description = description?.takeUnless(::isLikedMusicBoilerplate),
+            description = description?.takeUnless(::isLikedMusicBoilerplate)?.let(::rebrandPlaylistBrand),
             tracks = tracks.map { it.copy(thumbnailUrl = it.thumbnailUrl ?: thumbnail) },
             owned = editableHeader != null,
             privacy = resolvedPrivacy,
@@ -972,11 +973,12 @@ object YTMusicParser {
             browseId.startsWith("RD") -> MediaKind.MIX
             else -> MediaKind.PLAYLIST
         }
+        val isPlaylistLike = kind == MediaKind.PLAYLIST || kind == MediaKind.MIX
         return MediaCard(
             id = browseId,
             kind = kind,
-            title = title,
-            subtitle = subtitle,
+            title = if (isPlaylistLike) rebrandPlaylistBrand(title) else title,
+            subtitle = if (isPlaylistLike) subtitle?.let(::rebrandPlaylistBrand) else subtitle,
             thumbnailUrl = renderer.findThumbnail(),
             round = kind == MediaKind.ARTIST,
         )
@@ -1019,17 +1021,23 @@ object YTMusicParser {
             watchId != null -> MediaKind.TRACK
             else -> MediaKind.PLAYLIST
         }
+        val isPlaylistLike = kind == MediaKind.PLAYLIST || kind == MediaKind.MIX
         return MediaCard(
             id = id,
             kind = kind,
-            title = title,
-            subtitle = subtitle,
+            title = if (isPlaylistLike) rebrandPlaylistBrand(title) else title,
+            subtitle = if (isPlaylistLike) subtitle?.let(::rebrandPlaylistBrand) else subtitle,
             thumbnailUrl = renderer.findThumbnail(),
             round = kind == MediaKind.ARTIST,
         )
     }
 
     // ---------------------------------------------------------------- utils
+
+    private val YT_MUSIC_BRAND_REGEX = Regex("""\bYouTube Music\b""", RegexOption.IGNORE_CASE)
+
+    private fun rebrandPlaylistBrand(text: String): String =
+        YT_MUSIC_BRAND_REGEX.replace(text, "Meoify")
 
     private val DURATION_REGEX = Regex("""^\d{1,2}:\d{2}(:\d{2})?$""")
     private val METADATA_REGEX = Regex("""\b(plays?|views?|audience|subscribers?)\b""", RegexOption.IGNORE_CASE)

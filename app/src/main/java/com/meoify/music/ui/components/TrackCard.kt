@@ -99,30 +99,47 @@ fun TrackCard(
         enableDismissFromStartToEnd = true,
         enableDismissFromEndToStart = false,
         backgroundContent = {
+            val swiping = dismissState.targetValue == SwipeToDismissBoxValue.StartToEnd ||
+                dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val swipeFraction = if (swiping) dismissState.progress.coerceIn(0f, 1f) else 0f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .padding(horizontal = horizontalPadding, vertical = 2.dp)
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(
+                        if (swipeFraction > 0f) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(
+                                alpha = (0.2f + swipeFraction * 0.8f).coerceIn(0f, 1f),
+                            )
+                        } else {
+                            Color.Transparent
+                        },
+                    ),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "Add to queue",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                if (swipeFraction > 0f) {
+                    Row(
+                        modifier = Modifier.padding(start = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                                alpha = swipeFraction.coerceIn(0f, 1f),
+                            ),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Add to queue",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                                alpha = swipeFraction.coerceIn(0f, 1f),
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -156,14 +173,22 @@ private fun TrackCardBody(
 ) {
     val cover = rememberTrackCover(track)
     val actions = LocalAppActions.current
-    val resolvedColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
+    val glassOn = settings.blurCards
+    val glassAlpha = (0.78f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.54f, 0.78f)
+    val baseColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val resolvedColor = if (glassOn) baseColor.copy(alpha = glassAlpha) else baseColor
     Surface(
         onClick = { if (isCurrent) actions.openPlayer() else onClick() },
         shape = shape,
         color = resolvedColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border = null,
+        border = if (glassOn) {
+            androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+        } else {
+            null
+        },
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 2.dp),

@@ -145,7 +145,7 @@ fun LibraryScreen(
     val currentTrackId = LocalPlayerState.current.track?.id
     val defaultOwnerName = remember(signedIn, settings.accountName, settings.localProfileName) {
         if (signedIn) {
-            settings.accountName?.takeIf { it.isNotBlank() } ?: "YouTube Music"
+            settings.accountName?.takeIf { it.isNotBlank() } ?: "Meoify"
         } else {
             settings.localProfileName?.takeIf { it.isNotBlank() } ?: "You"
         }
@@ -638,6 +638,15 @@ fun LibraryScreen(
 
         when (filter) {
             LibraryFilter.All -> {
+                if (!signedIn) {
+                    item {
+                        LikedSongsRow(
+                            count = library.liked.size,
+                            onClick = actions.openLiked,
+                        )
+                    }
+                }
+
                 val allPlaylists = if (signedIn) {
                     filteredPlaylists
                 } else {

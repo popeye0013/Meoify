@@ -212,6 +212,19 @@ private fun SearchHeader(
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
 ) {
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
+    val glassOn = settings.blurSearchBar
+    val glassAlpha = (0.76f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.52f, 0.76f)
+    val glassColor = if (glassOn) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassAlpha)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val glassBorder = if (glassOn) {
+        androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+    } else {
+        null
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,7 +234,8 @@ private fun SearchHeader(
         Surface(
             onClick = onBack,
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = glassColor,
+            border = glassBorder,
             modifier = Modifier.size(46.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -234,47 +248,55 @@ private fun SearchHeader(
             }
         }
         Spacer(Modifier.width(10.dp))
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = {
-                Text("Search", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            leadingIcon = {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            trailingIcon = {
-                if (query.isNotBlank()) {
-                    IconButton(onClick = onClear) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
+        Surface(
             shape = RoundedCornerShape(50),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = MaterialTheme.colorScheme.primary,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focusRequester)
-                .onFocusChanged { onFocusChanged(it.isFocused) },
-        )
+            color = glassColor,
+            border = glassBorder,
+            modifier = Modifier.weight(1f),
+        ) {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = {
+                    Text("Search", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(onClick = onClear) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { onFocusChanged(it.isFocused) },
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Surface(
             onClick = onVoice,
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = glassColor,
+            border = glassBorder,
             modifier = Modifier.size(46.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {

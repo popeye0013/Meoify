@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.1
+- **Library fix**: Fixed **Liked Songs** not appearing under the **All** pill when using a local profile.
+- **Playlist labels**: Renamed **YouTube Music** to **Meoify** in auto-generated playlist names and creator labels.
+- **Liquid glass (Beta)**: Added **Search Bar**, **Filter Pills**, and **Cards & Lists** toggles.
+- **Now Playing**: **Shuffle** and **Repeat** buttons now highlight only their icons with the dynamic color when active instead of coloring the whole button.
+- **Support**: Updated the UPI donation ID to `paytmqr9whlurzpmu@paytm`.
+
 ## 3.8.0
 - **Search upgrades**: Added **All** as the default search pill to show Tracks, Albums, Artists, Playlists, and Profiles together; added **Community playlists**, **Featured playlists**, and **Profiles** pills; replaced **Podcasts** with **Community** under Browse; and matched the scrollable search pill design to the Home screen.
 - **Library & Home improvements**: Added **All** as the default Library pill showing your sorted Playlists and Albums together, renamed **Songs** to **Tracks** in Search and Library, and updated Home's **Pop** pill to open a page of Pop playlists.

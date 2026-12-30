@@ -79,6 +79,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.OndemandVideo
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Videocam
@@ -2035,7 +2036,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ConnectedSettingItem(0, 6) {
+                    ConnectedSettingItem(0, 9) {
                         ToggleRow(
                             icon = Icons.Filled.Album,
                             title = "Now Playing Background",
@@ -2044,7 +2045,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
                         )
                     }
-                    ConnectedSettingItem(1, 6) {
+                    ConnectedSettingItem(1, 9) {
                         ToggleRow(
                             icon = Icons.Filled.OpenInFull,
                             title = "Player Expansion",
@@ -2053,7 +2054,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
                         )
                     }
-                    ConnectedSettingItem(2, 6) {
+                    ConnectedSettingItem(2, 9) {
                         ToggleRow(
                             icon = Icons.Filled.Lyrics,
                             title = "Lyrics Screen",
@@ -2062,7 +2063,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
                         )
                     }
-                    ConnectedSettingItem(3, 6) {
+                    ConnectedSettingItem(3, 9) {
                         ToggleRow(
                             icon = Icons.Filled.MusicNote,
                             title = "Mini Player",
@@ -2071,7 +2072,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurMiniPlayer(it) },
                         )
                     }
-                    ConnectedSettingItem(4, 6) {
+                    ConnectedSettingItem(4, 9) {
                         ToggleRow(
                             icon = Icons.Filled.BlurOn,
                             title = "Navigation Bar",
@@ -2080,13 +2081,40 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurNavBar(it) },
                         )
                     }
-                    ConnectedSettingItem(5, 6) {
+                    ConnectedSettingItem(5, 9) {
                         ToggleRow(
                             icon = Icons.Filled.Layers,
                             title = "Sheets & Popups",
                             subtitle = "Blur background content when track menus or sheets open.",
                             checked = settings.blurSheetsAndDialogs,
                             onCheckedChange = { app.container.settings.setBlurSheetsAndDialogs(it) },
+                        )
+                    }
+                    ConnectedSettingItem(6, 9) {
+                        ToggleRow(
+                            icon = Icons.Filled.Search,
+                            title = "Search Bar",
+                            subtitle = "Frosted glass finish on the search bar and action buttons.",
+                            checked = settings.blurSearchBar,
+                            onCheckedChange = { app.container.settings.setBlurSearchBar(it) },
+                        )
+                    }
+                    ConnectedSettingItem(7, 9) {
+                        ToggleRow(
+                            icon = Icons.Filled.Tune,
+                            title = "Filter Pills",
+                            subtitle = "Translucent frosted glass border on filter pills across the app.",
+                            checked = settings.blurFilterPills,
+                            onCheckedChange = { app.container.settings.setBlurFilterPills(it) },
+                        )
+                    }
+                    ConnectedSettingItem(8, 9) {
+                        ToggleRow(
+                            icon = Icons.Filled.ViewAgenda,
+                            title = "Cards & Lists",
+                            subtitle = "Frosted translucent glass surface on track and playlist cards.",
+                            checked = settings.blurCards,
+                            onCheckedChange = { app.container.settings.setBlurCards(it) },
                         )
                     }
                 }
@@ -2145,6 +2173,9 @@ fun SettingsScreen(
                             app.container.settings.setBlurMiniPlayer(false)
                             app.container.settings.setBlurNavBar(false)
                             app.container.settings.setBlurSheetsAndDialogs(false)
+                            app.container.settings.setBlurSearchBar(false)
+                            app.container.settings.setBlurFilterPills(false)
+                            app.container.settings.setBlurCards(false)
                             app.container.settings.setBlurIntensity(36)
                         },
                         shape = connectedHorizontalItemShape(0, 2, outer = 22.dp, inner = 6.dp),

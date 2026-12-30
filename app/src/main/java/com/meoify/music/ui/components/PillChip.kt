@@ -1,5 +1,6 @@
 package com.meoify.music.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.meoify.music.ui.navigation.LocalSettings
 
 /** Pill filter chip matching the Search bar's surfaceContainerHigh / primary pill style. */
 @Composable
@@ -26,13 +28,21 @@ fun PillChip(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
 ) {
+    val settings = LocalSettings.current
+    val glassOn = settings.blurFilterPills && !selected
+    val glassAlpha = (0.78f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.54f, 0.78f)
     Surface(
         onClick = onClick,
         shape = shape,
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary
+        color = when {
+            selected -> MaterialTheme.colorScheme.primary
+            glassOn -> containerColor.copy(alpha = glassAlpha)
+            else -> containerColor
+        },
+        border = if (glassOn) {
+            BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
         } else {
-            containerColor
+            null
         },
         modifier = modifier,
     ) {

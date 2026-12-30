@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.8.0" }) {
+        val combined = if (remote.any { it.version == "3.8.1" }) {
             remote
         } else {
-            listOf(LOCAL_3_8_0_RELEASE) + remote
+            listOf(LOCAL_3_8_1_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -260,6 +260,18 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_8_1_RELEASE = UpdateChecker.Release(
+    version = "3.8.1",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.8.1",
+    notes = listOf(
+        "Library fix: Fixed Liked Songs not appearing under the All pill when using a local profile.",
+        "Playlist labels: Renamed YouTube Music to Meoify in auto-generated playlist names and creator labels.",
+        "Liquid glass (Beta): Added Search Bar, Filter Pills, and Cards & Lists toggles.",
+        "Now Playing: Shuffle and Repeat buttons now highlight only their icons with the dynamic color when active instead of coloring the whole button.",
+        "Support: Updated the UPI donation ID to paytmqr9whlurzpmu@paytm.",
+    ),
+)
 
 private val LOCAL_3_8_0_RELEASE = UpdateChecker.Release(
     version = "3.8.0",

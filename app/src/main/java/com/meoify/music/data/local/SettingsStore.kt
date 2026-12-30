@@ -74,6 +74,9 @@ class SettingsStore(private val context: Context) {
         val blurMiniPlayer = booleanPreferencesKey("blur_mini_player")
         val blurNavBar = booleanPreferencesKey("blur_nav_bar")
         val blurSheetsAndDialogs = booleanPreferencesKey("blur_sheets_and_dialogs")
+        val blurSearchBar = booleanPreferencesKey("blur_search_bar")
+        val blurFilterPills = booleanPreferencesKey("blur_filter_pills")
+        val blurCards = booleanPreferencesKey("blur_cards")
         val blurIntensity = intPreferencesKey("blur_intensity")
         val transparentNavBar = booleanPreferencesKey("transparent_nav_bar")
         val navBarTransparency = intPreferencesKey("nav_bar_transparency")
@@ -141,6 +144,9 @@ class SettingsStore(private val context: Context) {
                 blurMiniPlayer = prefs[Keys.blurMiniPlayer] ?: false,
                 blurNavBar = prefs[Keys.blurNavBar] ?: false,
                 blurSheetsAndDialogs = prefs[Keys.blurSheetsAndDialogs] ?: false,
+                blurSearchBar = prefs[Keys.blurSearchBar] ?: false,
+                blurFilterPills = prefs[Keys.blurFilterPills] ?: false,
+                blurCards = prefs[Keys.blurCards] ?: false,
                 blurIntensity = (prefs[Keys.blurIntensity] ?: 36).coerceIn(12, 60),
                 transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
                 navBarTransparency = (prefs[Keys.navBarTransparency] ?: 90).coerceIn(0, 100),
@@ -247,6 +253,18 @@ class SettingsStore(private val context: Context) {
 
     fun setBlurSheetsAndDialogs(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.blurSheetsAndDialogs] = enabled }
+    }
+
+    fun setBlurSearchBar(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurSearchBar] = enabled }
+    }
+
+    fun setBlurFilterPills(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurFilterPills] = enabled }
+    }
+
+    fun setBlurCards(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurCards] = enabled }
     }
 
     fun setBlurIntensity(intensity: Int) = scope.launch {
