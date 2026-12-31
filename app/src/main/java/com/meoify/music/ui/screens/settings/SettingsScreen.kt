@@ -354,7 +354,7 @@ fun SettingsScreen(
     val appearanceKeys = arrayOf(
         "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
-        "smooth corners", "liquid glass", "glass", "blur", "high refresh rate",
+        "smooth corners", "frosted glass", "liquid glass", "glass", "glassmorphism", "blur", "high refresh rate",
         "refresh", "haptic feedback", "haptics", "settings layout", "page", "list", "layout",
     )
     val playbackKeys = arrayOf(
@@ -660,7 +660,7 @@ fun SettingsScreen(
                 ) {
                     SettingsSectionLabel("Theme & Colors")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 3) {
+                        ConnectedSettingItem(0, 4) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -701,7 +701,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        ConnectedSettingItem(1, 3) {
+                        ConnectedSettingItem(1, 4) {
                             ActionRow(
                                 icon = MeoifyIcons.ColorLens,
                                 title = "Theme Preset",
@@ -709,13 +709,22 @@ fun SettingsScreen(
                                 onClick = { showThemePresetDialog = true },
                             )
                         }
-                        ConnectedSettingItem(2, 3) {
+                        ConnectedSettingItem(2, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.Album,
                                 title = "Dynamic player colors",
                                 subtitle = "Adapt app colors to the current album artwork",
                                 checked = settings.useAlbumArtTheme,
                                 onCheckedChange = { app.container.settings.setUseAlbumArtTheme(it) },
+                            )
+                        }
+                        ConnectedSettingItem(3, 4) {
+                            ToggleRow(
+                                icon = MeoifyIcons.Contrast,
+                                title = "Monochrome theme",
+                                subtitle = "Use a clean grayscale palette across the app",
+                                checked = settings.monochromeTheme,
+                                onCheckedChange = { app.container.settings.setMonochromeTheme(it) },
                             )
                         }
                     }
@@ -734,8 +743,8 @@ fun SettingsScreen(
                         ConnectedSettingItem(1, 6) {
                             ActionRow(
                                 icon = MeoifyIcons.BlurOn,
-                                title = "Liquid glass (Beta)",
-                                subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
+                                title = "Frosted Glass (Beta)",
+                                subtitle = "Configure frosted glass and glassmorphism effects for player, nav bar, sheets, and lyrics",
                                 onClick = { showBlurSettingsDialog = true },
                             )
                         }
@@ -2067,18 +2076,81 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "Liquid glass (Beta)",
+                    text = "Frosted Glass (Beta)",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Experimental frosted glass and blur effects across Meoify",
+                    text = "Glassmorphism and frosted blur effects across Meoify",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
+                val allFrostedOn = settings.blurPlayerBackground &&
+                    settings.blurPlayerExpansion &&
+                    settings.blurLyricsScreen &&
+                    settings.blurMiniPlayer &&
+                    settings.blurNavBar &&
+                    settings.blurSheetsAndDialogs &&
+                    settings.blurSearchBar &&
+                    settings.blurFilterPills &&
+                    settings.blurCards &&
+                    settings.blurPlayerControls &&
+                    settings.blurHeaders &&
+                    settings.blurDetailHero
+                Surface(
+                    onClick = { app.container.settings.setAllFrostedGlass(!allFrostedOn) },
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = MeoifyIcons.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Enable all",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                text = "Turn on every frosted glass effect at once",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            )
+                        }
+                        Switch(
+                            checked = allFrostedOn,
+                            onCheckedChange = { app.container.settings.setAllFrostedGlass(it) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ConnectedSettingItem(0, 9) {
+                    ConnectedSettingItem(0, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.Album,
                             title = "Now Playing Background",
@@ -2087,7 +2159,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurPlayerBackground(it) },
                         )
                     }
-                    ConnectedSettingItem(1, 9) {
+                    ConnectedSettingItem(1, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.OpenInFull,
                             title = "Player Expansion",
@@ -2096,7 +2168,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurPlayerExpansion(it) },
                         )
                     }
-                    ConnectedSettingItem(2, 9) {
+                    ConnectedSettingItem(2, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.Lyrics,
                             title = "Lyrics Screen",
@@ -2105,7 +2177,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurLyricsScreen(it) },
                         )
                     }
-                    ConnectedSettingItem(3, 9) {
+                    ConnectedSettingItem(3, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.MusicNote,
                             title = "Mini Player",
@@ -2114,7 +2186,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurMiniPlayer(it) },
                         )
                     }
-                    ConnectedSettingItem(4, 9) {
+                    ConnectedSettingItem(4, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.BlurOn,
                             title = "Navigation Bar",
@@ -2123,7 +2195,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurNavBar(it) },
                         )
                     }
-                    ConnectedSettingItem(5, 9) {
+                    ConnectedSettingItem(5, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.Layers,
                             title = "Sheets & Popups",
@@ -2132,7 +2204,7 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurSheetsAndDialogs(it) },
                         )
                     }
-                    ConnectedSettingItem(6, 9) {
+                    ConnectedSettingItem(6, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.Search,
                             title = "Search Bar",
@@ -2141,22 +2213,49 @@ fun SettingsScreen(
                             onCheckedChange = { app.container.settings.setBlurSearchBar(it) },
                         )
                     }
-                    ConnectedSettingItem(7, 9) {
+                    ConnectedSettingItem(7, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.Tune,
                             title = "Filter Pills",
-                            subtitle = "Translucent frosted glass border on filter pills across the app.",
+                            subtitle = "Translucent frosted glass border on filter chips across the app.",
                             checked = settings.blurFilterPills,
                             onCheckedChange = { app.container.settings.setBlurFilterPills(it) },
                         )
                     }
-                    ConnectedSettingItem(8, 9) {
+                    ConnectedSettingItem(8, 12) {
                         ToggleRow(
                             icon = MeoifyIcons.ViewAgenda,
                             title = "Cards & Lists",
                             subtitle = "Frosted translucent glass surface on track and playlist cards.",
                             checked = settings.blurCards,
                             onCheckedChange = { app.container.settings.setBlurCards(it) },
+                        )
+                    }
+                    ConnectedSettingItem(9, 12) {
+                        ToggleRow(
+                            icon = MeoifyIcons.GraphicEq,
+                            title = "Now Playing Controls",
+                            subtitle = "Frosted glass rim and tint on playback control buttons.",
+                            checked = settings.blurPlayerControls,
+                            onCheckedChange = { app.container.settings.setBlurPlayerControls(it) },
+                        )
+                    }
+                    ConnectedSettingItem(10, 12) {
+                        ToggleRow(
+                            icon = MeoifyIcons.GridView,
+                            title = "Headers & Toolbars",
+                            subtitle = "Translucent frosted glass tint on top headers and bars.",
+                            checked = settings.blurHeaders,
+                            onCheckedChange = { app.container.settings.setBlurHeaders(it) },
+                        )
+                    }
+                    ConnectedSettingItem(11, 12) {
+                        ToggleRow(
+                            icon = MeoifyIcons.QueueMusic,
+                            title = "Playlist & Detail Hero",
+                            subtitle = "Frosted glass chips and actions on playlist and album pages.",
+                            checked = settings.blurDetailHero,
+                            onCheckedChange = { app.container.settings.setBlurDetailHero(it) },
                         )
                     }
                 }
@@ -2209,15 +2308,7 @@ fun SettingsScreen(
                 ) {
                     FilledTonalButton(
                         onClick = {
-                            app.container.settings.setBlurPlayerBackground(false)
-                            app.container.settings.setBlurPlayerExpansion(false)
-                            app.container.settings.setBlurLyricsScreen(false)
-                            app.container.settings.setBlurMiniPlayer(false)
-                            app.container.settings.setBlurNavBar(false)
-                            app.container.settings.setBlurSheetsAndDialogs(false)
-                            app.container.settings.setBlurSearchBar(false)
-                            app.container.settings.setBlurFilterPills(false)
-                            app.container.settings.setBlurCards(false)
+                            app.container.settings.setAllFrostedGlass(false)
                             app.container.settings.setBlurIntensity(36)
                         },
                         shape = connectedHorizontalItemShape(0, 2, outer = 22.dp, inner = 6.dp),

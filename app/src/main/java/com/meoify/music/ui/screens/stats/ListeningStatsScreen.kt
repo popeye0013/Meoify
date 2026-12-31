@@ -648,29 +648,15 @@ fun ListeningStatsScreen() {
                 )
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val ranges = StatsRange.entries
-                    itemsIndexed(ranges) { idx, range ->
-                        val rangeIcon = when (range) {
-                            StatsRange.WEEK -> MeoifyIcons.Schedule
-                            StatsRange.MONTH -> MeoifyIcons.History
-                            StatsRange.YEAR -> MeoifyIcons.TrendingUp
-                            StatsRange.ALL -> MeoifyIcons.AllInclusive
-                        }
+                    itemsIndexed(ranges) { _, range ->
                         com.meoify.music.ui.components.PillChip(
                             label = range.label,
                             selected = selectedRange == range,
-                            leadingIcon = rangeIcon,
-                            shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
-                                idx,
-                                ranges.size,
-                                outer = 18.dp,
-                                inner = 6.dp,
-                            ),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { app.container.settings.setStatsRange(range.name) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -682,28 +668,16 @@ fun ListeningStatsScreen() {
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val sorts = StatsSort.entries
-                    sorts.forEachIndexed { idx, sort ->
-                        val sortIcon = when (sort) {
-                            StatsSort.TIME -> MeoifyIcons.Timer
-                            StatsSort.PLAYS -> MeoifyIcons.GraphicEq
-                        }
+                    sorts.forEach { sort ->
                         com.meoify.music.ui.components.PillChip(
                             label = sort.label,
                             selected = selectedSort == sort,
-                            leadingIcon = sortIcon,
-                            shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
-                                idx,
-                                sorts.size,
-                                outer = 18.dp,
-                                inner = 6.dp,
-                            ),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { app.container.settings.setStatsSort(sort.name) },
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
                 }

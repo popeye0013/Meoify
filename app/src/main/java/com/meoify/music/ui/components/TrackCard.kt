@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -175,7 +176,8 @@ private fun TrackCardBody(
     val actions = LocalAppActions.current
     val settings = com.meoify.music.ui.navigation.LocalSettings.current
     val glassOn = settings.blurCards
-    val glassAlpha = (0.78f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.54f, 0.78f)
+    val glassDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassAlpha = (0.64f - ((settings.blurIntensity - 12) / 48f) * 0.28f).coerceIn(0.36f, 0.64f)
     val baseColor = containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val resolvedColor = if (glassOn) baseColor.copy(alpha = glassAlpha) else baseColor
     Surface(
@@ -185,7 +187,16 @@ private fun TrackCardBody(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         border = if (glassOn) {
-            androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+            androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    if (glassDark) {
+                        listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.26f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f))
+                    } else {
+                        listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f), MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f))
+                    },
+                ),
+            )
         } else {
             null
         },
@@ -194,7 +205,22 @@ private fun TrackCardBody(
             .padding(horizontal = horizontalPadding, vertical = 2.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier
+                .then(
+                    if (glassOn) {
+                        Modifier.background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(
+                                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (glassDark) 0.08f else 0.28f),
+                                    androidx.compose.ui.graphics.Color.Transparent,
+                                ),
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showArtwork) {

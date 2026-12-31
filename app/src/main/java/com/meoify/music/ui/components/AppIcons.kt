@@ -819,6 +819,16 @@ object MeoifyIcons {
         }
     }
 
+    val Contrast: ImageVector by lazy {
+        icon("MeoifyContrast") {
+            circle(12f, 12f, 8.6f)
+            moveTo(12f, 3.6f); lineTo(12f, 20.4f)
+            moveTo(12f, 7.2f); lineTo(18.0f, 13.2f)
+            moveTo(12f, 11.4f); lineTo(16.6f, 16.0f)
+            moveTo(12f, 15.6f); lineTo(14.6f, 18.2f)
+        }
+    }
+
     val Badge: ImageVector by lazy {
         icon("MeoifyBadge") {
             roundedRect(4.0f, 6.2f, 20.0f, 19.2f, 2.6f)

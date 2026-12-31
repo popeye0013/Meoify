@@ -117,8 +117,11 @@ fun MediaCard(
             if (downloaded && !selected) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = if (showPlay) 52.dp else 8.dp,
+                            bottom = if (showPlay) 12.dp else 8.dp,
+                        )
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)

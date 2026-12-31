@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -1101,7 +1102,7 @@ private fun PlayerControls(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = MeoifyIcons.FormatQuote,
+                            imageVector = Icons.Filled.FormatQuote,
                             contentDescription = "Lyrics",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -1178,7 +1179,17 @@ private fun PlayerControls(
             label = "next_scale",
         )
 
-        val tonalButtonColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f)
+        val frostedControls = com.meoify.music.ui.navigation.LocalSettings.current.blurPlayerControls
+        val tonalButtonColor = if (frostedControls) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        }
+        val controlBorder = if (frostedControls) {
+            androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+        } else {
+            null
+        }
         val tonalIconColor = MaterialTheme.colorScheme.onSurface
 
         Row(
@@ -1194,6 +1205,7 @@ private fun PlayerControls(
                 interactionSource = prevInteraction,
                 shape = CircleShape,
                 color = tonalButtonColor,
+                border = controlBorder,
                 modifier = Modifier
                     .size(64.dp)
                     .graphicsLayer {
@@ -1262,6 +1274,7 @@ private fun PlayerControls(
                 interactionSource = nextInteraction,
                 shape = CircleShape,
                 color = tonalButtonColor,
+                border = controlBorder,
                 modifier = Modifier
                     .size(64.dp)
                     .graphicsLayer {

@@ -1356,13 +1356,22 @@ private fun MetaPill(
     label: String,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(50),
 ) {
+    val frosted = com.meoify.music.ui.navigation.LocalSettings.current.blurDetailHero
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-        ),
+        color = if (frosted) {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+        },
+        border = if (frosted) {
+            androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f),
+            )
+        } else {
+            null
+        },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

@@ -2,9 +2,23 @@ package com.meoify.music.ui.screens.stats
 
 import com.meoify.music.ui.components.MeoifyIcons
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -43,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,27 +85,13 @@ fun StatsRangeSelector(
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        itemsIndexed(StatsRange.entries) { idx, range ->
-            val rangeIcon = when (range) {
-                StatsRange.WEEK -> MeoifyIcons.Schedule
-                StatsRange.MONTH -> MeoifyIcons.History
-                StatsRange.YEAR -> MeoifyIcons.TrendingUp
-                StatsRange.ALL -> MeoifyIcons.AllInclusive
-            }
+        itemsIndexed(StatsRange.entries) { _, range ->
             com.meoify.music.ui.components.PillChip(
                 label = range.label,
                 selected = selected == range,
-                leadingIcon = rangeIcon,
-                shape = connectedHorizontalItemShape(
-                    index = idx,
-                    count = StatsRange.entries.size,
-                    outer = 20.dp,
-                    inner = 6.dp,
-                ),
                 onClick = { onSelect(range) },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
             )
         }
     }
@@ -106,29 +107,106 @@ fun ListeningHeroCard(
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val gradient = Brush.linearGradient(listOf(primary, tertiary))
 
+    var entered by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { entered = true }
+    val enterScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (entered) 1f else 0.94f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+        ),
+        label = "hero_enter_scale",
+    )
+    val enterAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(420),
+        label = "hero_enter_alpha",
+    )
+
+    val ambientTransition = rememberInfiniteTransition(label = "hero_ambient")
+    val orbDriftX by ambientTransition.animateFloat(
+        initialValue = -10f,
+        targetValue = 12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "orb_drift_x",
+    )
+    val orbDriftY by ambientTransition.animateFloat(
+        initialValue = -8f,
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "orb_drift_y",
+    )
+    val orbPulse by ambientTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.09f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "orb_pulse",
+    )
+    val animPlays by animateIntAsState(
+        targetValue = state.totalPlays,
+        animationSpec = tween(550, easing = FastOutSlowInEasing),
+        label = "hero_plays",
+    )
+    val animArtists by animateIntAsState(
+        targetValue = state.uniqueArtists,
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "hero_artists",
+    )
+    val animTracks by animateIntAsState(
+        targetValue = state.uniqueTracks,
+        animationSpec = tween(650, easing = FastOutSlowInEasing),
+        label = "hero_tracks",
+    )
+
     val heroShape = RoundedCornerShape(28.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = enterScale
+                scaleY = enterScale
+                alpha = enterAlpha
+            }
             .clip(heroShape)
             .background(gradient),
     ) {
-        // Subtle decorative circles for depth.
+        // Subtle animated decorative circles for depth.
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 36.dp, y = (-32).dp)
+                .graphicsLayer {
+                    translationX = orbDriftX
+                    translationY = orbDriftY
+                    scaleX = orbPulse
+                    scaleY = orbPulse
+                }
                 .size(148.dp)
                 .clip(CircleShape)
-                .background(onPrimary.copy(alpha = 0.08f)),
+                .background(onPrimary.copy(alpha = 0.10f)),
         )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 12.dp, y = 44.dp)
+                .graphicsLayer {
+                    translationX = -orbDriftX * 0.8f
+                    translationY = -orbDriftY * 0.7f
+                    scaleX = 1f + (1f - orbPulse) * 0.8f
+                    scaleY = 1f + (1f - orbPulse) * 0.8f
+                }
                 .size(104.dp)
                 .clip(CircleShape)
-                .background(onPrimary.copy(alpha = 0.06f)),
+                .background(onPrimary.copy(alpha = 0.08f)),
         )
 
         Column(modifier = Modifier.padding(22.dp)) {
@@ -160,29 +238,38 @@ fun ListeningHeroCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = state.totalLabel,
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Black,
-                color = onPrimary,
-            )
+            AnimatedContent(
+                targetState = state.totalLabel,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInVertically(tween(320)) { it / 3 }) togetherWith
+                        (fadeOut(tween(180)) + slideOutVertically(tween(220)) { -it / 3 })
+                },
+                label = "hero_total_label",
+            ) { totalText ->
+                Text(
+                    text = totalText,
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Black,
+                    color = onPrimary,
+                )
+            }
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 HeroMetricTile(
-                    value = state.totalPlays.toString(),
+                    value = animPlays.toString(),
                     label = "Plays",
                     modifier = Modifier.weight(1f),
                 )
                 HeroMetricTile(
-                    value = state.uniqueArtists.toString(),
+                    value = animArtists.toString(),
                     label = "Artists",
                     modifier = Modifier.weight(1f),
                 )
                 HeroMetricTile(
-                    value = state.uniqueTracks.toString(),
+                    value = animTracks.toString(),
                     label = "Tracks",
                     modifier = Modifier.weight(1f),
                 )

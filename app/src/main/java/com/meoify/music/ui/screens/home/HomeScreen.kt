@@ -1194,7 +1194,7 @@ private fun HomeHeader(
 
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val chips = listOf(
                 "Podcasts",
@@ -1207,24 +1207,10 @@ private fun HomeHeader(
                 "Romance",
                 "Relax",
             )
-            itemsIndexed(chips) { idx, chip ->
-                val chipIcon = when (chip) {
-                    "Podcasts" -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
-                    "Pop" -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
-                    "Chill" -> com.meoify.music.ui.components.MeoifyIcons.Spa
-                    "Workout" -> com.meoify.music.ui.components.MeoifyIcons.FitnessCenter
-                    "Focus" -> com.meoify.music.ui.components.MeoifyIcons.Headphones
-                    "Party" -> com.meoify.music.ui.components.MeoifyIcons.Celebration
-                    "Energize" -> com.meoify.music.ui.components.MeoifyIcons.Bolt
-                    "Romance" -> com.meoify.music.ui.components.MeoifyIcons.FavoriteBorder
-                    "Relax" -> com.meoify.music.ui.components.MeoifyIcons.Mood
-                    else -> null
-                }
+            itemsIndexed(chips) { _, chip ->
                 com.meoify.music.ui.components.PillChip(
                     label = chip,
                     selected = false,
-                    leadingIcon = chipIcon,
-                    shape = connectedHorizontalItemShape(idx, chips.size, outer = 20.dp, inner = 6.dp),
                     onClick = { onOpenMood(chip) },
                 )
             }

@@ -315,6 +315,8 @@ data class AppSettings(
     val themePreset: ThemePreset = ThemePreset.DYNAMIC,
     /** When enabled, the app theme follows the current album artwork colors. */
     val useAlbumArtTheme: Boolean = false,
+    /** When enabled, renders the app palette in grayscale monochrome. */
+    val monochromeTheme: Boolean = false,
     val pureBlack: Boolean = false,
     /** Continuous corner curvature on the floating navigation capsule. */
     val smoothCorners: Boolean = false,
@@ -328,6 +330,9 @@ data class AppSettings(
     val blurSearchBar: Boolean = false,
     val blurFilterPills: Boolean = false,
     val blurCards: Boolean = false,
+    val blurPlayerControls: Boolean = false,
+    val blurHeaders: Boolean = false,
+    val blurDetailHero: Boolean = false,
     /** Folder paths excluded from Library → Device files. */
     val excludedLocalFolders: Set<String> = emptySet(),
     /** Blur intensity radius in dp (12..60). */

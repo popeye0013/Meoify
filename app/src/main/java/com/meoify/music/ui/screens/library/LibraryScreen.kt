@@ -215,11 +215,13 @@ fun LibraryScreen(
     val trackedPlaylists by app.container.downloadManager.trackedPlaylists.collectAsStateWithLifecycle()
     val downloadedPlaylistIds = remember(trackedPlaylists, downloads, library.playlists) {
         val trackedIds = trackedPlaylists.map { it.id }.toSet()
+        val sourceIds = downloads.mapNotNull { it.sourcePlaylistId?.takeIf { id -> id.isNotBlank() } }.toSet()
         val downloadedTrackIds = downloads.map { it.track.id }.toSet()
         val localDownloadedIds = library.playlists
             .filter { it.tracks.isNotEmpty() && it.tracks.all { t -> t.id in downloadedTrackIds } }
             .map { it.id }
-        trackedIds + localDownloadedIds
+            .toSet()
+        trackedIds + sourceIds + localDownloadedIds
     }
     val filteredLiked = remember(signedIn, ytLibraryState.songs, library.liked, query, sortMode) {
         val source = if (signedIn && ytLibraryState.songs.isNotEmpty()) {
@@ -535,9 +537,9 @@ fun LibraryScreen(
                 }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    itemsIndexed(visibleFilters, key = { _, it -> it.name }) { idx, f ->
+                    itemsIndexed(visibleFilters, key = { _, it -> it.name }) { _, f ->
                         com.meoify.music.ui.components.PillChip(
                             label = when (f) {
                                 LibraryFilter.All -> "All"
@@ -549,23 +551,7 @@ fun LibraryScreen(
                                 LibraryFilter.DeviceFiles -> "Device files"
                                 LibraryFilter.Downloads -> "Downloads"
                             },
-                            leadingIcon = when (f) {
-                                LibraryFilter.All -> com.meoify.music.ui.components.MeoifyIcons.GridView
-                                LibraryFilter.Playlists -> com.meoify.music.ui.components.MeoifyIcons.QueueMusic
-                                LibraryFilter.Songs -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
-                                LibraryFilter.Albums -> com.meoify.music.ui.components.MeoifyIcons.Album
-                                LibraryFilter.Artists -> com.meoify.music.ui.components.MeoifyIcons.Person
-                                LibraryFilter.Podcasts -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
-                                LibraryFilter.DeviceFiles -> com.meoify.music.ui.components.MeoifyIcons.Folder
-                                LibraryFilter.Downloads -> com.meoify.music.ui.components.MeoifyIcons.Download
-                            },
                             selected = filter == f,
-                            shape = connectedHorizontalItemShape(
-                                index = idx,
-                                count = visibleFilters.size,
-                                outer = 20.dp,
-                                inner = 6.dp,
-                            ),
                             onClick = {
                                 filterName = f.name
                                 switchedFromOffline = false
@@ -808,12 +794,101 @@ fun LibraryScreen(
                     .filterNot(::isPodcastLocal)
                     .let { list ->
                         if (settings.offlineMode) {
-                            list.filter { it.id in downloadedPlaylistIds }
+                            list.filter {
+                                it.id in downloadedPlaylistIds || it.id.removePrefix("VL") in downloadedIdsBare
+                            }
                         } else {
                             list
                         }
                     }
-                if (!signedIn && !settings.offlineMode) {
+                if (settings.offlineMode) {
+                    val localIdSet = shownLocalPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                    val knownIds = (shownYtPlaylists.map { it.id.removePrefix("VL") } + localIdSet).toSet()
+                    val fallbackOfflineCards = buildList {
+                        val downloadsByPlaylist = downloads
+                            .filter { !it.sourcePlaylistId.isNullOrBlank() }
+                            .groupBy { it.sourcePlaylistId!!.removePrefix("VL") }
+                        val trackedByBare = trackedPlaylists.associateBy { it.id.removePrefix("VL") }
+                        val allOfflineIds = (trackedByBare.keys + downloadsByPlaylist.keys)
+                            .filterNot { it in knownIds }
+                            .distinct()
+                        for (bareId in allOfflineIds) {
+                            val tracked = trackedByBare[bareId]
+                            val dlTracks = downloadsByPlaylist[bareId].orEmpty()
+                            val count = dlTracks.size.takeIf { it > 0 } ?: tracked?.trackIds?.size ?: 0
+                            if (count <= 0) continue
+                            val title = tracked?.name?.takeIf { it.isNotBlank() } ?: "Offline playlist"
+                            if (query.isNotBlank() && !title.contains(query, ignoreCase = true)) continue
+                            add(
+                                MediaCardModel(
+                                    id = tracked?.id ?: bareId,
+                                    kind = MediaKind.PLAYLIST,
+                                    title = title,
+                                    subtitle = formatLibrarySubtitle(
+                                        typeLabel = "Offline",
+                                        username = null,
+                                        trackCount = count,
+                                    ),
+                                    thumbnailUrl = dlTracks.firstOrNull()?.track?.thumbnailUrl,
+                                ),
+                            )
+                        }
+                    }
+                    val offlineCards = sortCards(
+                        shownYtPlaylists + shownLocalPlaylists.map { it.toCard(defaultOwnerName) } + fallbackOfflineCards,
+                        sortMode,
+                    )
+                    if (offlineCards.isEmpty()) {
+                        item {
+                            EmptyLibrary(
+                                title = if (query.isNotBlank()) "No playlists match “$query”" else "No downloaded playlists",
+                                message = if (query.isNotBlank()) "Try a different name." else "Download a playlist to play it in offline mode.",
+                                action = null,
+                                onAction = {},
+                            )
+                        }
+                    } else if (gridView) {
+                        val offlineRows = offlineCards.chunked(2)
+                        itemsIndexed(
+                            items = offlineRows,
+                            key = { _, row -> "offline_" + row.joinToString("|") { it.id } },
+                        ) { rowIdx, row ->
+                            PlaylistGridRow(
+                                row = row,
+                                rowIdx = rowIdx,
+                                totalRows = offlineRows.size,
+                                selectedIds = emptySet(),
+                                downloadedIds = downloadedPlaylistIds + offlineCards.map { it.id }.toSet(),
+                                onOpen = { card ->
+                                    if (card.id.removePrefix("VL") in localIdSet) {
+                                        actions.openLocalPlaylist(card.id)
+                                    } else {
+                                        actions.openPlaylist(card.id)
+                                    }
+                                },
+                                onLongPress = null,
+                            )
+                        }
+                    } else {
+                        itemsIndexed(offlineCards, key = { _, it -> "offline_${it.id}" }) { idx, card ->
+                            PlaylistListCard(
+                                card = card,
+                                selected = false,
+                                downloaded = true,
+                                shape = connectedVerticalItemShape(idx, offlineCards.size, outer = 18.dp, inner = 6.dp),
+                                onClick = {
+                                    if (card.id.removePrefix("VL") in localIdSet) {
+                                        actions.openLocalPlaylist(card.id)
+                                    } else {
+                                        actions.openPlaylist(card.id)
+                                    }
+                                },
+                                onLongClick = null,
+                            )
+                        }
+                    }
+                } else {
+                if (!signedIn) {
                     item {
                         LikedSongsRow(
                             count = library.liked.size,
@@ -920,6 +995,7 @@ fun LibraryScreen(
                             )
                         }
                     }
+                }
                 }
             }
 

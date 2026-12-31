@@ -67,6 +67,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -216,14 +217,24 @@ private fun SearchHeader(
 ) {
     val settings = com.meoify.music.ui.navigation.LocalSettings.current
     val glassOn = settings.blurSearchBar
-    val glassAlpha = (0.76f - ((settings.blurIntensity - 12) / 48f) * 0.24f).coerceIn(0.52f, 0.76f)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassAlpha = (0.62f - ((settings.blurIntensity - 12) / 48f) * 0.28f).coerceIn(0.34f, 0.62f)
     val glassColor = if (glassOn) {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassAlpha)
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val glassBorder = if (glassOn) {
-        androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f))
+        androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                if (isDark) {
+                    listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f), androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f))
+                } else {
+                    listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f), MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                },
+            ),
+        )
     } else {
         null
     }
@@ -321,9 +332,9 @@ private fun FilterRow(
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        itemsIndexed(SearchFilter.entries) { idx, option ->
+        itemsIndexed(SearchFilter.entries) { _, option ->
             com.meoify.music.ui.components.PillChip(
                 label = when (option) {
                     SearchFilter.ALL -> "All"
@@ -336,24 +347,7 @@ private fun FilterRow(
                     SearchFilter.PROFILES -> "Profiles"
                     SearchFilter.PODCASTS -> "Podcasts"
                 },
-                leadingIcon = when (option) {
-                    SearchFilter.ALL -> com.meoify.music.ui.components.MeoifyIcons.Explore
-                    SearchFilter.SONGS -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
-                    SearchFilter.ALBUMS -> com.meoify.music.ui.components.MeoifyIcons.Album
-                    SearchFilter.ARTISTS -> com.meoify.music.ui.components.MeoifyIcons.Person
-                    SearchFilter.PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.QueueMusic
-                    SearchFilter.COMMUNITY_PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.Public
-                    SearchFilter.FEATURED_PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.AutoAwesome
-                    SearchFilter.PROFILES -> com.meoify.music.ui.components.MeoifyIcons.Verified
-                    SearchFilter.PODCASTS -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
-                },
                 selected = filter == option,
-                shape = connectedHorizontalItemShape(
-                    index = idx,
-                    count = SearchFilter.entries.size,
-                    outer = 20.dp,
-                    inner = 6.dp,
-                ),
                 onClick = { onFilterChange(option) },
             )
         }

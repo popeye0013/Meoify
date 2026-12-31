@@ -95,7 +95,15 @@ fun MeoifyTheme(
             ArtworkColorCache.extract(artUrl, artUrl)
         } else null
     }
-    val colorScheme = remember(context, settings.themePreset, settings.useAlbumArtTheme, albumSeed, darkTheme, settings.pureBlack) {
+    val colorScheme = remember(
+        context,
+        settings.themePreset,
+        settings.useAlbumArtTheme,
+        settings.monochromeTheme,
+        albumSeed,
+        darkTheme,
+        settings.pureBlack,
+    ) {
         val fallback = if (darkTheme) FallbackDarkScheme else FallbackLightScheme
         val generated = when {
             settings.useAlbumArtTheme && albumSeed != null -> runCatching {
@@ -113,7 +121,8 @@ fun MeoifyTheme(
 
             else -> fallback
         }
-        if (darkTheme && settings.pureBlack) generated.amoled() else generated
+        val themed = if (settings.monochromeTheme) generated.monochrome() else generated
+        if (darkTheme && settings.pureBlack) themed.amoled() else themed
     }
 
     MeoifyStatusBarStyle(color = colorScheme.background)
@@ -142,4 +151,46 @@ private fun ColorScheme.amoled() = copy(
     surfaceContainer = Color(0xFF101013),
     surfaceContainerHigh = Color(0xFF161619),
     surfaceContainerHighest = Color(0xFF1D1D21),
+)
+
+/** Converts a color scheme to balanced grayscale while keeping contrast intact. */
+private fun Color.toGrayscale(): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(toArgb(), hsl)
+    hsl[1] = 0f
+    return Color(ColorUtils.HSLToColor(hsl)).copy(alpha = alpha)
+}
+
+private fun ColorScheme.monochrome() = copy(
+    primary = primary.toGrayscale(),
+    onPrimary = onPrimary.toGrayscale(),
+    primaryContainer = primaryContainer.toGrayscale(),
+    onPrimaryContainer = onPrimaryContainer.toGrayscale(),
+    inversePrimary = inversePrimary.toGrayscale(),
+    secondary = secondary.toGrayscale(),
+    onSecondary = onSecondary.toGrayscale(),
+    secondaryContainer = secondaryContainer.toGrayscale(),
+    onSecondaryContainer = onSecondaryContainer.toGrayscale(),
+    tertiary = tertiary.toGrayscale(),
+    onTertiary = onTertiary.toGrayscale(),
+    tertiaryContainer = tertiaryContainer.toGrayscale(),
+    onTertiaryContainer = onTertiaryContainer.toGrayscale(),
+    background = background.toGrayscale(),
+    onBackground = onBackground.toGrayscale(),
+    surface = surface.toGrayscale(),
+    onSurface = onSurface.toGrayscale(),
+    surfaceVariant = surfaceVariant.toGrayscale(),
+    onSurfaceVariant = onSurfaceVariant.toGrayscale(),
+    surfaceTint = surfaceTint.toGrayscale(),
+    inverseSurface = inverseSurface.toGrayscale(),
+    inverseOnSurface = inverseOnSurface.toGrayscale(),
+    outline = outline.toGrayscale(),
+    outlineVariant = outlineVariant.toGrayscale(),
+    surfaceBright = surfaceBright.toGrayscale(),
+    surfaceDim = surfaceDim.toGrayscale(),
+    surfaceContainerLowest = surfaceContainerLowest.toGrayscale(),
+    surfaceContainerLow = surfaceContainerLow.toGrayscale(),
+    surfaceContainer = surfaceContainer.toGrayscale(),
+    surfaceContainerHigh = surfaceContainerHigh.toGrayscale(),
+    surfaceContainerHighest = surfaceContainerHighest.toGrayscale(),
 )

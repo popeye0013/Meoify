@@ -67,6 +67,7 @@ class SettingsStore(private val context: Context) {
         val themePreset = stringPreferencesKey("theme_preset")
         val useAlbumArtTheme = booleanPreferencesKey("use_album_art_theme")
         val pureBlack = booleanPreferencesKey("pure_black")
+        val monochromeTheme = booleanPreferencesKey("monochrome_theme")
         val smoothCorners = booleanPreferencesKey("smooth_corners")
         val blurPlayerBackground = booleanPreferencesKey("blur_player_background")
         val blurPlayerExpansion = booleanPreferencesKey("blur_player_expansion")
@@ -77,6 +78,9 @@ class SettingsStore(private val context: Context) {
         val blurSearchBar = booleanPreferencesKey("blur_search_bar")
         val blurFilterPills = booleanPreferencesKey("blur_filter_pills")
         val blurCards = booleanPreferencesKey("blur_cards")
+        val blurPlayerControls = booleanPreferencesKey("blur_player_controls")
+        val blurHeaders = booleanPreferencesKey("blur_headers")
+        val blurDetailHero = booleanPreferencesKey("blur_detail_hero")
         val excludedLocalFolders = stringPreferencesKey("excluded_local_folders")
         val blurIntensity = intPreferencesKey("blur_intensity")
         val transparentNavBar = booleanPreferencesKey("transparent_nav_bar")
@@ -138,6 +142,7 @@ class SettingsStore(private val context: Context) {
                 }.getOrDefault(ThemePreset.DYNAMIC),
                 useAlbumArtTheme = prefs[Keys.useAlbumArtTheme] ?: false,
                 pureBlack = prefs[Keys.pureBlack] ?: false,
+                monochromeTheme = prefs[Keys.monochromeTheme] ?: false,
                 smoothCorners = prefs[Keys.smoothCorners] ?: false,
                 blurPlayerBackground = prefs[Keys.blurPlayerBackground] ?: false,
                 blurPlayerExpansion = prefs[Keys.blurPlayerExpansion] ?: false,
@@ -148,6 +153,9 @@ class SettingsStore(private val context: Context) {
                 blurSearchBar = prefs[Keys.blurSearchBar] ?: false,
                 blurFilterPills = prefs[Keys.blurFilterPills] ?: false,
                 blurCards = prefs[Keys.blurCards] ?: false,
+                blurPlayerControls = prefs[Keys.blurPlayerControls] ?: false,
+                blurHeaders = prefs[Keys.blurHeaders] ?: false,
+                blurDetailHero = prefs[Keys.blurDetailHero] ?: false,
                 excludedLocalFolders = prefs[Keys.excludedLocalFolders]
                     ?.split('\n')
                     ?.map { it.trim() }
@@ -234,6 +242,10 @@ class SettingsStore(private val context: Context) {
         context.settingsStore.edit { it[Keys.pureBlack] = enabled }
     }
 
+    fun setMonochromeTheme(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.monochromeTheme] = enabled }
+    }
+
     fun setSmoothCorners(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.smoothCorners] = enabled }
     }
@@ -272,6 +284,35 @@ class SettingsStore(private val context: Context) {
 
     fun setBlurCards(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.blurCards] = enabled }
+    }
+
+    fun setBlurPlayerControls(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurPlayerControls] = enabled }
+    }
+
+    fun setBlurHeaders(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurHeaders] = enabled }
+    }
+
+    fun setBlurDetailHero(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.blurDetailHero] = enabled }
+    }
+
+    fun setAllFrostedGlass(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit {
+            it[Keys.blurPlayerBackground] = enabled
+            it[Keys.blurPlayerExpansion] = enabled
+            it[Keys.blurLyricsScreen] = enabled
+            it[Keys.blurMiniPlayer] = enabled
+            it[Keys.blurNavBar] = enabled
+            it[Keys.blurSheetsAndDialogs] = enabled
+            it[Keys.blurSearchBar] = enabled
+            it[Keys.blurFilterPills] = enabled
+            it[Keys.blurCards] = enabled
+            it[Keys.blurPlayerControls] = enabled
+            it[Keys.blurHeaders] = enabled
+            it[Keys.blurDetailHero] = enabled
+        }
     }
 
     fun setExcludedLocalFolders(folders: Set<String>) = scope.launch {

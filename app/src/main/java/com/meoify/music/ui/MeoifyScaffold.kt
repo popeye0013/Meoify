@@ -346,7 +346,8 @@ fun MeoifyScaffold(
                         it.destination is Destination.LocalPlaylist ||
                         it.destination is Destination.Liked ||
                         it.destination is Destination.Album ||
-                        it.destination is Destination.Artist
+                        it.destination is Destination.Artist ||
+                        it.destination is Destination.Browse
                 }
                 val settingsOverlay = screenTarget == ShellScreen.Settings
                 var lastPlaylistOverlay by remember { mutableStateOf<ShellScreen.Detail?>(null) }
