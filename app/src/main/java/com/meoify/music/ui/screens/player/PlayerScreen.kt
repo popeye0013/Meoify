@@ -1,17 +1,25 @@
 package com.meoify.music.ui.screens.player
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,6 +33,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -58,7 +67,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -66,27 +75,22 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.BluetoothAudio
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -256,7 +260,13 @@ fun PlayerScreen(
 
     fun settleCoverSwipe() {
         swipeScope.launch {
-            coverSwipeOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
+            coverSwipeOffset.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 300,
+                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                ),
+            )
         }
     }
 
@@ -264,7 +274,10 @@ fun PlayerScreen(
         swipeScope.launch {
             coverSwipeOffset.animateTo(
                 targetValue = direction * screenWidthPx,
-                animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow),
+                animationSpec = tween(
+                    durationMillis = 340,
+                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                ),
             )
             onCommit()
             coverSwipeOffset.snapTo(0f)
@@ -431,7 +444,15 @@ fun PlayerScreen(
                     scaleY = 1f - progress * 0.04f
                 },
         ) {
-            if (!showLyrics) {
+            AnimatedVisibility(
+                visible = !showLyrics,
+                enter = fadeIn(tween(260)) + slideInVertically(
+                    animationSpec = tween(320, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+                ) { -it / 2 },
+                exit = fadeOut(tween(180)) + slideOutVertically(
+                    animationSpec = tween(220, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)),
+                ) { -it / 2 },
+            ) {
                 NowPlayingHeader(
                     source = state.sourceTitle,
                     onClose = onClose,
@@ -444,27 +465,46 @@ fun PlayerScreen(
                 )
             }
 
-            if (showLyrics) {
-                LyricsView(
-                    lyrics = lyrics,
-                    loading = lyricsLoading,
-                    positionMs = state.positionMs,
-                    durationMs = state.durationMs,
-                    isPlaying = state.isPlaying,
-                    trackTitle = track?.title.orEmpty(),
-                    trackArtist = track?.artist.orEmpty(),
-                    artworkUrl = cover,
-                    accent = accent,
-                    blurBackground = blurLyricsScreen,
-                    onBack = { showLyrics = false },
-                    onSeek = actions.seekTo,
-                    onTogglePlay = actions.togglePlayPause,
-                    onNext = actions.skipNext,
-                    onPrevious = actions.skipPrevious,
-                    onFeedback = actions.showSnackbar,
-                )
-            } else {
-                PlayerMainContent(
+            AnimatedContent(
+                targetState = showLyrics,
+                transitionSpec = {
+                    val easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                    if (targetState) {
+                        (slideInVertically(tween(380, easing = easing)) { it / 3 } +
+                            fadeIn(tween(300, easing = easing))) togetherWith
+                            (slideOutVertically(tween(280, easing = easing)) { -it / 6 } +
+                                fadeOut(tween(220, easing = easing)))
+                    } else {
+                        (slideInVertically(tween(340, easing = easing)) { -it / 6 } +
+                            fadeIn(tween(280, easing = easing))) togetherWith
+                            (slideOutVertically(tween(340, easing = easing)) { it / 3 } +
+                                fadeOut(tween(220, easing = easing)))
+                    }
+                },
+                label = "lyrics_transition",
+                modifier = Modifier.weight(1f),
+            ) { lyricsOpen ->
+                if (lyricsOpen) {
+                    LyricsView(
+                        lyrics = lyrics,
+                        loading = lyricsLoading,
+                        positionMs = state.positionMs,
+                        durationMs = state.durationMs,
+                        isPlaying = state.isPlaying,
+                        trackTitle = track?.title.orEmpty(),
+                        trackArtist = track?.artist.orEmpty(),
+                        artworkUrl = cover,
+                        accent = accent,
+                        blurBackground = blurLyricsScreen,
+                        onBack = { showLyrics = false },
+                        onSeek = actions.seekTo,
+                        onTogglePlay = actions.togglePlayPause,
+                        onNext = actions.skipNext,
+                        onPrevious = actions.skipPrevious,
+                        onFeedback = actions.showSnackbar,
+                    )
+                } else {
+                    PlayerMainContent(
                         state = state,
                         track = track,
                         lyrics = lyrics,
@@ -565,6 +605,7 @@ fun PlayerScreen(
                             )
                         },
                     )
+                }
             }
         }
     }
@@ -646,7 +687,7 @@ private fun NowPlayingHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Filled.KeyboardArrowDown,
+                    MeoifyIcons.KeyboardArrowDown,
                     contentDescription = "Close player",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(26.dp),
@@ -683,7 +724,7 @@ private fun NowPlayingHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    MeoifyIcons.MoreVert,
                     contentDescription = "More options",
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f),
                     modifier = Modifier.size(22.dp),
@@ -746,7 +787,7 @@ private fun PlayerMenuItem(
         }
         Spacer(Modifier.width(6.dp))
         Icon(
-            Icons.Filled.KeyboardArrowRight,
+            MeoifyIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
             modifier = Modifier.size(18.dp),
@@ -976,7 +1017,7 @@ private fun QueueSwipeHandle(
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(
-                imageVector = Icons.Filled.KeyboardArrowUp,
+                imageVector = MeoifyIcons.KeyboardArrowUp,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
@@ -1011,7 +1052,7 @@ private fun PlayerControls(
                 Text(
                     text = track?.title ?: "Nothing playing",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1026,24 +1067,48 @@ private fun PlayerControls(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            CircleAction(
-                icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = if (liked) "Remove from liked songs" else "Like",
-                tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                size = 46.dp,
-                background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                onClick = { track?.let { actions.toggleLike(it) } },
-            )
-            Spacer(Modifier.width(10.dp))
-            CircleAction(
-                icon = Icons.Filled.FormatQuote,
-                contentDescription = "Lyrics",
-                tint = MaterialTheme.colorScheme.onSurface,
-                size = 46.dp,
-                background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                onClick = onShowLyrics,
-            )
+            Spacer(Modifier.width(12.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        track?.let { actions.toggleLike(it) }
+                    },
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(0, 2, outer = 22.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.size(width = 48.dp, height = 46.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (liked) Icons.Filled.Favorite else MeoifyIcons.FavoriteBorder,
+                            contentDescription = if (liked) "Remove from liked songs" else "Like",
+                            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onShowLyrics()
+                    },
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 2, outer = 22.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.size(width = 48.dp, height = 46.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = MeoifyIcons.FormatQuote,
+                            contentDescription = "Lyrics",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -1080,29 +1145,86 @@ private fun PlayerControls(
 
         Spacer(Modifier.height(12.dp))
 
+        val prevInteraction = remember { MutableInteractionSource() }
+        val prevPressed by prevInteraction.collectIsPressedAsState()
+        val prevScale by animateFloatAsState(
+            targetValue = if (prevPressed) 0.84f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+            label = "prev_scale",
+        )
+
+        val playInteraction = remember { MutableInteractionSource() }
+        val playPressed by playInteraction.collectIsPressedAsState()
+        val playScale by animateFloatAsState(
+            targetValue = if (playPressed) 0.92f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+            label = "play_scale",
+        )
+
+        val nextInteraction = remember { MutableInteractionSource() }
+        val nextPressed by nextInteraction.collectIsPressedAsState()
+        val nextScale by animateFloatAsState(
+            targetValue = if (nextPressed) 0.84f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+            label = "next_scale",
+        )
+
+        val tonalButtonColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.92f)
+        val tonalIconColor = MaterialTheme.colorScheme.onSurface
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CircleAction(
-                icon = Icons.Filled.SkipPrevious,
-                contentDescription = "Previous",
-                tint = MaterialTheme.colorScheme.onSurface,
-                size = 54.dp,
-                background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                onClick = actions.skipPrevious,
-            )
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    actions.skipPrevious()
+                },
+                interactionSource = prevInteraction,
+                shape = CircleShape,
+                color = tonalButtonColor,
+                modifier = Modifier
+                    .size(64.dp)
+                    .graphicsLayer {
+                        scaleX = prevScale
+                        scaleY = prevScale
+                    },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MeoifyIcons.SkipPrevious,
+                        contentDescription = "Previous",
+                        tint = tonalIconColor,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     (onTogglePlayOverride ?: actions.togglePlayPause)()
                 },
+                interactionSource = playInteraction,
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .weight(1f)
-                    .height(58.dp),
+                    .height(72.dp)
+                    .graphicsLayer {
+                        scaleX = playScale
+                        scaleY = playScale
+                    },
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -1112,17 +1234,17 @@ private fun PlayerControls(
                     if (state.isPreparing || state.isBuffering) {
                         com.meoify.music.ui.components.ExpressiveLoadingIndicator(
                             color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(26.dp),
                         )
                         Spacer(Modifier.width(10.dp))
                     } else {
                         Icon(
-                            imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            imageVector = if (state.isPlaying) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(32.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                     }
                     Text(
                         text = if (state.isPlaying) "Pause" else "Play",
@@ -1132,14 +1254,30 @@ private fun PlayerControls(
                     )
                 }
             }
-            CircleAction(
-                icon = Icons.Filled.SkipNext,
-                contentDescription = "Next",
-                tint = MaterialTheme.colorScheme.onSurface,
-                size = 54.dp,
-                background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                onClick = actions.skipNext,
-            )
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    actions.skipNext()
+                },
+                interactionSource = nextInteraction,
+                shape = CircleShape,
+                color = tonalButtonColor,
+                modifier = Modifier
+                    .size(64.dp)
+                    .graphicsLayer {
+                        scaleX = nextScale
+                        scaleY = nextScale
+                    },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MeoifyIcons.SkipNext,
+                        contentDescription = "Next",
+                        tint = tonalIconColor,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(14.dp))
@@ -1162,7 +1300,7 @@ private fun PlayerControls(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Rounded.Shuffle,
+                        MeoifyIcons.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (shuffleActive) {
                             MaterialTheme.colorScheme.primary
@@ -1192,16 +1330,16 @@ private fun PlayerControls(
                 Box(contentAlignment = Alignment.Center) {
                     if (state.muted) {
                         Icon(
-                            imageVector = Icons.Filled.VolumeOff,
+                            imageVector = MeoifyIcons.VolumeOff,
                             contentDescription = "Muted",
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(22.dp),
                         )
                     } else {
-                        val icon = if (isBt) Icons.Rounded.BluetoothAudio else when (state.outputType) {
-                            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Icons.Rounded.Headphones
-                            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> Icons.Rounded.Usb
-                            else -> Icons.Rounded.Speaker
+                        val icon = if (isBt) MeoifyIcons.BluetoothAudio else when (state.outputType) {
+                            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> MeoifyIcons.Headphones
+                            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> MeoifyIcons.Usb
+                            else -> MeoifyIcons.Speaker
                         }
                         BadgedBox(
                             badge = {
@@ -1245,7 +1383,7 @@ private fun PlayerControls(
                         imageVector = if (state.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) {
                             Icons.Rounded.RepeatOne
                         } else {
-                            Icons.Rounded.Repeat
+                            MeoifyIcons.Repeat
                         },
                         contentDescription = "Repeat",
                         tint = if (repeatActive) {
@@ -1608,7 +1746,7 @@ private fun LyricsView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Filled.KeyboardArrowDown,
+                            MeoifyIcons.KeyboardArrowDown,
                             contentDescription = "Back to player",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -1651,7 +1789,7 @@ private fun LyricsView(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (pickerMode) Icons.Filled.Close else Icons.Filled.Share,
+                            imageVector = if (pickerMode) MeoifyIcons.Close else MeoifyIcons.Share,
                             contentDescription = if (pickerMode) "Cancel lyric selection" else "Select lyrics to share",
                             tint = if (pickerMode) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp),
@@ -1800,7 +1938,7 @@ private fun LyricsView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Share,
+                                imageVector = MeoifyIcons.Share,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(18.dp),
@@ -1844,7 +1982,7 @@ private fun LyricsView(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircleAction(
-                        icon = Icons.Filled.SkipPrevious,
+                        icon = MeoifyIcons.SkipPrevious,
                         contentDescription = "Previous",
                         tint = MaterialTheme.colorScheme.onSurface,
                         size = 48.dp,
@@ -1863,7 +2001,7 @@ private fun LyricsView(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                imageVector = if (isPlaying) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                                 contentDescription = if (isPlaying) "Pause" else "Play",
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(30.dp),
@@ -1872,7 +2010,7 @@ private fun LyricsView(
                     }
                     Spacer(Modifier.width(14.dp))
                     CircleAction(
-                        icon = Icons.Filled.SkipNext,
+                        icon = MeoifyIcons.SkipNext,
                         contentDescription = "Next",
                         tint = MaterialTheme.colorScheme.onSurface,
                         size = 48.dp,
@@ -1970,7 +2108,7 @@ private fun QueueSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.SkipPrevious,
+                                imageVector = MeoifyIcons.SkipPrevious,
                                 contentDescription = "Previous track",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -1988,7 +2126,7 @@ private fun QueueSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Delete,
+                                imageVector = MeoifyIcons.Delete,
                                 contentDescription = "Clear upcoming songs",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -2062,7 +2200,7 @@ private fun QueueSheet(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Delete,
+                                            imageVector = MeoifyIcons.Delete,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onErrorContainer.copy(
                                                 alpha = dismissFraction.coerceIn(0f, 1f),
@@ -2166,7 +2304,7 @@ private fun SleepTimerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Filled.Timer,
+                            MeoifyIcons.Timer,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
@@ -2189,7 +2327,7 @@ private fun SleepTimerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Filled.Close,
+                            MeoifyIcons.Close,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),

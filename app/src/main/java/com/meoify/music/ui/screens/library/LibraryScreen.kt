@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.library
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.Manifest
 import android.content.ContentUris
 import android.content.pm.PackageManager
@@ -16,9 +18,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,29 +39,30 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.ViewList
-import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -68,6 +73,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -185,10 +192,10 @@ fun LibraryScreen(
                 val exactCount = liveTrackCounts[bareId]
                 val owner = extractSubtitleOwner(card.subtitle) ?: defaultOwnerName
                 val count = exactCount ?: songCountOrNull(card.subtitle)
-                val typeLabel = if (card.kind == MediaKind.MIX || bareId.startsWith("RD")) {
-                    "Mix"
-                } else {
-                    "Playlist"
+                val typeLabel = when {
+                    isPodcastCard(card) -> "Podcast"
+                    card.kind == MediaKind.MIX || bareId.startsWith("RD") -> "Mix"
+                    else -> "Playlist"
                 }
                 formatLibrarySubtitle(
                     typeLabel = typeLabel,
@@ -315,11 +322,23 @@ fun LibraryScreen(
     ) { granted ->
         hasAudioPermission = granted
     }
-    var deviceFiles by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var deviceEntries by remember { mutableStateOf<List<DeviceAudioEntry>>(emptyList()) }
     var deviceFilesLoading by remember { mutableStateOf(false) }
     var deviceFilesRefreshKey by remember { mutableIntStateOf(0) }
-    val filteredDeviceFiles = remember(deviceFiles, query, sortMode) {
-        val matching = if (query.isBlank()) deviceFiles else deviceFiles.filter {
+    var showDeviceFilesOptionsSheet by remember { mutableStateOf(false) }
+    val excludedFolders = settings.excludedLocalFolders
+    val deviceFolderCounts = remember(deviceEntries) {
+        deviceEntries
+            .groupingBy { it.folder }
+            .eachCount()
+            .entries
+            .sortedBy { it.key.lowercase() }
+    }
+    val filteredDeviceFiles = remember(deviceEntries, excludedFolders, query, sortMode) {
+        val allowed = deviceEntries
+            .filter { it.folder !in excludedFolders }
+            .map { it.track }
+        val matching = if (query.isBlank()) allowed else allowed.filter {
             it.title.contains(query, ignoreCase = true) ||
                 it.artist.contains(query, ignoreCase = true) ||
                 (it.album?.contains(query, ignoreCase = true) == true)
@@ -364,8 +383,13 @@ fun LibraryScreen(
         }
     }
     val rawFilter = runCatching { LibraryFilter.valueOf(filterName) }.getOrDefault(LibraryFilter.All)
+    val offlineFilters = buildList {
+        add(LibraryFilter.Playlists)
+        add(LibraryFilter.Downloads)
+        if (downloadPrefs.showDeviceFiles) add(LibraryFilter.DeviceFiles)
+    }
     val filter = when {
-        settings.offlineMode -> LibraryFilter.Downloads
+        settings.offlineMode -> if (rawFilter in offlineFilters) rawFilter else LibraryFilter.Downloads
         rawFilter == LibraryFilter.DeviceFiles && !downloadPrefs.showDeviceFiles -> LibraryFilter.All
         else -> rawFilter
     }
@@ -398,7 +422,7 @@ fun LibraryScreen(
     LaunchedEffect(filter, hasAudioPermission, deviceFilesRefreshKey) {
         if (filter == LibraryFilter.DeviceFiles && hasAudioPermission) {
             deviceFilesLoading = true
-            deviceFiles = withContext(Dispatchers.IO) { scanDeviceAudioFiles(context) }
+            deviceEntries = withContext(Dispatchers.IO) { scanDeviceAudioFiles(context) }
             deviceFilesLoading = false
         }
     }
@@ -426,7 +450,7 @@ fun LibraryScreen(
                         value = libraryQuery,
                         onValueChange = { libraryQuery = it },
                         placeholder = { Text("Search in library") },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         singleLine = true,
                         shape = RoundedCornerShape(28.dp),
                         modifier = Modifier.weight(1f),
@@ -466,7 +490,7 @@ fun LibraryScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (librarySearchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            imageVector = if (librarySearchOpen) MeoifyIcons.Close else Icons.Rounded.Search,
                             contentDescription = if (librarySearchOpen) {
                                 "Close library search"
                             } else {
@@ -486,7 +510,7 @@ fun LibraryScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.Add,
+                            imageVector = MeoifyIcons.Add,
                             contentDescription = "Create or import playlist",
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(22.dp),
@@ -503,7 +527,7 @@ fun LibraryScreen(
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 val visibleFilters = if (settings.offlineMode) {
-                    listOf(LibraryFilter.Downloads)
+                    offlineFilters
                 } else {
                     LibraryFilter.entries.filter {
                         it != LibraryFilter.DeviceFiles || downloadPrefs.showDeviceFiles
@@ -521,8 +545,19 @@ fun LibraryScreen(
                                 LibraryFilter.Songs -> "Tracks"
                                 LibraryFilter.Albums -> "Albums"
                                 LibraryFilter.Artists -> "Artists"
+                                LibraryFilter.Podcasts -> "Podcasts"
                                 LibraryFilter.DeviceFiles -> "Device files"
                                 LibraryFilter.Downloads -> "Downloads"
+                            },
+                            leadingIcon = when (f) {
+                                LibraryFilter.All -> com.meoify.music.ui.components.MeoifyIcons.GridView
+                                LibraryFilter.Playlists -> com.meoify.music.ui.components.MeoifyIcons.QueueMusic
+                                LibraryFilter.Songs -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
+                                LibraryFilter.Albums -> com.meoify.music.ui.components.MeoifyIcons.Album
+                                LibraryFilter.Artists -> com.meoify.music.ui.components.MeoifyIcons.Person
+                                LibraryFilter.Podcasts -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
+                                LibraryFilter.DeviceFiles -> com.meoify.music.ui.components.MeoifyIcons.Folder
+                                LibraryFilter.Downloads -> com.meoify.music.ui.components.MeoifyIcons.Download
                             },
                             selected = filter == f,
                             shape = connectedHorizontalItemShape(
@@ -546,38 +581,80 @@ fun LibraryScreen(
                 ) {
                     Surface(
                         onClick = { showSortSheet = true },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "Sort library",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(17.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.Sort,
+                                    contentDescription = "Sort library",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Sort: ${sortMode.label}",
+                                text = sortMode.label,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                MeoifyIcons.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     val showRefresh = signedIn || filter == LibraryFilter.DeviceFiles
-                    val iconCount = if (showRefresh) 2 else 1
+                    val showDeviceOptions = filter == LibraryFilter.DeviceFiles
+                    val iconCount = 1 + (if (showRefresh) 1 else 0) + (if (showDeviceOptions) 1 else 0)
+                    var nextIconIdx = 0
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (showDeviceOptions) {
+                            val optsIdx = nextIconIdx++
+                            Surface(
+                                onClick = { showDeviceFilesOptionsSheet = true },
+                                shape = connectedHorizontalItemShape(optsIdx, iconCount, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MeoifyIcons.Tune,
+                                        contentDescription = "Local folders & scan",
+                                        tint = if (excludedFolders.isNotEmpty()) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
                         if (showRefresh) {
+                            val refreshIdx = nextIconIdx++
                             Surface(
                                 onClick = {
                                     if (filter == LibraryFilter.DeviceFiles) {
@@ -586,7 +663,7 @@ fun LibraryScreen(
                                         app.container.ytLibrary.refresh()
                                     }
                                 },
-                                shape = connectedHorizontalItemShape(0, iconCount, outer = 20.dp, inner = 6.dp),
+                                shape = connectedHorizontalItemShape(refreshIdx, iconCount, outer = 20.dp, inner = 6.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ) {
                                 Box(
@@ -595,7 +672,7 @@ fun LibraryScreen(
                                 ) {
                                     val refreshing = ytLoading || deviceFilesLoading
                                     Icon(
-                                        imageVector = Icons.Filled.Refresh,
+                                        imageVector = MeoifyIcons.Refresh,
                                         contentDescription = if (refreshing) "Refreshing library" else "Refresh library",
                                         tint = if (refreshing) {
                                             MaterialTheme.colorScheme.primary
@@ -610,7 +687,7 @@ fun LibraryScreen(
                         Surface(
                             onClick = { app.container.settings.setLibraryGridView(!gridView) },
                             shape = connectedHorizontalItemShape(
-                                iconCount - 1,
+                                nextIconIdx,
                                 iconCount,
                                 outer = 20.dp,
                                 inner = 6.dp,
@@ -622,7 +699,7 @@ fun LibraryScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = if (gridView) Icons.Filled.ViewList else Icons.Filled.GridView,
+                                    imageVector = if (gridView) Icons.Rounded.ViewList else MeoifyIcons.GridView,
                                     contentDescription = if (gridView) "Show as list" else "Show as grid",
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp),
@@ -715,7 +792,28 @@ fun LibraryScreen(
             }
 
             LibraryFilter.Playlists -> {
-                if (!signedIn) {
+                val downloadedIdsBare = downloadedPlaylistIds.map { it.removePrefix("VL") }.toSet()
+                val shownYtPlaylists = filteredPlaylists
+                    .filterNot(::isPodcastCard)
+                    .let { list ->
+                        if (settings.offlineMode) {
+                            list.filter {
+                                it.id in downloadedPlaylistIds || it.id.removePrefix("VL") in downloadedIdsBare
+                            }
+                        } else {
+                            list
+                        }
+                    }
+                val shownLocalPlaylists = sortedLocalPlaylists
+                    .filterNot(::isPodcastLocal)
+                    .let { list ->
+                        if (settings.offlineMode) {
+                            list.filter { it.id in downloadedPlaylistIds }
+                        } else {
+                            list
+                        }
+                    }
+                if (!signedIn && !settings.offlineMode) {
                     item {
                         LikedSongsRow(
                             count = library.liked.size,
@@ -726,25 +824,29 @@ fun LibraryScreen(
 
                 if (signedIn) {
                     when {
-                        filteredPlaylists.isEmpty() && ytLoading -> items(3) {
+                        shownYtPlaylists.isEmpty() && ytLoading -> items(3) {
                             YtPlaylistSkeleton()
                         }
 
-                        filteredPlaylists.isEmpty() -> item {
+                        shownYtPlaylists.isEmpty() -> item {
                             EmptyLibrary(
-                                title = if (query.isBlank()) "No playlists on this account" else "No playlists match “$query”",
-                                message = if (query.isBlank()) {
-                                    "Playlists you create in Meoify are saved straight to your YouTube Music account."
-                                } else {
-                                    "Try a different name."
+                                title = when {
+                                    query.isNotBlank() -> "No playlists match “$query”"
+                                    settings.offlineMode -> "No downloaded playlists"
+                                    else -> "No playlists on this account"
                                 },
-                                action = "New playlist",
-                                onAction = { onShowCreatePlaylist(true) },
+                                message = when {
+                                    query.isNotBlank() -> "Try a different name."
+                                    settings.offlineMode -> "Download a playlist to play it in offline mode."
+                                    else -> "Playlists you create in Meoify are saved straight to your YouTube Music account."
+                                },
+                                action = if (settings.offlineMode) null else "New playlist",
+                                onAction = { if (!settings.offlineMode) onShowCreatePlaylist(true) },
                             )
                         }
 
                         gridView -> run {
-                            val playlistRows = filteredPlaylists.chunked(2)
+                            val playlistRows = shownYtPlaylists.chunked(2)
                             itemsIndexed(
                                 items = playlistRows,
                                 key = { _, row -> "yt_" + row.joinToString("|") { it.id } },
@@ -761,33 +863,37 @@ fun LibraryScreen(
                             }
                         }
 
-                        else -> itemsIndexed(filteredPlaylists, key = { _, it -> it.id }) { idx, card ->
+                        else -> itemsIndexed(shownYtPlaylists, key = { _, it -> it.id }) { idx, card ->
                             PlaylistListCard(
                                 card = card,
                                 selected = false,
                                 downloaded = card.id in downloadedPlaylistIds,
-                                shape = connectedVerticalItemShape(idx, filteredPlaylists.size, outer = 18.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(idx, shownYtPlaylists.size, outer = 18.dp, inner = 6.dp),
                                 onClick = { actions.openPlaylist(card.id) },
                                 onLongClick = null,
                             )
                         }
                     }
                 } else {
-                    if (sortedLocalPlaylists.isEmpty()) {
+                    if (shownLocalPlaylists.isEmpty()) {
                         item {
                             EmptyLibrary(
-                                title = if (query.isBlank()) "Create your first playlist" else "No playlists match “$query”",
-                                message = if (query.isBlank()) {
-                                    "Collect the songs you love and keep them in one place."
-                                } else {
-                                    "Try a different name."
+                                title = when {
+                                    query.isNotBlank() -> "No playlists match “$query”"
+                                    settings.offlineMode -> "No downloaded playlists"
+                                    else -> "Create your first playlist"
                                 },
-                                action = "New playlist",
-                                onAction = { onShowCreatePlaylist(true) },
+                                message = when {
+                                    query.isNotBlank() -> "Try a different name."
+                                    settings.offlineMode -> "Download a playlist to play it in offline mode."
+                                    else -> "Collect the songs you love and keep them in one place."
+                                },
+                                action = if (settings.offlineMode) null else "New playlist",
+                                onAction = { if (!settings.offlineMode) onShowCreatePlaylist(true) },
                             )
                         }
                     } else if (gridView) {
-                        val localRows = sortedLocalPlaylists.chunked(2)
+                        val localRows = shownLocalPlaylists.chunked(2)
                         itemsIndexed(
                             items = localRows,
                             key = { _, row -> "local_" + row.joinToString("|") { it.id } },
@@ -803,12 +909,12 @@ fun LibraryScreen(
                             )
                         }
                     } else {
-                        itemsIndexed(sortedLocalPlaylists, key = { _, it -> it.id }) { idx, playlist ->
+                        itemsIndexed(shownLocalPlaylists, key = { _, it -> it.id }) { idx, playlist ->
                             PlaylistListCard(
                                 card = playlist.toCard(defaultOwnerName),
                                 selected = false,
                                 downloaded = playlist.id in downloadedPlaylistIds,
-                                shape = connectedVerticalItemShape(idx, sortedLocalPlaylists.size, outer = 18.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(idx, shownLocalPlaylists.size, outer = 18.dp, inner = 6.dp),
                                 onClick = { actions.openLocalPlaylist(playlist.id) },
                                 onLongClick = null,
                             )
@@ -903,6 +1009,58 @@ fun LibraryScreen(
                 }
             }
 
+            LibraryFilter.Podcasts -> {
+                val podcastCards = if (signedIn) {
+                    filteredPlaylists.filter(::isPodcastCard)
+                } else {
+                    sortedLocalPlaylists.filter(::isPodcastLocal).map { it.toCard(defaultOwnerName) }
+                }.filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
+                if (podcastCards.isEmpty()) {
+                    item {
+                        EmptyLibrary(
+                            title = if (query.isBlank()) "No saved podcasts yet" else "No podcasts match “$query”",
+                            message = if (query.isBlank()) {
+                                "Discover and save podcast shows to play them here."
+                            } else {
+                                "Try a different name."
+                            },
+                            action = if (query.isBlank()) "Browse podcasts" else null,
+                            onAction = {
+                                actions.openBrowse("FEmusic_podcasts", null, "Podcasts", "Shows & episodes")
+                            },
+                        )
+                    }
+                } else if (gridView) {
+                    val podRows = podcastCards.chunked(2)
+                    itemsIndexed(podRows, key = { _, row -> "pod_" + row.joinToString("|") { it.id } }) { rowIdx, row ->
+                        PlaylistGridRow(
+                            row = row,
+                            rowIdx = rowIdx,
+                            totalRows = podRows.size,
+                            selectedIds = emptySet(),
+                            downloadedIds = downloadedPlaylistIds,
+                            onOpen = { card ->
+                                if (signedIn) actions.openPlaylist(card.id) else actions.openLocalPlaylist(card.id)
+                            },
+                            onLongPress = null,
+                        )
+                    }
+                } else {
+                    itemsIndexed(podcastCards, key = { _, it -> "pod_${it.id}" }) { idx, card ->
+                        PlaylistListCard(
+                            card = card,
+                            selected = false,
+                            downloaded = card.id in downloadedPlaylistIds,
+                            shape = connectedVerticalItemShape(idx, podcastCards.size, outer = 18.dp, inner = 6.dp),
+                            onClick = {
+                                if (signedIn) actions.openPlaylist(card.id) else actions.openLocalPlaylist(card.id)
+                            },
+                            onLongClick = null,
+                        )
+                    }
+                }
+            }
+
             LibraryFilter.Artists -> {
                 if (signedIn && filteredArtists.isEmpty() && ytLoading) {
                     items(3) { YtPlaylistSkeleton() }
@@ -961,14 +1119,29 @@ fun LibraryScreen(
                 } else if (filteredDeviceFiles.isEmpty()) {
                     item {
                         EmptyLibrary(
-                            title = if (query.isBlank()) "No device audio files" else "No files match “$query”",
-                            message = if (query.isBlank()) {
-                                "MP3, FLAC, M4A and other audio files on your device appear here."
-                            } else {
-                                "Try a different title, artist, or album."
+                            title = when {
+                                query.isNotBlank() -> "No files match “$query”"
+                                excludedFolders.isNotEmpty() && deviceEntries.isNotEmpty() -> "All folders hidden"
+                                else -> "No device audio files"
                             },
-                            action = "Refresh",
-                            onAction = { deviceFilesRefreshKey++ },
+                            message = when {
+                                query.isNotBlank() -> "Try a different title, artist, or album."
+                                excludedFolders.isNotEmpty() && deviceEntries.isNotEmpty() ->
+                                    "Enable one or more folders in Local folders & scan to show audio files."
+                                else -> "MP3, FLAC, M4A and other audio files on your device appear here."
+                            },
+                            action = if (excludedFolders.isNotEmpty() && deviceEntries.isNotEmpty()) {
+                                "Manage folders"
+                            } else {
+                                "Refresh"
+                            },
+                            onAction = {
+                                if (excludedFolders.isNotEmpty() && deviceEntries.isNotEmpty()) {
+                                    showDeviceFilesOptionsSheet = true
+                                } else {
+                                    deviceFilesRefreshKey++
+                                }
+                            },
                         )
                     }
                 } else if (gridView) {
@@ -1070,6 +1243,35 @@ fun LibraryScreen(
         item { Spacer(Modifier.height(28.dp)) }
     }
 
+    if (showDeviceFilesOptionsSheet) {
+        LocalFoldersAndScanSheet(
+            folders = deviceFolderCounts,
+            excludedFolders = excludedFolders,
+            totalFiles = deviceEntries.size,
+            visibleFiles = filteredDeviceFiles.size,
+            scanning = deviceFilesLoading,
+            hasPermission = hasAudioPermission,
+            onRequestPermission = {
+                showDeviceFilesOptionsSheet = false
+                audioPermissionLauncher.launch(audioPermission)
+            },
+            onRescan = {
+                if (hasAudioPermission) {
+                    deviceFilesRefreshKey++
+                    actions.showSnackbar("Scanning device audio files…")
+                } else {
+                    audioPermissionLauncher.launch(audioPermission)
+                }
+            },
+            onToggleFolder = { folder, enabled ->
+                val updated = if (enabled) excludedFolders - folder else excludedFolders + folder
+                app.container.settings.setExcludedLocalFolders(updated)
+            },
+            onShowAllFolders = { app.container.settings.setExcludedLocalFolders(emptySet()) },
+            onDismiss = { showDeviceFilesOptionsSheet = false },
+        )
+    }
+
     if (showSortSheet) {
         ModalBottomSheet(
             onDismissRequest = { showSortSheet = false },
@@ -1134,7 +1336,7 @@ fun LibraryScreen(
                             }
                             if (selected) {
                                 Icon(
-                                    Icons.Filled.Check,
+                                    MeoifyIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
@@ -1166,7 +1368,7 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     LibraryCreateOption(
-                        icon = Icons.Filled.PlaylistAdd,
+                        icon = Icons.Rounded.PlaylistAdd,
                         title = "Create playlist",
                         description = "Create a playlist with songs or episodes.",
                         shape = connectedVerticalItemShape(0, 3, outer = 20.dp, inner = 6.dp),
@@ -1175,7 +1377,7 @@ fun LibraryScreen(
                         onShowCreatePlaylist(true)
                     }
                     LibraryCreateOption(
-                        icon = Icons.Filled.LibraryMusic,
+                        icon = MeoifyIcons.LibraryMusic,
                         title = "Import playlist",
                         description = "Import from Spotify, Apple Music, YouTube, Deezer, Tidal, Amazon or files.",
                         shape = connectedVerticalItemShape(1, 3, outer = 20.dp, inner = 6.dp),
@@ -1184,7 +1386,7 @@ fun LibraryScreen(
                         showImportSourceSheet = true
                     }
                     LibraryCreateOption(
-                        icon = Icons.Filled.AutoAwesome,
+                        icon = MeoifyIcons.AutoAwesome,
                         title = "Smart mixes",
                         description = "Generate mood and genre mixes from your liked songs.",
                         shape = connectedVerticalItemShape(2, 3, outer = 20.dp, inner = 6.dp),
@@ -1273,7 +1475,7 @@ fun LibraryScreen(
     if (showSmartMixPrompt) {
         AlertDialog(
             onDismissRequest = { if (!generatingMixes) showSmartMixPrompt = false },
-            icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+            icon = { Icon(MeoifyIcons.AutoAwesome, contentDescription = null) },
             title = { Text("Generate smart mixes?") },
             text = {
                 Column {
@@ -1638,7 +1840,7 @@ fun LibraryScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        Icons.Filled.Folder,
+                                        MeoifyIcons.Folder,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(16.dp),
@@ -1731,7 +1933,7 @@ fun LibraryScreen(
                                             )
                                         } else {
                                             Icon(
-                                                imageVector = Icons.Filled.PlaylistAdd,
+                                                imageVector = Icons.Rounded.PlaylistAdd,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(26.dp),
@@ -1999,7 +2201,7 @@ private data class PlaylistTarget(
     val fromYouTube: Boolean,
 )
 
-enum class LibraryFilter { All, Playlists, Songs, Albums, Artists, Downloads, DeviceFiles }
+enum class LibraryFilter { All, Playlists, Songs, Albums, Artists, Podcasts, Downloads, DeviceFiles }
 
 private enum class ImportSource(
     val title: String,
@@ -2011,43 +2213,43 @@ private enum class ImportSource(
         title = "Spotify",
         subtitle = "Paste a Spotify link",
         placeholder = "open.spotify.com/playlist/…",
-        icon = Icons.Filled.LibraryMusic,
+        icon = MeoifyIcons.LibraryMusic,
     ),
     APPLE_MUSIC(
         title = "Apple Music",
         subtitle = "Paste an Apple Music link",
         placeholder = "music.apple.com/…/playlist/pl.…",
-        icon = Icons.Filled.Album,
+        icon = MeoifyIcons.Album,
     ),
     YOUTUBE_MUSIC(
         title = "YouTube Music",
         subtitle = "Import public playlists from YouTube or YouTube Music links",
         placeholder = "music.youtube.com/playlist?list=…",
-        icon = Icons.Filled.MusicNote,
+        icon = MeoifyIcons.MusicNote,
     ),
     DEEZER(
         title = "Deezer",
         subtitle = "Paste a Deezer link",
         placeholder = "deezer.com/playlist/…",
-        icon = Icons.Filled.GraphicEq,
+        icon = MeoifyIcons.GraphicEq,
     ),
     TIDAL(
         title = "Tidal",
         subtitle = "Paste a Tidal link",
         placeholder = "tidal.com/browse/playlist/…",
-        icon = Icons.Filled.Waves,
+        icon = Icons.Rounded.Waves,
     ),
     AMAZON_MUSIC(
         title = "Amazon Music",
         subtitle = "Paste an Amazon Music link",
         placeholder = "music.amazon.com/playlists/…",
-        icon = Icons.Filled.QueueMusic,
+        icon = MeoifyIcons.QueueMusic,
     ),
     FILE_OR_TEXT(
         title = "File or text",
         subtitle = "Import playlist files (CSV, TSV, M3U, M3U8, JSON)",
         placeholder = "Artist - Song Title",
-        icon = Icons.Filled.Description,
+        icon = Icons.Rounded.Description,
     ),
 }
 
@@ -2094,6 +2296,7 @@ private fun PlaylistGridRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .padding(horizontal = 16.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -2104,6 +2307,7 @@ private fun PlaylistGridRow(
                 onLongClick = onLongPress?.let { cb -> { cb(card) } },
                 selected = card.id in selectedIds,
                 downloaded = card.id in downloadedIds,
+                fixedTitleLines = false,
                 shape = connectedGridItemShape(
                     row = rowIdx,
                     col = colIdx,
@@ -2112,7 +2316,9 @@ private fun PlaylistGridRow(
                     outer = 20.dp,
                     inner = 6.dp,
                 ),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
                 width = null,
             )
         }
@@ -2144,7 +2350,7 @@ private fun LikedSongsRow(count: Int, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Filled.Favorite,
+                    MeoifyIcons.FavoriteBorder,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(28.dp),
@@ -2208,7 +2414,7 @@ private fun PlaylistRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Filled.LibraryMusic,
+                            MeoifyIcons.LibraryMusic,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.9f),
                         )
@@ -2233,7 +2439,7 @@ private fun PlaylistRow(
             }
             IconButton(onClick = onMenu) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    MeoifyIcons.MoreVert,
                     contentDescription = "Playlist options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2282,7 +2488,7 @@ private fun YtPlaylistRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Filled.LibraryMusic,
+                            MeoifyIcons.LibraryMusic,
                             contentDescription = null,
                             tint = Color.White.copy(alpha = 0.9f),
                         )
@@ -2309,7 +2515,7 @@ private fun YtPlaylistRow(
             }
             IconButton(onClick = onMenu) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    MeoifyIcons.MoreVert,
                     contentDescription = "Playlist options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2389,7 +2595,7 @@ private fun PlaylistMenu(
                     .padding(vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Edit, contentDescription = null)
+                Icon(MeoifyIcons.Edit, contentDescription = null)
                 Spacer(Modifier.width(14.dp))
                 Text("Rename playlist", style = MaterialTheme.typography.bodyLarge)
             }
@@ -2400,7 +2606,7 @@ private fun PlaylistMenu(
                     .padding(vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                Icon(MeoifyIcons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.width(14.dp))
                 Text(
                     "Delete playlist",
@@ -2412,13 +2618,30 @@ private fun PlaylistMenu(
     }
 }
 
-/** A local playlist as the card model the Library renders. */
+private fun isPodcastCard(card: MediaCardModel): Boolean {
+    val bare = card.id.removePrefix("VL")
+    val text = "${card.title} ${card.subtitle.orEmpty()}".lowercase()
+    return bare.startsWith("MPSP", ignoreCase = true) ||
+        text.contains("podcast") || text.contains("episode") || text.contains("show")
+}
+
+private fun isPodcastLocal(playlist: LocalPlaylist): Boolean {
+    val text = "${playlist.name} ${playlist.creator.orEmpty()}".lowercase()
+    return playlist.sourceId?.startsWith("MPSP", ignoreCase = true) == true ||
+        text.contains("podcast") || text.contains("episode") || text.contains("show")
+}
+
+/** A local playlist or saved podcast as the card model the Library renders. */
 private fun LocalPlaylist.toCard(ownerName: String): MediaCardModel = MediaCardModel(
     id = id,
     kind = if (isMix) MediaKind.MIX else MediaKind.PLAYLIST,
     title = name,
     subtitle = formatLibrarySubtitle(
-        typeLabel = if (isMix) "Mix" else "Playlist",
+        typeLabel = when {
+            isPodcastLocal(this) -> "Podcast"
+            isMix -> "Mix"
+            else -> "Playlist"
+        },
         username = creator?.takeIf { it.isNotBlank() } ?: ownerName,
         trackCount = tracks.size,
     ),
@@ -2496,8 +2719,223 @@ private fun TrackGridRow(
     }
 }
 
-private fun scanDeviceAudioFiles(context: android.content.Context): List<Track> {
-    val results = mutableListOf<Track>()
+private data class DeviceAudioEntry(
+    val track: Track,
+    val folder: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LocalFoldersAndScanSheet(
+    folders: List<Map.Entry<String, Int>>,
+    excludedFolders: Set<String>,
+    totalFiles: Int,
+    visibleFiles: Int,
+    scanning: Boolean,
+    hasPermission: Boolean,
+    onRequestPermission: () -> Unit,
+    onRescan: () -> Unit,
+    onToggleFolder: (String, Boolean) -> Unit,
+    onShowAllFolders: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MeoifyIcons.Folder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Local folders & scan",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = if (hasPermission) {
+                            "$visibleFiles of $totalFiles ${if (totalFiles == 1) "file" else "files"} • ${folders.size} ${if (folders.size == 1) "folder" else "folders"}"
+                        } else {
+                            "Storage permission required to scan audio files"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val actionCount = if (excludedFolders.isNotEmpty()) 2 else 1
+                Surface(
+                    onClick = if (hasPermission) onRescan else onRequestPermission,
+                    shape = connectedHorizontalItemShape(0, actionCount, outer = 22.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = MeoifyIcons.Refresh,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                !hasPermission -> "Allow access"
+                                scanning -> "Scanning…"
+                                else -> "Scan now"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                if (excludedFolders.isNotEmpty()) {
+                    Surface(
+                        onClick = onShowAllFolders,
+                        shape = connectedHorizontalItemShape(1, actionCount, outer = 22.dp, inner = 6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.height(52.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Show all",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (hasPermission && folders.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp.coerceAtMost((folders.size * 68).dp)),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    itemsIndexed(folders, key = { _, entry -> entry.key }) { idx, entry ->
+                        val folder = entry.key
+                        val count = entry.value
+                        val enabled = folder !in excludedFolders
+                        val folderName = folder.substringAfterLast('/').ifBlank { folder }
+                        val location = if (folder == "Internal storage") {
+                            "Internal storage"
+                        } else {
+                            "Internal storage/$folder"
+                        }
+                        Surface(
+                            onClick = { onToggleFolder(folder, !enabled) },
+                            shape = connectedVerticalItemShape(idx, folders.size, outer = 18.dp, inner = 6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = MeoifyIcons.Folder,
+                                    contentDescription = null,
+                                    tint = if (enabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = folderName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "$location • $count ${if (count == 1) "track" else "tracks"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { onToggleFolder(folder, it) },
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (hasPermission) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "No local audio folders found yet. Tap Scan now after adding music files to your device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun scanDeviceAudioFiles(context: android.content.Context): List<DeviceAudioEntry> {
+    val results = mutableListOf<DeviceAudioEntry>()
+    val pathColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Audio.Media.RELATIVE_PATH
+    } else {
+        @Suppress("DEPRECATION")
+        MediaStore.Audio.Media.DATA
+    }
     val projection = arrayOf(
         MediaStore.Audio.Media._ID,
         MediaStore.Audio.Media.TITLE,
@@ -2505,6 +2943,7 @@ private fun scanDeviceAudioFiles(context: android.content.Context): List<Track> 
         MediaStore.Audio.Media.ALBUM,
         MediaStore.Audio.Media.ALBUM_ID,
         MediaStore.Audio.Media.DURATION,
+        pathColumn,
     )
     val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} > 0"
     val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
@@ -2522,6 +2961,7 @@ private fun scanDeviceAudioFiles(context: android.content.Context): List<Track> 
             val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val pathCol = cursor.getColumnIndex(pathColumn)
             val artBaseUri = Uri.parse("content://media/external/audio/albumart")
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
@@ -2532,17 +2972,26 @@ private fun scanDeviceAudioFiles(context: android.content.Context): List<Track> 
                 val album = rawAlbum.takeIf { it.isNotBlank() && it != "<unknown>" }
                 val albumId = cursor.getLong(albumIdCol)
                 val durationMs = cursor.getLong(durationCol).coerceAtLeast(0L)
+                val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
+                val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    rawPath.trim('/').ifBlank { "Internal storage" }
+                } else {
+                    rawPath.substringBeforeLast('/', "").substringAfterLast('/', "").ifBlank { "Internal storage" }
+                }
                 val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                 val artUri = if (albumId > 0L) ContentUris.withAppendedId(artBaseUri, albumId).toString() else null
                 results.add(
-                    Track(
-                        id = "device_$id",
-                        title = title,
-                        artist = artist,
-                        album = album,
-                        durationMs = durationMs,
-                        thumbnailUrl = artUri,
-                        localUri = contentUri.toString(),
+                    DeviceAudioEntry(
+                        track = Track(
+                            id = "device_$id",
+                            title = title,
+                            artist = artist,
+                            album = album,
+                            durationMs = durationMs,
+                            thumbnailUrl = artUri,
+                            localUri = contentUri.toString(),
+                        ),
+                        folder = folder,
                     ),
                 )
             }
@@ -2565,7 +3014,7 @@ private fun EmptyLibrary(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            Icons.Filled.PlaylistAdd,
+            Icons.Rounded.PlaylistAdd,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(44.dp),

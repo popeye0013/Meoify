@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.2
+- **Smooth navigation & animations**: Added smooth horizontal slide transitions for Playlists, Search, Settings, and sub-settings, plus smoother Mini Player ↔ Now Playing and Lyrics open/close transitions.
+- **Rounded outlined icons**: Updated app, Settings, Preferences, and Audio Output icons to rounded outlined designs, added icons to all filter pills across Home, Stats, Library, and Search, and redesigned the Library **Sort** pill.
+- **Now Playing controls**: Added a Material 3 Expressive playback bar with a large dynamic-color **Play/Pause** pill flanked by round **Previous** and **Next** buttons with bouncy spring press animations and a filled dynamic-color **Like** icon.
+- **Podcasts support**: Added **Podcasts** across Home, Search, and Library; fixed empty podcast lists, missing episode artwork, and saving podcasts directly to the **Podcasts** pill; and updated podcast pages to show the **PODCAST** badge and **Add to podcast** option.
+- **Search, Library & Local folders**: Genre and mood pills in Search now open full pages of matching playlists; added a **Local folders & scan** sheet with **Scan now**, **Show all**, and per-folder toggles in **Device files**; and enabled downloaded **Playlists** and **Device files** in offline mode.
+
 ## 3.8.1
 - **Library fix**: Fixed **Liked Songs** not appearing under the **All** pill when using a local profile.
 - **Playlist labels**: Renamed **YouTube Music** to **Meoify** in auto-generated playlist names and creator labels.

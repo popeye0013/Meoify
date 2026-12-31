@@ -342,6 +342,46 @@ class MusicRepository(
         title: String,
         subtitle: String? = null,
     ): DetailPage = coroutineScope {
+        if (browseId == "FEmusic_podcasts") {
+            val popularDef = async {
+                runCatching { search("popular podcasts", SearchFilter.PODCASTS) }
+                    .getOrNull()?.podcasts.orEmpty().take(20)
+            }
+            val trendingDef = async {
+                runCatching { search("trending podcasts", SearchFilter.PODCASTS) }
+                    .getOrNull()?.podcasts.orEmpty().take(20)
+            }
+            val techDef = async {
+                runCatching { search("tech and culture podcasts", SearchFilter.PODCASTS) }
+                    .getOrNull()?.podcasts.orEmpty().take(20)
+            }
+            val storiesDef = async {
+                runCatching { search("comedy and storytelling podcasts", SearchFilter.PODCASTS) }
+                    .getOrNull()?.podcasts.orEmpty().take(20)
+            }
+            val popular = popularDef.await()
+            val seen = popular.map { it.id }.toMutableSet()
+            val trending = trendingDef.await().filter { seen.add(it.id) }
+            val tech = techDef.await().filter { seen.add(it.id) }
+            val stories = storiesDef.await().filter { seen.add(it.id) }
+            val sections = buildList {
+                if (popular.isNotEmpty()) add(DetailSection("Popular podcasts", items = popular))
+                if (trending.isNotEmpty()) add(DetailSection("Trending shows", items = trending))
+                if (tech.isNotEmpty()) add(DetailSection("Tech & culture", items = tech))
+                if (stories.isNotEmpty()) add(DetailSection("Comedy & stories", items = stories))
+            }
+            return@coroutineScope DetailPage(
+                id = browseId,
+                kind = MediaKind.BROWSE,
+                title = title,
+                subtitle = subtitle ?: "Shows & episodes",
+                thumbnailUrl = popular.firstOrNull()?.thumbnailUrl
+                    ?: trending.firstOrNull()?.thumbnailUrl,
+                tracks = emptyList(),
+                sections = sections,
+            )
+        }
+
         if (browseId == "FEmusic_community") {
             val communityDeferred = async {
                 runCatching { search("community playlists", SearchFilter.PLAYLISTS) }
@@ -392,40 +432,56 @@ class MusicRepository(
 
         if (browseId.startsWith("mood:")) {
             val moodName = browseId.removePrefix("mood:").ifBlank { title }
-            if (moodName.equals("Pop", ignoreCase = true)) {
-                val popDeferred = async {
-                    runCatching { search("pop playlists", SearchFilter.PLAYLISTS) }
+            val playlistOnlyGenres = setOf(
+                "pop",
+                "rock",
+                "hip-hop",
+                "lo-fi",
+                "electronic",
+                "indie",
+                "r&b",
+                "bollywood",
+                "jazz",
+                "metal",
+                "acoustic",
+                "chill",
+                "anime",
+                "classical",
+            )
+            if (moodName.lowercase() in playlistOnlyGenres) {
+                val mainDeferred = async {
+                    runCatching { search("$moodName playlists", SearchFilter.PLAYLISTS) }
                         .getOrNull()?.playlists.orEmpty().take(20)
                 }
-                val popHitsDeferred = async {
-                    runCatching { search("pop hits playlists", SearchFilter.PLAYLISTS) }
+                val hitsDeferred = async {
+                    runCatching { search("$moodName hits playlists", SearchFilter.PLAYLISTS) }
                         .getOrNull()?.playlists.orEmpty().take(20)
                 }
-                val topPopDeferred = async {
-                    runCatching { search("top pop playlists", SearchFilter.PLAYLISTS) }
+                val topDeferred = async {
+                    runCatching { search("top $moodName playlists", SearchFilter.PLAYLISTS) }
                         .getOrNull()?.playlists.orEmpty().take(20)
                 }
-                val popMixDeferred = async {
-                    runCatching { search("pop mix playlists", SearchFilter.PLAYLISTS) }
+                val mixDeferred = async {
+                    runCatching { search("$moodName mix playlists", SearchFilter.PLAYLISTS) }
                         .getOrNull()?.playlists.orEmpty().take(20)
                 }
-                val pop = popDeferred.await()
-                val seen = pop.map { it.id }.toMutableSet()
-                val popHits = popHitsDeferred.await().filter { seen.add(it.id) }
-                val topPop = topPopDeferred.await().filter { seen.add(it.id) }
-                val popMix = popMixDeferred.await().filter { seen.add(it.id) }
+                val main = mainDeferred.await()
+                val seen = main.map { it.id }.toMutableSet()
+                val hits = hitsDeferred.await().filter { seen.add(it.id) }
+                val top = topDeferred.await().filter { seen.add(it.id) }
+                val mix = mixDeferred.await().filter { seen.add(it.id) }
                 val sections = buildList {
-                    if (pop.isNotEmpty()) add(DetailSection("Pop playlists", items = pop))
-                    if (popHits.isNotEmpty()) add(DetailSection("Pop hits", items = popHits))
-                    if (topPop.isNotEmpty()) add(DetailSection("Top pop", items = topPop))
-                    if (popMix.isNotEmpty()) add(DetailSection("Pop mixes", items = popMix))
+                    if (main.isNotEmpty()) add(DetailSection("$moodName playlists", items = main))
+                    if (hits.isNotEmpty()) add(DetailSection("$moodName hits", items = hits))
+                    if (top.isNotEmpty()) add(DetailSection("Top $moodName", items = top))
+                    if (mix.isNotEmpty()) add(DetailSection("$moodName mixes", items = mix))
                 }
                 return@coroutineScope DetailPage(
                     id = browseId,
                     kind = MediaKind.BROWSE,
                     title = title,
-                    subtitle = subtitle ?: "Pop playlists",
-                    thumbnailUrl = pop.firstOrNull()?.thumbnailUrl ?: popHits.firstOrNull()?.thumbnailUrl,
+                    subtitle = subtitle ?: "$moodName playlists",
+                    thumbnailUrl = main.firstOrNull()?.thumbnailUrl ?: hits.firstOrNull()?.thumbnailUrl,
                     tracks = emptyList(),
                     sections = sections,
                 )
@@ -575,6 +631,11 @@ class MusicRepository(
                     YTMusicParser.parseSearch(innerTube.search(query, FILTER_PROFILES), SearchFilter.PROFILES)
                 }.getOrNull()
             }
+            val podcastsDef = async {
+                runCatching {
+                    YTMusicParser.parseSearch(innerTube.search(query, FILTER_PODCASTS), SearchFilter.PODCASTS)
+                }.getOrNull()
+            }
             val songsRes = songsDef.await()
             val albumsRes = albumsDef.await()
             val artistsRes = artistsDef.await()
@@ -582,6 +643,7 @@ class MusicRepository(
             val communityRes = communityDef.await()
             val featuredRes = featuredDef.await()
             val profilesRes = profilesDef.await()
+            val podcastsRes = podcastsDef.await()
             val combined = SearchResults(
                 query = query,
                 tracks = songsRes?.tracks.orEmpty().distinctBy { it.id },
@@ -591,6 +653,7 @@ class MusicRepository(
                 communityPlaylists = communityRes?.playlists.orEmpty().distinctBy { it.id },
                 featuredPlaylists = featuredRes?.playlists.orEmpty().distinctBy { it.id },
                 profiles = profilesRes?.artists.orEmpty().distinctBy { it.id },
+                podcasts = podcastsRes?.playlists.orEmpty().distinctBy { it.id },
             )
             if (searchCache.size >= 120) searchCache.clear()
             searchCache[key] = combined to System.currentTimeMillis()
@@ -606,6 +669,7 @@ class MusicRepository(
             SearchFilter.COMMUNITY_PLAYLISTS -> FILTER_COMMUNITY_PLAYLISTS
             SearchFilter.FEATURED_PLAYLISTS -> FILTER_FEATURED_PLAYLISTS
             SearchFilter.PROFILES -> FILTER_PROFILES
+            SearchFilter.PODCASTS -> FILTER_PODCASTS
         }
         val root = innerTube.search(query, params)
         val parsed = YTMusicParser.parseSearch(root, filter)
@@ -614,7 +678,8 @@ class MusicRepository(
             tracks = parsed.tracks,
             albums = parsed.albums,
             artists = parsed.artists,
-            playlists = parsed.playlists,
+            playlists = if (filter == SearchFilter.PODCASTS) emptyList() else parsed.playlists,
+            podcasts = if (filter == SearchFilter.PODCASTS) parsed.playlists else emptyList(),
         )
         if (searchCache.size >= 120) searchCache.clear()
         searchCache[key] = results to System.currentTimeMillis()
@@ -656,7 +721,11 @@ class MusicRepository(
 
     suspend fun playlist(playlistId: String): DetailPage = cachedPage("playlist", playlistId) {
         val bare = playlistId.removePrefix("VL")
-        val candidates = listOf("VL$bare", bare).distinct()
+        val candidates = if (bare.startsWith("MPSP", ignoreCase = true)) {
+            listOf(bare, "VL$bare").distinct()
+        } else {
+            listOf("VL$bare", bare).distinct()
+        }
         var fallback: DetailPage? = null
         for (browseId in candidates) {
             val root = runCatching { innerTube.browse(browseId) }.getOrNull() ?: continue
@@ -1619,6 +1688,7 @@ class MusicRepository(
         const val FILTER_COMMUNITY_PLAYLISTS = "EgeKAQQoAEABagoQCRADEAQQBRAK"
         const val FILTER_FEATURED_PLAYLISTS = "EgeKAQQoADgBagoQCRADEAUQChAE"
         const val FILTER_PROFILES = "EgWKAQJYAWoKEAkQChAFEAMQBA%3D%3D"
+        const val FILTER_PODCASTS = "EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D"
     }
 }
 

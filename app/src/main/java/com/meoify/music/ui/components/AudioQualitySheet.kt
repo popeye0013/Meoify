@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +98,7 @@ fun AudioQualitySheet(
                         }
                         if (selected) {
                             Icon(
-                                imageVector = Icons.Filled.Check,
+                                imageVector = MeoifyIcons.Check,
                                 contentDescription = "Selected",
                                 tint = MaterialTheme.colorScheme.primary,
                             )
@@ -183,7 +183,7 @@ fun VideoQualitySheet(
                         }
                         if (selected) {
                             Icon(
-                                imageVector = Icons.Filled.Check,
+                                imageVector = MeoifyIcons.Check,
                                 contentDescription = "Selected",
                                 tint = MaterialTheme.colorScheme.primary,
                             )

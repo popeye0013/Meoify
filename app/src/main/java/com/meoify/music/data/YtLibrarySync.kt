@@ -230,7 +230,7 @@ class YtLibrarySync(
         val bare = page.id.removePrefix("VL")
         val previous = _state.value
         val card = MediaCard(
-            id = "VL$bare",
+            id = if (bare.startsWith("MPSP", ignoreCase = true)) bare else "VL$bare",
             kind = if (page.kind == com.meoify.music.data.model.MediaKind.MIX) {
                 com.meoify.music.data.model.MediaKind.MIX
             } else {

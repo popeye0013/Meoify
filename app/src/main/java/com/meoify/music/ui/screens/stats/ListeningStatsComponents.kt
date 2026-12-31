@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.stats
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -30,8 +34,6 @@ import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
@@ -66,14 +68,21 @@ fun StatsRangeSelector(
     selected: StatsRange,
     onSelect: (StatsRange) -> Unit,
 ) {
-    Row(
+    LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        StatsRange.entries.forEachIndexed { idx, range ->
+        itemsIndexed(StatsRange.entries) { idx, range ->
+            val rangeIcon = when (range) {
+                StatsRange.WEEK -> MeoifyIcons.Schedule
+                StatsRange.MONTH -> MeoifyIcons.History
+                StatsRange.YEAR -> MeoifyIcons.TrendingUp
+                StatsRange.ALL -> MeoifyIcons.AllInclusive
+            }
             com.meoify.music.ui.components.PillChip(
                 label = range.label,
                 selected = selected == range,
+                leadingIcon = rangeIcon,
                 shape = connectedHorizontalItemShape(
                     index = idx,
                     count = StatsRange.entries.size,
@@ -81,8 +90,7 @@ fun StatsRangeSelector(
                     inner = 6.dp,
                 ),
                 onClick = { onSelect(range) },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 11.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
             )
         }
     }
@@ -227,7 +235,7 @@ fun StatsHighlightsRow(state: ListeningStatsUiState) {
                 modifier = Modifier.weight(1f),
             )
             HighlightBentoCard(
-                icon = Icons.Rounded.Schedule,
+                icon = MeoifyIcons.Schedule,
                 label = "Avg. per play",
                 value = state.avgPerPlayLabel,
                 shape = connectedGridItemShape(0, 1, 2, 2, outer = 22.dp, inner = 6.dp),
@@ -374,7 +382,7 @@ fun TopArtistSpotlight(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = MeoifyIcons.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),
@@ -453,7 +461,7 @@ fun TopTrackSpotlight(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
+                            imageVector = MeoifyIcons.PlayArrow,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp),
@@ -465,7 +473,7 @@ fun TopTrackSpotlight(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = MeoifyIcons.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),
@@ -655,7 +663,7 @@ fun TopTrackRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = MeoifyIcons.PlayArrow,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(12.dp),
@@ -921,7 +929,7 @@ fun StatsEmptyState() {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Headphones,
+                    imageVector = MeoifyIcons.Headphones,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(28.dp),
@@ -1105,9 +1113,9 @@ fun NowPlayingActivityCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = if (playerState.isPlaying) {
-                                Icons.Rounded.GraphicEq
+                                MeoifyIcons.GraphicEq
                             } else {
-                                Icons.Rounded.Pause
+                                MeoifyIcons.Pause
                             },
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -1254,7 +1262,7 @@ fun StatArtworkOrMonogram(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.History,
+                    imageVector = MeoifyIcons.History,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                 )

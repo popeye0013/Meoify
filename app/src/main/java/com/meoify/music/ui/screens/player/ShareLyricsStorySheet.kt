@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.player
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -49,9 +51,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -474,7 +476,7 @@ fun ShareLyricsStorySheet(
                     com.meoify.music.ui.components.ExpressiveLoadingIndicator(modifier = Modifier.size(18.dp), color = Color.White)
                     Spacer(Modifier.width(10.dp))
                 } else {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(MeoifyIcons.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text("Share to Instagram", fontWeight = FontWeight.Bold)
@@ -504,7 +506,7 @@ fun ShareLyricsStorySheet(
                         .weight(1f)
                         .height(46.dp),
                 ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Icon(MeoifyIcons.Download, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Save Image", fontWeight = FontWeight.SemiBold)
                 }
@@ -527,7 +529,7 @@ fun ShareLyricsStorySheet(
                         .weight(1f)
                         .height(46.dp),
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Icon(MeoifyIcons.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("More Apps", fontWeight = FontWeight.SemiBold)
                 }

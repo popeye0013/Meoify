@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.login
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -21,10 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -135,7 +137,7 @@ fun YouTubeLoginScreen(onBack: () -> Unit, onSignedIn: () -> Unit) {
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        MeoifyIcons.ArrowBack,
                         contentDescription = "Back",
                         modifier = Modifier.size(21.dp),
                     )
@@ -250,7 +252,7 @@ fun YouTubeLoginScreen(onBack: () -> Unit, onSignedIn: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = if (signedIn) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                    imageVector = if (signedIn) MeoifyIcons.CheckCircle else MeoifyIcons.Lock,
                     contentDescription = null,
                     tint = if (signedIn) {
                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -305,7 +307,7 @@ fun YouTubeLoginScreen(onBack: () -> Unit, onSignedIn: () -> Unit) {
                     .height(54.dp),
             ) {
                 Icon(
-                    Icons.Filled.OpenInBrowser,
+                    Icons.Rounded.OpenInBrowser,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )

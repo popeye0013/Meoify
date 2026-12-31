@@ -21,9 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -115,7 +115,7 @@ fun PlaylistEditorSheet(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onDismiss, enabled = !saving) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                    Icon(MeoifyIcons.Close, contentDescription = "Close")
                 }
             }
 
@@ -144,7 +144,7 @@ fun PlaylistEditorSheet(
                 ) {
                     if (coverPath.isNullOrBlank()) {
                         Icon(
-                            imageVector = Icons.Filled.LibraryMusic,
+                            imageVector = MeoifyIcons.LibraryMusic,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(34.dp),
@@ -168,7 +168,7 @@ fun PlaylistEditorSheet(
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Edit,
+                        imageVector = MeoifyIcons.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )

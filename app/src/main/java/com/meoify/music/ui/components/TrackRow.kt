@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,7 +103,7 @@ fun SectionHeader(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    MeoifyIcons.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -208,7 +208,7 @@ fun TrackRow(
         }
         IconButton(onClick = onMoreClick, modifier = Modifier.size(40.dp)) {
             Icon(
-                imageVector = Icons.Filled.MoreVert,
+                imageVector = MeoifyIcons.MoreVert,
                 contentDescription = "More options for ${track.title}",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

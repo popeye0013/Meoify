@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,7 +80,7 @@ fun ProfileAvatar(
             )
         } else {
             Icon(
-                Icons.Filled.Person,
+                MeoifyIcons.Person,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.92f),
                 modifier = Modifier.size(size * 0.55f),

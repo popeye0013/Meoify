@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,10 +58,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val remote = UpdateChecker.history()
-        val combined = if (remote.any { it.version == "3.8.1" }) {
+        val combined = if (remote.any { it.version == "3.8.2" }) {
             remote
         } else {
-            listOf(LOCAL_3_8_1_RELEASE) + remote
+            listOf(LOCAL_3_8_2_RELEASE) + remote
         }
         releases = combined.take(5)
         loading = false
@@ -81,7 +81,7 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Filled.History,
+                    MeoifyIcons.History,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(26.dp),
@@ -260,6 +260,18 @@ private fun VersionBadge(text: String, filled: Boolean) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val LOCAL_3_8_2_RELEASE = UpdateChecker.Release(
+    version = "3.8.2",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.8.2",
+    notes = listOf(
+        "Smooth navigation & animations: Added smooth horizontal slide transitions for Playlists, Search, Settings, and sub-settings, plus smoother Mini Player ↔ Now Playing and Lyrics open/close transitions.",
+        "Rounded outlined icons: Updated app, Settings, Preferences, and Audio Output icons to rounded outlined designs, added icons to all filter pills across Home, Stats, Library, and Search, and redesigned the Library Sort pill.",
+        "Now Playing controls: Added a Material 3 Expressive playback bar with a large dynamic-color Play/Pause pill flanked by round Previous and Next buttons with bouncy spring press animations and a filled dynamic-color Like icon.",
+        "Podcasts support: Added Podcasts across Home, Search, and Library; fixed empty podcast lists, missing episode artwork, and saving podcasts directly to the Podcasts pill; and updated podcast pages to show the PODCAST badge and Add to podcast option.",
+        "Search, Library & Local folders: Genre and mood pills in Search now open full pages of matching playlists; added a Local folders & scan sheet with Scan now, Show all, and per-folder toggles in Device files; and enabled downloaded Playlists and Device files in offline mode.",
+    ),
+)
 
 private val LOCAL_3_8_1_RELEASE = UpdateChecker.Release(
     version = "3.8.1",

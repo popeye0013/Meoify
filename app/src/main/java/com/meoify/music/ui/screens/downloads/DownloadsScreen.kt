@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.downloads
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,15 +22,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -89,7 +89,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(MeoifyIcons.ArrowBack, contentDescription = "Back")
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -112,7 +112,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Filled.QueueMusic,
+                            MeoifyIcons.QueueMusic,
                             contentDescription = "Download queue",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -129,7 +129,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Filled.Delete,
+                                MeoifyIcons.Delete,
                                 contentDescription = "Remove all downloads",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(22.dp),
@@ -173,7 +173,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Filled.Download,
+                                MeoifyIcons.Download,
                                 contentDescription = null,
                                 modifier = Modifier.size(34.dp),
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -246,7 +246,7 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(MeoifyIcons.ArrowBack, contentDescription = "Back")
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -267,14 +267,14 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 QueueButton(
-                    icon = if (active) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    icon = if (active) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                     label = if (active) "Pause all" else "Resume all",
                     onClick = { if (active) manager.pauseAll() else manager.resumeAll() },
                     shape = connectedHorizontalItemShape(0, 2),
                     modifier = Modifier.weight(1f),
                 )
                 QueueButton(
-                    icon = Icons.Filled.Delete,
+                    icon = MeoifyIcons.Delete,
                     label = "Cancel active",
                     onClick = { manager.cancelAll() },
                     shape = connectedHorizontalItemShape(1, 2),
@@ -316,10 +316,10 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = when (item.state) {
-                                        DownloadState.COMPLETED -> Icons.Filled.CheckCircle
-                                        DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Filled.ErrorOutline
-                                        DownloadState.PAUSED -> Icons.Filled.Pause
-                                        else -> Icons.Filled.Download
+                                        DownloadState.COMPLETED -> MeoifyIcons.CheckCircle
+                                        DownloadState.FAILED, DownloadState.CANCELLED -> Icons.Rounded.ErrorOutline
+                                        DownloadState.PAUSED -> MeoifyIcons.Pause
+                                        else -> MeoifyIcons.Download
                                     },
                                     contentDescription = null,
                                     tint = when (item.state) {
@@ -349,7 +349,7 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                         }
                         if (item.state == DownloadState.FAILED) {
                             IconButton(onClick = { manager.retry(item.track.id) }) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "Retry")
+                                Icon(MeoifyIcons.Refresh, contentDescription = "Retry")
                             }
                         }
                         Spacer(Modifier.width(6.dp))
@@ -361,7 +361,7 @@ fun DownloadQueueScreen(onBack: () -> Unit) {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Filled.Delete,
+                                    MeoifyIcons.Delete,
                                     contentDescription = "Dismiss",
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp),

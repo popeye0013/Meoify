@@ -25,10 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -207,14 +205,18 @@ fun MiniPlayer(onOpen: () -> Unit) {
                             imageVector = if (actions.isLiked(track.id)) {
                                 Icons.Filled.Favorite
                             } else {
-                                Icons.Filled.FavoriteBorder
+                                MeoifyIcons.FavoriteBorder
                             },
                             contentDescription = if (actions.isLiked(track.id)) {
                                 "Remove from liked songs"
                             } else {
                                 "Like"
                             },
-                            tint = colors.onPrimaryContainer,
+                            tint = if (actions.isLiked(track.id)) {
+                                colors.primary
+                            } else {
+                                colors.onPrimaryContainer
+                            },
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -237,7 +239,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                             )
                         } else {
                             Icon(
-                                imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                imageVector = if (state.isPlaying) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                                 contentDescription = if (state.isPlaying) "Pause" else "Play",
                                 tint = colors.onPrimary,
                                 modifier = Modifier.size(20.dp),
@@ -257,7 +259,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.SkipNext,
+                            imageVector = MeoifyIcons.SkipNext,
                             contentDescription = "Next",
                             tint = colors.onPrimary,
                             modifier = Modifier.size(20.dp),

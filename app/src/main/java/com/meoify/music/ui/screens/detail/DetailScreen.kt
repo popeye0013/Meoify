@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.detail
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -31,24 +33,22 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -368,10 +368,20 @@ private fun DetailContent(
         !page.owned &&
         page.kind != MediaKind.ARTIST
 
-    val kindLabel = when (page.kind) {
-        MediaKind.ALBUM -> "Album"
-        MediaKind.PLAYLIST -> "Playlist"
-        MediaKind.ARTIST -> "Artist"
+    val isPodcastPage = remember(page.id, page.subtitle, localPlaylistId, currentLibrary.playlists) {
+        val bare = page.id.removePrefix("VL")
+        val localSourceId = localPlaylistId?.let { id ->
+            currentLibrary.playlists.firstOrNull { it.id == id }?.sourceId
+        }
+        bare.startsWith("MPSP", ignoreCase = true) ||
+            localSourceId?.startsWith("MPSP", ignoreCase = true) == true ||
+            page.subtitle.orEmpty().contains("podcast", ignoreCase = true)
+    }
+    val kindLabel = when {
+        isPodcastPage -> "Podcast"
+        page.kind == MediaKind.ALBUM -> "Album"
+        page.kind == MediaKind.PLAYLIST -> "Playlist"
+        page.kind == MediaKind.ARTIST -> "Artist"
         else -> page.kind.name.lowercase().replaceFirstChar { it.uppercase() }
     }
 
@@ -514,7 +524,7 @@ private fun DetailContent(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    imageVector = Icons.AutoMirrored.Rounded.Sort,
                                     contentDescription = "Sort songs by",
                                     tint = if (trackSort == PlaylistTrackSort.DEFAULT) {
                                         MaterialTheme.colorScheme.primary
@@ -736,7 +746,7 @@ private fun DetailContent(
                             )
                             if (selected) {
                                 Icon(
-                                    imageVector = Icons.Filled.Check,
+                                    imageVector = MeoifyIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(18.dp),
@@ -804,6 +814,7 @@ private fun DetailContent(
             canDelete = canDelete,
             canDownload = page.tracks.isNotEmpty() && page.kind != MediaKind.ARTIST,
             hasTracks = page.tracks.isNotEmpty(),
+            isPodcast = isPodcastPage,
             onDismiss = { showMenu = false },
             onPlayNext = {
                 showMenu = false
@@ -849,7 +860,21 @@ private fun DetailContent(
             },
             onSave = {
                 showMenu = false
-                actions.savePlaylist(page.title, page.tracks)
+                if (isPodcastPage && !isSignedIn) {
+                    (context.applicationContext as MeoifyApplication).container.library.savePlaylist(
+                        name = page.title,
+                        tracks = page.tracks,
+                        coverUrl = page.thumbnailUrl,
+                        isMix = false,
+                        creator = null,
+                        sourceId = page.id.removePrefix("VL").let { bare ->
+                            if (bare.startsWith("MPSP", ignoreCase = true)) bare else "MPSP_$bare"
+                        },
+                    )
+                    actions.showSnackbar("Saved to Podcasts")
+                } else {
+                    actions.savePlaylist(page.title, page.tracks)
+                }
             },
             onDelete = {
                 showMenu = false
@@ -965,9 +990,9 @@ private fun DetailHeader(
         RoundedCornerShape(34.dp)
     }
     val kindIcon = when (page.kind) {
-        MediaKind.ALBUM -> Icons.Filled.Album
-        MediaKind.ARTIST -> Icons.Filled.Person
-        else -> Icons.Filled.LibraryMusic
+        MediaKind.ALBUM -> MeoifyIcons.Album
+        MediaKind.ARTIST -> MeoifyIcons.Person
+        else -> MeoifyIcons.LibraryMusic
     }
 
     Column(
@@ -1004,7 +1029,7 @@ private fun DetailHeader(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
+                        MeoifyIcons.ArrowBack,
                         contentDescription = "Back",
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp),
@@ -1027,7 +1052,7 @@ private fun DetailHeader(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.Filled.MoreHoriz,
+                            Icons.Rounded.MoreHoriz,
                             contentDescription = "Playlist options",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -1199,22 +1224,22 @@ private fun DetailHeader(
         val metaPills = buildList {
             if (page.kind == MediaKind.PLAYLIST) {
                 extractPlaylistOwner(page.subtitle)?.let { owner ->
-                    add(Icons.Filled.Person to owner)
+                    add(MeoifyIcons.Person to owner)
                 }
             }
             if (page.tracks.isNotEmpty()) {
                 add(
-                    Icons.Filled.LibraryMusic to
+                    MeoifyIcons.LibraryMusic to
                         "${page.tracks.size} ${if (page.tracks.size == 1) "song" else "songs"}",
                 )
             }
-            durationLabel(totalMs)?.let { add(Icons.Filled.Schedule to it) }
-            page.views?.let { add(Icons.Filled.Visibility to it) }
+            durationLabel(totalMs)?.let { add(MeoifyIcons.Schedule to it) }
+            page.views?.let { add(Icons.Rounded.Visibility to it) }
             page.privacy?.let { privacy ->
                 val icon = when (privacy) {
-                    "PUBLIC" -> Icons.Filled.Public
-                    "UNLISTED" -> Icons.Filled.Link
-                    else -> Icons.Filled.Lock
+                    "PUBLIC" -> MeoifyIcons.Public
+                    "UNLISTED" -> Icons.Rounded.Link
+                    else -> MeoifyIcons.Lock
                 }
                 add(icon to privacy.lowercase().replaceFirstChar { it.uppercase() })
             }
@@ -1226,19 +1251,13 @@ private fun DetailHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                metaPills.forEachIndexed { idx, (icon, label) ->
+                metaPills.forEach { (icon, label) ->
                     MetaPill(
                         icon = icon,
                         label = label,
-                        shape = connectedHorizontalItemShape(
-                            index = idx,
-                            count = metaPills.size,
-                            outer = 20.dp,
-                            inner = 6.dp,
-                        ),
                     )
                 }
             }
@@ -1266,7 +1285,7 @@ private fun DetailHeader(
                     .height(58.dp),
             ) {
                 Icon(
-                    imageVector = if (isPlayingPage) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    imageVector = if (isPlayingPage) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                     contentDescription = null,
                 )
                 Spacer(Modifier.width(8.dp))
@@ -1274,7 +1293,7 @@ private fun DetailHeader(
             }
             HeaderAction(
                 onClick = onShuffle,
-                icon = Icons.Filled.Shuffle,
+                icon = MeoifyIcons.Shuffle,
                 description = "Shuffle",
                 enabled = page.tracks.isNotEmpty(),
                 active = shuffleActive,
@@ -1283,8 +1302,10 @@ private fun DetailHeader(
             if (canSave) {
                 HeaderAction(
                     onClick = onSave,
-                    icon = if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    icon = if (isSaved) Icons.Filled.Bookmark else MeoifyIcons.BookmarkBorder,
                     description = if (isSaved) "Saved to library" else "Save to library",
+                    active = false,
+                    tintOverride = if (isSaved) MaterialTheme.colorScheme.primary else null,
                     shape = connectedHorizontalItemShape(2, actionCount, outer = 24.dp, inner = 6.dp),
                 )
             }
@@ -1299,6 +1320,7 @@ private fun HeaderAction(
     description: String,
     enabled: Boolean = true,
     active: Boolean = false,
+    tintOverride: Color? = null,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
 ) {
     Surface(
@@ -1321,6 +1343,7 @@ private fun HeaderAction(
             Icon(
                 imageVector = icon,
                 contentDescription = description,
+                tint = tintOverride ?: androidx.compose.material3.LocalContentColor.current,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -1331,14 +1354,18 @@ private fun HeaderAction(
 private fun MetaPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    shape: androidx.compose.ui.graphics.Shape = CircleShape,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(50),
 ) {
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

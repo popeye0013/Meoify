@@ -238,7 +238,7 @@ class InnerTube(private val client: OkHttpClient) {
 
     /** Adds or removes a playlist or podcast show from the account's library. */
     suspend fun ratePlaylist(playlistId: String, liked: Boolean): Boolean = runCatching {
-        val bare = playlistId.removePrefix("VL")
+        val bare = playlistId.removePrefix("VL").removePrefix("MPSPP")
         val endpoint = if (liked) "like/like" else "like/removelike"
         post(
             endpoint,

@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.onboarding
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -133,17 +135,17 @@ fun WelcomeScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     FeatureRow(
-                        icon = Icons.Filled.Headphones,
+                        icon = MeoifyIcons.Headphones,
                         title = "Stream YouTube Music",
                         subtitle = "Millions of songs, albums and playlists.",
                     )
                     FeatureRow(
-                        icon = Icons.Filled.LibraryMusic,
+                        icon = MeoifyIcons.LibraryMusic,
                         title = "Make it yours",
                         subtitle = "Liked songs, playlists and listening history.",
                     )
                     FeatureRow(
-                        icon = Icons.Filled.Lyrics,
+                        icon = Icons.Rounded.Lyrics,
                         title = "Lyrics and queue",
                         subtitle = "Synced lyrics with a beautiful player.",
                     )
@@ -174,7 +176,7 @@ fun WelcomeScreen(
                 shape = RoundedCornerShape(22.dp),
             ) {
                 Icon(
-                    Icons.Filled.PersonAdd,
+                    Icons.Rounded.PersonAdd,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

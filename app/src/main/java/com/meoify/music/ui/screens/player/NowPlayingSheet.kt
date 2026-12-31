@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.player
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,22 +23,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -189,7 +190,7 @@ internal fun NowPlayingSheet(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 QuickAction(
-                    icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    icon = if (liked) Icons.Filled.Favorite else MeoifyIcons.FavoriteBorder,
                     label = if (liked) "Liked" else "Like",
                     active = liked,
                     accent = accent,
@@ -201,7 +202,7 @@ internal fun NowPlayingSheet(
                     actions.toggleLike(track)
                 }
                 QuickAction(
-                    icon = Icons.Filled.LibraryMusic,
+                    icon = MeoifyIcons.LibraryMusic,
                     label = "Add to playlist",
                     accent = accent,
                     iconBg = secondaryBg,
@@ -211,7 +212,7 @@ internal fun NowPlayingSheet(
                     closeThen(onAddToPlaylist)
                 }
                 QuickAction(
-                    icon = Icons.Filled.Share,
+                    icon = MeoifyIcons.Share,
                     label = "Share",
                     accent = accent,
                     iconBg = neutralBg,
@@ -221,7 +222,7 @@ internal fun NowPlayingSheet(
                     closeThen(onShare)
                 }
                 QuickAction(
-                    icon = Icons.Filled.Timer,
+                    icon = MeoifyIcons.Timer,
                     label = "Sleep",
                     active = sleepLeftMinutes != null,
                     accent = accent,
@@ -242,7 +243,7 @@ internal fun NowPlayingSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SheetAction(
-                    icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
                     label = "Play next",
                     supporting = "Skip to the next song in your queue",
                     iconBg = primaryBg,
@@ -252,7 +253,7 @@ internal fun NowPlayingSheet(
                     closeThen { actions.skipNext() }
                 }
                 SheetAction(
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    icon = MeoifyIcons.QueueMusic,
                     label = "Add to queue",
                     supporting = "Put this song at the end of the queue",
                     iconBg = secondaryBg,
@@ -262,7 +263,7 @@ internal fun NowPlayingSheet(
                     closeThen { actions.addToQueue(track) }
                 }
                 SheetAction(
-                    icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
+                    icon = if (isDownloaded) MeoifyIcons.OfflinePin else MeoifyIcons.Download,
                     label = if (isDownloaded) "Remove download" else "Download song",
                     supporting = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
                     iconBg = tertiaryBg,
@@ -272,7 +273,7 @@ internal fun NowPlayingSheet(
                     closeThen { actions.toggleDownload(track) }
                 }
                 SheetAction(
-                    icon = Icons.Filled.VideoLibrary,
+                    icon = Icons.Rounded.VideoLibrary,
                     label = "Open video",
                     supporting = "Watch on YouTube Music",
                     iconBg = tertiaryBg,
@@ -282,7 +283,7 @@ internal fun NowPlayingSheet(
                     closeThen(onOpenVideo)
                 }
                 SheetAction(
-                    icon = Icons.Filled.Lyrics,
+                    icon = Icons.Rounded.Lyrics,
                     label = if (lyricsPreviewEnabled) "Lyrics on" else "Lyrics off",
                     supporting = "Show synced lyrics on Now Playing",
                     iconBg = primaryBg,
@@ -292,7 +293,7 @@ internal fun NowPlayingSheet(
                     closeThen(onToggleLyricsPreview)
                 }
                 SheetAction(
-                    icon = Icons.Filled.Timer,
+                    icon = MeoifyIcons.Timer,
                     label = "Sleep timer",
                     supporting = sleepLeftMinutes?.let { "$it min left" }
                         ?: "Stop playback automatically",
@@ -303,7 +304,7 @@ internal fun NowPlayingSheet(
                     closeThen(onSleepTimer)
                 }
                 SheetAction(
-                    icon = Icons.Filled.Info,
+                    icon = Icons.Rounded.Info,
                     label = "Song details",
                     supporting = "Title, artist, album and more",
                     iconBg = neutralBg,
@@ -480,7 +481,7 @@ private fun SheetAction(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            imageVector = MeoifyIcons.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
@@ -538,7 +539,7 @@ private fun DetailRow(
         )
         if (onClick != null) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = MeoifyIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),

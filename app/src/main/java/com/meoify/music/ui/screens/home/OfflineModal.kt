@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.home
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -30,8 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -142,7 +144,7 @@ fun OfflineHomeModal(
                             .height(52.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.DownloadDone,
+                            imageVector = Icons.Rounded.DownloadDone,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
@@ -182,7 +184,7 @@ fun OfflineHomeModal(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Filled.Refresh,
+                                imageVector = MeoifyIcons.Refresh,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )

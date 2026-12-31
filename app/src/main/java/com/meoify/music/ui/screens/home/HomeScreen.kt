@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.home
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -34,22 +36,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -250,7 +252,11 @@ fun HomeScreen(
                     onOpenSettings = actions.openSettings,
                     onSearch = { query -> actions.search(query) },
                     onOpenMood = { mood ->
-                        actions.openBrowse("mood:$mood", null, mood, "Moods & genres")
+                        if (mood.equals("Podcasts", ignoreCase = true)) {
+                            actions.openBrowse("FEmusic_podcasts", null, "Podcasts", "Shows & episodes")
+                        } else {
+                            actions.openBrowse("mood:$mood", null, mood, "Moods & genres")
+                        }
                     },
                 )
             }
@@ -558,7 +564,7 @@ fun HomeScreen(
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
-            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+            icon = { Icon(MeoifyIcons.Logout, contentDescription = null) },
             title = { Text("Sign out?") },
             text = { Text("You'll be signed out of YouTube Music. Your local library and playlists stay on this device.") },
             confirmButton = {
@@ -619,7 +625,7 @@ fun HomeScreen(
                     onValueChange = { nameDraft = it },
                     label = { Text("Display name") },
                     placeholder = { Text("Your name") },
-                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    leadingIcon = { Icon(MeoifyIcons.Person, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -634,7 +640,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(50),
                     ) {
                         Icon(
-                            Icons.Filled.PhotoCamera,
+                            MeoifyIcons.PhotoCamera,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -854,7 +860,7 @@ private fun CatalogCardRail(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Filled.PlayArrow,
+                                    MeoifyIcons.PlayArrow,
                                     contentDescription = "Play ${card.title}",
                                     tint = Color.Black,
                                     modifier = Modifier.size(18.dp),
@@ -1013,7 +1019,7 @@ private fun HomeHeader(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Filled.Close,
+                                            imageVector = MeoifyIcons.Close,
                                             contentDescription = "Close preferences",
                                             tint = modalText,
                                             modifier = Modifier.size(18.dp),
@@ -1064,7 +1070,7 @@ private fun HomeHeader(
                                         }
                                     }
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        imageVector = MeoifyIcons.KeyboardArrowRight,
                                         contentDescription = "Open profile",
                                         tint = modalSubtext,
                                         modifier = Modifier.size(20.dp),
@@ -1080,7 +1086,7 @@ private fun HomeHeader(
                             ) {
                             // 1. MeoJam (Beta)
                             PreferencesMenuRow(
-                                icon = Icons.Filled.Group,
+                                icon = MeoifyIcons.Group,
                                 title = "MeoJam (Beta)",
                                 subtitle = if (listenTogetherActive) {
                                     "Live session active"
@@ -1101,7 +1107,7 @@ private fun HomeHeader(
 
                             // 2. Spatial & EQ
                             PreferencesMenuRow(
-                                icon = Icons.Filled.GraphicEq,
+                                icon = MeoifyIcons.GraphicEq,
                                 title = "Spatial & EQ",
                                 subtitle = "Dolby-inspired DSP Engine",
                                 iconBg = scheme.secondaryContainer,
@@ -1117,7 +1123,7 @@ private fun HomeHeader(
 
                             // 3. Offline mode (with working toggle switch)
                             PreferencesMenuRow(
-                                icon = Icons.Filled.CloudOff,
+                                icon = MeoifyIcons.CloudOff,
                                 title = "Offline mode",
                                 subtitle = if (offlineMode) {
                                     "Play downloaded songs only"
@@ -1140,7 +1146,7 @@ private fun HomeHeader(
 
                             // 4. Settings
                             PreferencesMenuRow(
-                                icon = Icons.Filled.Settings,
+                                icon = MeoifyIcons.Settings,
                                 title = "Settings",
                                 subtitle = "Theme, audio quality & backups",
                                 iconBg = scheme.surfaceContainerHighest,
@@ -1173,7 +1179,7 @@ private fun HomeHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    MeoifyIcons.Search,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1191,7 +1197,7 @@ private fun HomeHeader(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             val chips = listOf(
-                "All",
+                "Podcasts",
                 "Pop",
                 "Chill",
                 "Workout",
@@ -1202,17 +1208,24 @@ private fun HomeHeader(
                 "Relax",
             )
             itemsIndexed(chips) { idx, chip ->
+                val chipIcon = when (chip) {
+                    "Podcasts" -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
+                    "Pop" -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
+                    "Chill" -> com.meoify.music.ui.components.MeoifyIcons.Spa
+                    "Workout" -> com.meoify.music.ui.components.MeoifyIcons.FitnessCenter
+                    "Focus" -> com.meoify.music.ui.components.MeoifyIcons.Headphones
+                    "Party" -> com.meoify.music.ui.components.MeoifyIcons.Celebration
+                    "Energize" -> com.meoify.music.ui.components.MeoifyIcons.Bolt
+                    "Romance" -> com.meoify.music.ui.components.MeoifyIcons.FavoriteBorder
+                    "Relax" -> com.meoify.music.ui.components.MeoifyIcons.Mood
+                    else -> null
+                }
                 com.meoify.music.ui.components.PillChip(
                     label = chip,
-                    selected = chip == "All",
+                    selected = false,
+                    leadingIcon = chipIcon,
                     shape = connectedHorizontalItemShape(idx, chips.size, outer = 20.dp, inner = 6.dp),
-                    onClick = {
-                        if (chip == "All") {
-                            // Already on All feed
-                        } else {
-                            onOpenMood(chip)
-                        }
-                    },
+                    onClick = { onOpenMood(chip) },
                 )
             }
         }
@@ -1284,7 +1297,7 @@ private fun FeaturedCard(card: MediaCardModel, onClick: () -> Unit) {
                 ),
                 modifier = Modifier.size(48.dp),
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Play")
+                Icon(MeoifyIcons.PlayArrow, contentDescription = "Play")
             }
         }
     }
@@ -1594,7 +1607,7 @@ internal fun UserProfilePopupSheet(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = MeoifyIcons.Close,
                             contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
@@ -1635,7 +1648,7 @@ internal fun UserProfilePopupSheet(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = if (signedIn) Icons.Filled.Verified else Icons.Filled.Person,
+                                    imageVector = if (signedIn) MeoifyIcons.Verified else MeoifyIcons.Person,
                                     contentDescription = null,
                                     tint = if (signedIn) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -1734,7 +1747,7 @@ internal fun UserProfilePopupSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Refresh,
+                                imageVector = MeoifyIcons.Refresh,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -1759,7 +1772,7 @@ internal fun UserProfilePopupSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                imageVector = MeoifyIcons.Logout,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.size(18.dp),
@@ -1786,7 +1799,7 @@ internal fun UserProfilePopupSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Edit,
+                                imageVector = MeoifyIcons.Edit,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -1811,7 +1824,7 @@ internal fun UserProfilePopupSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Login,
+                                imageVector = MeoifyIcons.Login,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(18.dp),

@@ -117,6 +117,7 @@ data class SearchResults(
     val communityPlaylists: List<MediaCard> = emptyList(),
     val featuredPlaylists: List<MediaCard> = emptyList(),
     val profiles: List<MediaCard> = emptyList(),
+    val podcasts: List<MediaCard> = emptyList(),
 )
 
 @Serializable
@@ -327,6 +328,8 @@ data class AppSettings(
     val blurSearchBar: Boolean = false,
     val blurFilterPills: Boolean = false,
     val blurCards: Boolean = false,
+    /** Folder paths excluded from Library → Device files. */
+    val excludedLocalFolders: Set<String> = emptySet(),
     /** Blur intensity radius in dp (12..60). */
     val blurIntensity: Int = 36,
     /** Makes navigation bar and mini player translucent. */
@@ -360,7 +363,7 @@ data class AppSettings(
     /** Persisted Listening Stats sort (StatsSort.name). */
     val statsSort: String = "TIME",
     /** Shows synced lyrics beside the artwork on Now Playing. */
-    val lyricsPreview: Boolean = true,
+    val lyricsPreview: Boolean = false,
     val onboardingCompleted: Boolean = false,
     /** Version whose home-screen update popup was skipped; cleared by a newer release. */
     val skippedUpdateVersion: String? = null,

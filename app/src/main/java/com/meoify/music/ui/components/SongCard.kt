@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -124,7 +124,7 @@ fun SongCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Filled.MoreVert,
+                            MeoifyIcons.MoreVert,
                             contentDescription = "More options for ${track.title}",
                             tint = Color.White,
                             modifier = Modifier.size(18.dp),
@@ -293,7 +293,7 @@ fun PlaylistListCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.OfflinePin,
+                        imageVector = MeoifyIcons.OfflinePin,
                         contentDescription = "Downloaded",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(12.dp),
@@ -303,7 +303,7 @@ fun PlaylistListCard(
             if (selected) {
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Filled.CheckCircle,
+                    imageVector = MeoifyIcons.CheckCircle,
                     contentDescription = "Selected",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
@@ -332,7 +332,7 @@ private fun PlaylistArtwork(url: String?, seed: String) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Filled.LibraryMusic,
+                MeoifyIcons.LibraryMusic,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.9f),
             )

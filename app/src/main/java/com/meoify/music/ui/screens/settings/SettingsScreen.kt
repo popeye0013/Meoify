@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.settings
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -9,12 +11,18 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,62 +49,62 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.ArrowOutward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.ViewDay
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material.icons.filled.BatterySaver
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.CurrencyRupee
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocalCafe
-import androidx.compose.material.icons.filled.OndemandVideo
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.VolunteerActivism
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.ArrowOutward
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.ViewDay
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.CurrencyRupee
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.OndemandVideo
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Login
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -415,7 +423,7 @@ fun SettingsScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            MeoifyIcons.ArrowBack,
                             contentDescription = "Back",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -466,7 +474,7 @@ fun SettingsScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
+                            imageVector = if (searchOpen) MeoifyIcons.Close else MeoifyIcons.Search,
                             contentDescription = if (searchOpen) "Close settings search" else "Search settings",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(22.dp),
@@ -476,11 +484,43 @@ fun SettingsScreen(
             }
         },
     ) { padding ->
-        LazyColumn(
-            state = searchListState,
+        val smoothSlideEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+        AnimatedContent(
+            targetState = activePage,
+            transitionSpec = {
+                val openingSubPage = targetState != null && initialState == null
+                if (openingSubPage) {
+                    (slideInHorizontally(
+                        animationSpec = tween(360, easing = smoothSlideEasing),
+                    ) { it } togetherWith slideOutHorizontally(
+                        animationSpec = tween(340, easing = smoothSlideEasing),
+                    ) { -it / 4 }).apply {
+                        targetContentZIndex = 1f
+                    }
+                } else {
+                    (slideInHorizontally(
+                        animationSpec = tween(340, easing = smoothSlideEasing),
+                    ) { -it / 4 } togetherWith slideOutHorizontally(
+                        animationSpec = tween(360, easing = smoothSlideEasing),
+                    ) { it }).apply {
+                        targetContentZIndex = 0f
+                    }
+                }
+            },
+            label = "settings_subpage_slide",
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
+        ) { currentSubPage ->
+            val pageOverride = if (isPageMode && searchQuery.isBlank()) currentSubPage else null
+            val activePage = pageOverride
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+        LazyColumn(
+            state = if (currentSubPage == null) searchListState else rememberLazyListState(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -498,7 +538,7 @@ fun SettingsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
-                            Icons.Filled.Search,
+                            MeoifyIcons.Search,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(36.dp),
@@ -572,7 +612,7 @@ fun SettingsScreen(
                                 }
                             }
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                imageVector = MeoifyIcons.KeyboardArrowRight,
                                 contentDescription = "Open profile",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -581,15 +621,15 @@ fun SettingsScreen(
                     }
                 }
                 val pages = buildList {
-                    add(Triple(SettingsPage.APPEARANCE, Icons.Filled.ColorLens, appearanceSummary))
-                    add(Triple(SettingsPage.PLAYBACK, Icons.Filled.GraphicEq, playbackSummary))
-                    add(Triple(SettingsPage.OFFLINE, Icons.Filled.Download, offlineSummary))
+                    add(Triple(SettingsPage.APPEARANCE, MeoifyIcons.ColorLens, appearanceSummary))
+                    add(Triple(SettingsPage.PLAYBACK, MeoifyIcons.GraphicEq, playbackSummary))
+                    add(Triple(SettingsPage.OFFLINE, MeoifyIcons.Download, offlineSummary))
                     if (settings.ytCookies != null) {
-                        add(Triple(SettingsPage.SYNC, Icons.Filled.CloudSync, syncSummary))
+                        add(Triple(SettingsPage.SYNC, MeoifyIcons.CloudSync, syncSummary))
                     }
-                    add(Triple(SettingsPage.LIBRARY, Icons.Filled.AutoAwesome, librarySummary))
-                    add(Triple(SettingsPage.BACKUP, Icons.Filled.Backup, backupSummary))
-                    add(Triple(SettingsPage.ABOUT, Icons.Filled.Badge, aboutSummary))
+                    add(Triple(SettingsPage.LIBRARY, MeoifyIcons.AutoAwesome, librarySummary))
+                    add(Triple(SettingsPage.BACKUP, MeoifyIcons.Backup, backupSummary))
+                    add(Triple(SettingsPage.ABOUT, MeoifyIcons.Badge, aboutSummary))
                 }
                 item {
                     Spacer(Modifier.height(6.dp))
@@ -610,7 +650,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*appearanceKeys)) || activePage == SettingsPage.APPEARANCE)) {
             item {
                 SettingsAccordionCard(
-                    icon = Icons.Filled.ColorLens,
+                    icon = MeoifyIcons.ColorLens,
                     title = "Appearance",
                     subtitle = appearanceSummary,
                     expanded = true,
@@ -663,7 +703,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(1, 3) {
                             ActionRow(
-                                icon = Icons.Filled.ColorLens,
+                                icon = MeoifyIcons.ColorLens,
                                 title = "Theme Preset",
                                 subtitle = "${settings.themePreset.label} · ${settings.themePreset.description}",
                                 onClick = { showThemePresetDialog = true },
@@ -671,7 +711,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(2, 3) {
                             ToggleRow(
-                                icon = Icons.Filled.Album,
+                                icon = MeoifyIcons.Album,
                                 title = "Dynamic player colors",
                                 subtitle = "Adapt app colors to the current album artwork",
                                 checked = settings.useAlbumArtTheme,
@@ -684,7 +724,7 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, 6) {
                             ToggleRow(
-                                icon = Icons.Filled.AutoAwesome,
+                                icon = MeoifyIcons.AutoAwesome,
                                 title = "Use Smooth Corners",
                                 subtitle = "Continuous corner curvature. May affect performance on low-end devices.",
                                 checked = settings.smoothCorners,
@@ -693,7 +733,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(1, 6) {
                             ActionRow(
-                                icon = Icons.Filled.BlurOn,
+                                icon = MeoifyIcons.BlurOn,
                                 title = "Liquid glass (Beta)",
                                 subtitle = "Configure liquid glass blur effects for player, nav bar, sheets, and lyrics",
                                 onClick = { showBlurSettingsDialog = true },
@@ -701,7 +741,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(2, 6) {
                             ToggleRow(
-                                icon = Icons.Filled.Speed,
+                                icon = MeoifyIcons.Speed,
                                 title = "High refresh rate",
                                 subtitle = "Request the fastest refresh rate your display supports",
                                 checked = settings.highRefreshRate,
@@ -710,7 +750,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(3, 6) {
                             ToggleRow(
-                                icon = Icons.Filled.Vibration,
+                                icon = MeoifyIcons.Vibration,
                                 title = "Haptic feedback",
                                 subtitle = "Play light feedback for gestures and controls",
                                 checked = settings.hapticsEnabled,
@@ -719,7 +759,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(4, 6) {
                             ToggleRow(
-                                icon = Icons.Filled.DarkMode,
+                                icon = MeoifyIcons.DarkMode,
                                 title = "Pure black",
                                 subtitle = "True black surfaces for OLED screens",
                                 checked = settings.pureBlack,
@@ -728,7 +768,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(5, 6) {
                             ActionRow(
-                                icon = Icons.Filled.Layers,
+                                icon = MeoifyIcons.Layers,
                                 title = "Settings layout",
                                 subtitle = "${settings.settingsLayoutMode.label} • Switch between a scrollable list or category pages",
                                 onClick = { showSettingsLayoutSheet = true },
@@ -742,7 +782,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*playbackKeys)) || activePage == SettingsPage.PLAYBACK)) {
             item {
                 SettingsAccordionCard(
-                    icon = Icons.Filled.GraphicEq,
+                    icon = MeoifyIcons.GraphicEq,
                     title = "Playback",
                     subtitle = playbackSummary,
                     expanded = true,
@@ -761,7 +801,7 @@ fun SettingsScreen(
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                SettingsIconTile(icon = Icons.Filled.HighQuality)
+                                SettingsIconTile(icon = MeoifyIcons.HighQuality)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -777,7 +817,7 @@ fun SettingsScreen(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    MeoifyIcons.KeyboardArrowRight,
                                     contentDescription = "Change audio quality",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -793,7 +833,7 @@ fun SettingsScreen(
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                SettingsIconTile(icon = Icons.Filled.GraphicEq)
+                                SettingsIconTile(icon = MeoifyIcons.GraphicEq)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -809,7 +849,7 @@ fun SettingsScreen(
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    MeoifyIcons.KeyboardArrowRight,
                                     contentDescription = "Open equalizer",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -825,7 +865,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                SettingsIconTile(icon = Icons.Filled.Tune)
+                                SettingsIconTile(icon = MeoifyIcons.Tune)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -863,7 +903,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(1, 8) {
                             ToggleRow(
-                                icon = Icons.Filled.Timeline,
+                                icon = MeoifyIcons.Timeline,
                                 title = "Gapless playback",
                                 subtitle = if (crossfadeSeconds == 0) {
                                     "Seamless transitions when the codec and device support them"
@@ -877,7 +917,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(2, 8) {
                             ToggleRow(
-                                icon = Icons.Filled.VolumeUp,
+                                icon = MeoifyIcons.VolumeUp,
                                 title = "Enable ReplayGain",
                                 subtitle = "Normalize volume levels using ReplayGain metadata and loudness analysis",
                                 checked = settings.volumeNormalization,
@@ -886,7 +926,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(3, 8) {
                             ToggleRow(
-                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                icon = MeoifyIcons.QueueMusic,
                                 title = "Dynamic queue",
                                 subtitle = "Get queue and radio updates based on your listening behaviour.",
                                 checked = settings.dynamicQueue,
@@ -895,7 +935,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(4, 8) {
                             ToggleRow(
-                                icon = Icons.Filled.MusicNote,
+                                icon = MeoifyIcons.MusicNote,
                                 title = "External playback",
                                 subtitle = "Allow car Bluetooth & wired headsets to start playback",
                                 checked = settings.allowExternalDevicesPlayback,
@@ -904,7 +944,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(5, 8) {
                             ToggleRow(
-                                icon = Icons.Filled.CloudSync,
+                                icon = MeoifyIcons.CloudSync,
                                 title = "Connected devices",
                                 subtitle = "Resume your active queue across car screens and smart speakers. When on, what you're playing may be visible on these shared screens.",
                                 checked = settings.continueOnConnectedDevices,
@@ -913,7 +953,7 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(6, 8) {
                             ToggleRow(
-                                icon = Icons.Filled.PushPin,
+                                icon = MeoifyIcons.PushPin,
                                 title = "Pin media player",
                                 subtitle = "Keep media player pinned in notifications and prevent background stop",
                                 checked = settings.pinMediaPlayer,
@@ -924,7 +964,7 @@ fun SettingsScreen(
                             val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                             val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
                             ActionRow(
-                                icon = Icons.Filled.BatterySaver,
+                                icon = MeoifyIcons.BatterySaver,
                                 title = "Battery Optimization",
                                 subtitle = if (batteryOptimized) {
                                     "Restricted — tap to allow uninterrupted background playback"
@@ -964,7 +1004,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*offlineKeys)) || activePage == SettingsPage.OFFLINE)) {
                 item {
                     SettingsAccordionCard(
-                        icon = Icons.Filled.Download,
+                        icon = MeoifyIcons.Download,
                         title = "Download & Offline",
                         subtitle = offlineSummary,
                         expanded = true,
@@ -976,7 +1016,7 @@ fun SettingsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 6) {
                                 ToggleRow(
-                                    icon = Icons.Filled.Favorite,
+                                    icon = MeoifyIcons.FavoriteBorder,
                                     title = "Download liked songs",
                                     subtitle = "Save a song automatically when you like it",
                                     checked = downloadPrefs.autoDownloadOnLike,
@@ -985,7 +1025,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(1, 6) {
                                 ToggleRow(
-                                    icon = Icons.Filled.History,
+                                    icon = MeoifyIcons.History,
                                     title = "Recently played songs",
                                     subtitle = "We'll download up to 200 of your recently played songs.",
                                     checked = downloadPrefs.downloadRecentSongs,
@@ -999,7 +1039,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(2, 6) {
                                 ToggleRow(
-                                    icon = Icons.Filled.Wifi,
+                                    icon = MeoifyIcons.Wifi,
                                     title = "Download over Wi-Fi only",
                                     subtitle = "Only download songs when connected to Wi-Fi",
                                     checked = downloadPrefs.wifiOnly,
@@ -1008,7 +1048,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(3, 6) {
                                 ToggleRow(
-                                    icon = Icons.Filled.Folder,
+                                    icon = MeoifyIcons.Folder,
                                     title = "Show device files",
                                     subtitle = "Show all audio files on your device",
                                     checked = downloadPrefs.showDeviceFiles,
@@ -1023,7 +1063,7 @@ fun SettingsScreen(
                                     AudioQuality.ALWAYS_HIGH -> "High"
                                 }
                                 ActionRow(
-                                    icon = Icons.Filled.HighQuality,
+                                    icon = MeoifyIcons.HighQuality,
                                     title = "Audio quality",
                                     subtitle = "$dlQualityLabel • Quality for downloaded songs",
                                     onClick = { showDownloadQualitySheet = true },
@@ -1086,7 +1126,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Download,
+                                            imageVector = MeoifyIcons.Download,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(19.dp),
@@ -1126,7 +1166,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                            imageVector = MeoifyIcons.QueueMusic,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                             modifier = Modifier.size(19.dp),
@@ -1155,7 +1195,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && syncMatches) || (activePage == SettingsPage.SYNC && settings.ytCookies != null))) {
                 item {
                     SettingsAccordionCard(
-                        icon = Icons.Filled.CloudSync,
+                        icon = MeoifyIcons.CloudSync,
                         title = "Data & Sync",
                         subtitle = syncSummary,
                         expanded = true,
@@ -1166,7 +1206,7 @@ fun SettingsScreen(
                         SettingsSectionLabel("YouTube Music")
                         SettingsInnerCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             ToggleRow(
-                                icon = Icons.Filled.CloudSync,
+                                icon = MeoifyIcons.CloudSync,
                                 title = "YouTube Music history",
                                 subtitle = when {
                                     historyStatus != null -> historyStatus.orEmpty()
@@ -1182,7 +1222,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*libraryKeys)) || activePage == SettingsPage.LIBRARY)) {
                 item {
                     SettingsAccordionCard(
-                        icon = Icons.Filled.AutoAwesome,
+                        icon = MeoifyIcons.AutoAwesome,
                         title = "Library",
                         subtitle = librarySummary,
                         expanded = true,
@@ -1194,7 +1234,7 @@ fun SettingsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 2) {
                                 ActionRow(
-                                    icon = Icons.Filled.SearchOff,
+                                    icon = MeoifyIcons.SearchOff,
                                     title = "Clear recent searches",
                                     subtitle = "Remove saved search terms from your device",
                                     onClick = actions.clearRecentSearches,
@@ -1202,7 +1242,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(1, 2) {
                                 ActionRow(
-                                    icon = Icons.Filled.DeleteSweep,
+                                    icon = MeoifyIcons.DeleteSweep,
                                     title = "Clear listening history",
                                     subtitle = "Remove on-device play history used for recents and stats",
                                     onClick = actions.clearRecent,
@@ -1216,7 +1256,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*backupKeys)) || activePage == SettingsPage.BACKUP)) {
                 item {
                     SettingsAccordionCard(
-                        icon = Icons.Filled.Backup,
+                        icon = MeoifyIcons.Backup,
                         title = "Backup & restore",
                         subtitle = backupSummary,
                         expanded = true,
@@ -1248,7 +1288,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Backup,
+                                            imageVector = MeoifyIcons.Backup,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(19.dp),
@@ -1287,7 +1327,7 @@ fun SettingsScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Restore,
+                                            imageVector = MeoifyIcons.Restore,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                             modifier = Modifier.size(19.dp),
@@ -1319,7 +1359,7 @@ fun SettingsScreen(
                             ) {
                                 Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
                                     ToggleRow(
-                                        icon = Icons.Filled.Backup,
+                                        icon = MeoifyIcons.Backup,
                                         title = "Auto backup",
                                         subtitle = if (settings.localLastBackupAt > 0L) {
                                             val fmt = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault())
@@ -1394,7 +1434,7 @@ fun SettingsScreen(
             if (!showPageOverview && ((activePage == null && matches(*aboutKeys, *developerKeys)) || activePage == SettingsPage.ABOUT)) {
                 item {
                     SettingsAccordionCard(
-                        icon = Icons.Filled.Badge,
+                        icon = MeoifyIcons.Badge,
                         title = "About",
                         subtitle = aboutSummary,
                         expanded = true,
@@ -1432,7 +1472,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(48.dp),
                                         ) {
                                             Icon(
-                                                Icons.Filled.Badge,
+                                                MeoifyIcons.Badge,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.padding(12.dp),
@@ -1465,7 +1505,7 @@ fun SettingsScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 3) {
                                 ActionRow(
-                                    icon = Icons.Filled.Refresh,
+                                    icon = MeoifyIcons.Refresh,
                                     title = "Check for updates",
                                     subtitle = if (checkingUpdate) {
                                         "Checking GitHub for a newer release…"
@@ -1491,7 +1531,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(1, 3) {
                                 ActionRow(
-                                    icon = Icons.Filled.History,
+                                    icon = MeoifyIcons.History,
                                     title = "Recent updates",
                                     subtitle = "Changelogs for the last 5 releases",
                                     onClick = { showChangelog = true },
@@ -1499,7 +1539,7 @@ fun SettingsScreen(
                             }
                             ConnectedSettingItem(2, 3) {
                                 ActionRow(
-                                    icon = Icons.Filled.Code,
+                                    icon = MeoifyIcons.Code,
                                     title = "Source Code",
                                     subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
                                     onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
@@ -1550,13 +1590,15 @@ fun SettingsScreen(
                 }
             }
         }
+        }
+        }
     }
 
     val pendingUpdate = updateRelease
     if (pendingUpdate != null) {
         AlertDialog(
             onDismissRequest = { updateRelease = null },
-            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            icon = { Icon(MeoifyIcons.Refresh, contentDescription = null) },
             title = { Text("Update available") },
             text = {
                 Column(
@@ -1692,7 +1734,7 @@ fun SettingsScreen(
                             }
                             if (selected) {
                                 Icon(
-                                    Icons.Filled.Check,
+                                    MeoifyIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
@@ -1781,7 +1823,7 @@ fun SettingsScreen(
                             }
                             if (selected) {
                                 Icon(
-                                    Icons.Filled.Check,
+                                    MeoifyIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
@@ -1845,7 +1887,7 @@ fun SettingsScreen(
     if (showSignOutDialog) {
         AlertDialog(
             onDismissRequest = { showSignOutDialog = false },
-            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+            icon = { Icon(MeoifyIcons.Logout, contentDescription = null) },
             title = { Text("Sign out?") },
             text = { Text("You'll be signed out of YouTube Music. Your local library and playlists stay on this device.") },
             confirmButton = {
@@ -1907,7 +1949,7 @@ fun SettingsScreen(
                     onValueChange = { nameDraft = it },
                     label = { Text("Display name") },
                     placeholder = { Text("Your name") },
-                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                    leadingIcon = { Icon(MeoifyIcons.Person, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -1923,7 +1965,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(50),
                     ) {
                         Icon(
-                            Icons.Filled.PhotoCamera,
+                            MeoifyIcons.PhotoCamera,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -2038,7 +2080,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ConnectedSettingItem(0, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.Album,
+                            icon = MeoifyIcons.Album,
                             title = "Now Playing Background",
                             subtitle = "Blurred album art behind the player controls.",
                             checked = settings.blurPlayerBackground,
@@ -2047,7 +2089,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(1, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.OpenInFull,
+                            icon = MeoifyIcons.OpenInFull,
                             title = "Player Expansion",
                             subtitle = "Progressive blur over app content when opening the player.",
                             checked = settings.blurPlayerExpansion,
@@ -2056,7 +2098,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(2, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.Lyrics,
+                            icon = MeoifyIcons.Lyrics,
                             title = "Lyrics Screen",
                             subtitle = "Album art blur background on the lyrics screen.",
                             checked = settings.blurLyricsScreen,
@@ -2065,7 +2107,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(3, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.MusicNote,
+                            icon = MeoifyIcons.MusicNote,
                             title = "Mini Player",
                             subtitle = "Frosted album art blur behind the floating mini player.",
                             checked = settings.blurMiniPlayer,
@@ -2074,7 +2116,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(4, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.BlurOn,
+                            icon = MeoifyIcons.BlurOn,
                             title = "Navigation Bar",
                             subtitle = "Frosted translucent glass effect on the bottom navigation bar.",
                             checked = settings.blurNavBar,
@@ -2083,7 +2125,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(5, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.Layers,
+                            icon = MeoifyIcons.Layers,
                             title = "Sheets & Popups",
                             subtitle = "Blur background content when track menus or sheets open.",
                             checked = settings.blurSheetsAndDialogs,
@@ -2092,7 +2134,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(6, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.Search,
+                            icon = MeoifyIcons.Search,
                             title = "Search Bar",
                             subtitle = "Frosted glass finish on the search bar and action buttons.",
                             checked = settings.blurSearchBar,
@@ -2101,7 +2143,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(7, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.Tune,
+                            icon = MeoifyIcons.Tune,
                             title = "Filter Pills",
                             subtitle = "Translucent frosted glass border on filter pills across the app.",
                             checked = settings.blurFilterPills,
@@ -2110,7 +2152,7 @@ fun SettingsScreen(
                     }
                     ConnectedSettingItem(8, 9) {
                         ToggleRow(
-                            icon = Icons.Filled.ViewAgenda,
+                            icon = MeoifyIcons.ViewAgenda,
                             title = "Cards & Lists",
                             subtitle = "Frosted translucent glass surface on track and playlist cards.",
                             checked = settings.blurCards,
@@ -2278,7 +2320,7 @@ fun SettingsScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Filled.Check,
+                                                imageVector = MeoifyIcons.Check,
                                                 contentDescription = "Selected",
                                                 tint = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier.size(16.dp),
@@ -2343,7 +2385,7 @@ private fun ProfileCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (signedIn) Icons.Filled.Verified else Icons.Filled.Person,
+                                imageVector = if (signedIn) MeoifyIcons.Verified else MeoifyIcons.Person,
                                 contentDescription = null,
                                 tint = if (signedIn) {
                                     MaterialTheme.colorScheme.onPrimary
@@ -2402,7 +2444,7 @@ private fun ProfileCard(
                         enabled = !loading,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Icon(MeoifyIcons.Refresh, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Refresh")
                     }
@@ -2415,7 +2457,7 @@ private fun ProfileCard(
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.Logout,
+                            MeoifyIcons.Logout,
                             contentDescription = null,
                             modifier = Modifier.size(17.dp),
                         )
@@ -2427,7 +2469,7 @@ private fun ProfileCard(
                         onClick = onSignIn,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Login, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Icon(MeoifyIcons.Login, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Sign in")
                     }
@@ -2435,7 +2477,7 @@ private fun ProfileCard(
                         onClick = onEditLocal,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Icon(MeoifyIcons.Edit, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Edit profile")
                     }
@@ -2460,7 +2502,7 @@ private fun SyncChip(text: String, active: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (active) Icons.Filled.Verified else Icons.Filled.Person,
+                imageVector = if (active) MeoifyIcons.Verified else MeoifyIcons.Person,
                 contentDescription = null,
                 tint = if (active) {
                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -2588,7 +2630,7 @@ private fun DeveloperCard(onOpen: (String) -> Unit) {
         SocialRow(
             label = "Buy me a chai",
             value = "buymeachaii.pages.dev",
-            icon = Icons.Filled.LocalCafe,
+            icon = MeoifyIcons.LocalCafe,
             brandColor = MaterialTheme.colorScheme.tertiaryContainer,
             iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
             onClick = { onOpen("https://buymeachaii.pages.dev") },
@@ -2643,7 +2685,7 @@ private fun SocialRow(
             )
         }
         Icon(
-            Icons.Filled.ArrowOutward,
+            MeoifyIcons.ArrowOutward,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
@@ -2665,7 +2707,7 @@ private fun DonateCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.VolunteerActivism,
+                        imageVector = MeoifyIcons.VolunteerActivism,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(21.dp),
@@ -2701,7 +2743,7 @@ private fun DonateCard(
                 modifier = Modifier.weight(1f),
                 shape = connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
             ) {
-                Icon(Icons.Filled.CurrencyRupee, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(MeoifyIcons.CurrencyRupee, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Donate with UPI")
             }
@@ -2831,7 +2873,7 @@ private fun SettingsListRow(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = MeoifyIcons.KeyboardArrowRight,
                         contentDescription = "Open $title",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -2911,7 +2953,7 @@ private fun SettingsAccordionCard(
                         label = "settingsAccordionChevron",
                     )
                     Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        imageVector = MeoifyIcons.KeyboardArrowDown,
                         contentDescription = if (expanded) "Collapse $title" else "Expand $title",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
@@ -3052,7 +3094,7 @@ private fun ActionRow(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        MeoifyIcons.KeyboardArrowRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -3061,7 +3103,7 @@ private fun ActionRow(
             }
         } else {
             Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                MeoifyIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

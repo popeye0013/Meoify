@@ -15,15 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +57,7 @@ fun PlaylistActionSheet(
     canDelete: Boolean,
     canDownload: Boolean,
     hasTracks: Boolean,
+    isPodcast: Boolean = false,
     onDismiss: () -> Unit,
     onPlayNext: () -> Unit,
     onShare: () -> Unit,
@@ -130,22 +131,32 @@ fun PlaylistActionSheet(
                 val onClick: () -> Unit,
             )
             val entries = buildList {
-                add(ActionEntry(Icons.Filled.PlaylistPlay, "Play next", "Queue right after the current track", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onPlayNext))
-                add(ActionEntry(Icons.Filled.Share, "Share", "Send a link to this playlist", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onShare))
-                add(ActionEntry(Icons.Filled.Shuffle, "Shuffle play", "Play all tracks in random order", hasTracks, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onShuffle))
-                add(ActionEntry(Icons.Filled.Radio, "Start mix", "Create a radio mix from these songs", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onStartMix))
+                add(ActionEntry(Icons.Rounded.PlaylistPlay, "Play next", "Queue right after the current track", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onPlayNext))
+                add(ActionEntry(MeoifyIcons.Share, "Share", "Send a link to this playlist", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onShare))
+                add(ActionEntry(MeoifyIcons.Shuffle, "Shuffle play", "Play all tracks in random order", hasTracks, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onShuffle))
+                add(ActionEntry(Icons.Rounded.Radio, "Start mix", "Create a radio mix from these songs", hasTracks, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onStartMix))
                 if (canEdit) {
-                    add(ActionEntry(Icons.Filled.Edit, "Edit playlist", "Rename or update playlist details", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onEdit))
+                    add(ActionEntry(MeoifyIcons.Edit, "Edit playlist", "Rename or update playlist details", true, scheme.secondaryContainer, scheme.onSecondaryContainer, onClick = onEdit))
                 }
-                add(ActionEntry(Icons.Filled.QueueMusic, "Add to queue", "Append all tracks to the end of queue", hasTracks, scheme.surfaceContainerHighest, scheme.primary, onClick = onAddToQueue))
+                add(ActionEntry(MeoifyIcons.QueueMusic, "Add to queue", "Append all tracks to the end of queue", hasTracks, scheme.surfaceContainerHighest, scheme.primary, onClick = onAddToQueue))
                 if (canDownload) {
-                    add(ActionEntry(Icons.Filled.Download, "Offline options", "Download or manage offline tracks", true, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onDownloads))
+                    add(ActionEntry(MeoifyIcons.Download, "Offline options", "Download or manage offline tracks", true, scheme.tertiaryContainer, scheme.onTertiaryContainer, onClick = onDownloads))
                 }
                 if (canSave) {
-                    add(ActionEntry(Icons.Filled.LibraryAdd, "Add to playlist", "Save a copy to your library", true, scheme.primaryContainer, scheme.onPrimaryContainer, onClick = onSave))
+                    add(
+                        ActionEntry(
+                            Icons.Rounded.LibraryAdd,
+                            if (isPodcast) "Add to podcast" else "Add to playlist",
+                            if (isPodcast) "Save this podcast to your library" else "Save a copy to your library",
+                            true,
+                            scheme.primaryContainer,
+                            scheme.onPrimaryContainer,
+                            onClick = onSave,
+                        ),
+                    )
                 }
                 if (canDelete) {
-                    add(ActionEntry(Icons.Filled.Delete, "Delete playlist", "Permanently remove this playlist", true, scheme.errorContainer, scheme.error, scheme.error, onClick = onDelete))
+                    add(ActionEntry(MeoifyIcons.Delete, "Delete playlist", "Permanently remove this playlist", true, scheme.errorContainer, scheme.error, scheme.error, onClick = onDelete))
                 }
             }
             Column(

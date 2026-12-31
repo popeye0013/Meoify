@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.stats
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -32,8 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -238,7 +240,7 @@ fun ShareStatsStorySheet(
                     )
                     Spacer(Modifier.width(10.dp))
                 } else {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(MeoifyIcons.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text("Share to Instagram Story", fontWeight = FontWeight.Bold)
@@ -275,7 +277,7 @@ fun ShareStatsStorySheet(
                     .fillMaxWidth()
                     .height(46.dp),
             ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(17.dp))
+                Icon(MeoifyIcons.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Share Card & Apps", fontWeight = FontWeight.SemiBold)
             }

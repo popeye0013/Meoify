@@ -17,18 +17,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.OfflinePin
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -144,7 +144,7 @@ fun TrackMenuSheet(
             val entries = buildList {
                 add(
                     TrackMenuEntry(
-                        icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        icon = if (liked) Icons.Filled.Favorite else MeoifyIcons.FavoriteBorder,
                         label = if (liked) "Remove from Liked Songs" else "Add to Liked Songs",
                         subtitle = if (liked) "Remove this song from your liked collection" else "Save this song to your liked collection",
                         iconBg = primaryBg,
@@ -156,7 +156,7 @@ fun TrackMenuSheet(
                 )
                 add(
                     TrackMenuEntry(
-                        icon = if (isDownloaded) Icons.Filled.OfflinePin else Icons.Filled.Download,
+                        icon = if (isDownloaded) MeoifyIcons.OfflinePin else MeoifyIcons.Download,
                         label = if (isDownloaded) "Remove download" else "Download song",
                         subtitle = if (isDownloaded) "Delete offline audio file from device" else "Save for offline playback",
                         iconBg = tertiaryBg,
@@ -168,7 +168,7 @@ fun TrackMenuSheet(
                 )
                 add(
                     TrackMenuEntry(
-                        icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
                         label = "Play next",
                         subtitle = "Queue right after the current track",
                         iconBg = secondaryBg,
@@ -180,7 +180,7 @@ fun TrackMenuSheet(
                 )
                 add(
                     TrackMenuEntry(
-                        icon = Icons.AutoMirrored.Filled.QueueMusic,
+                        icon = MeoifyIcons.QueueMusic,
                         label = "Add to queue",
                         subtitle = "Put this song at the end of the queue",
                         iconBg = neutralBg,
@@ -192,7 +192,7 @@ fun TrackMenuSheet(
                 )
                 add(
                     TrackMenuEntry(
-                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                         label = "Add to playlist",
                         subtitle = "Save to one of your playlists",
                         iconBg = primaryBg,
@@ -205,7 +205,7 @@ fun TrackMenuSheet(
                 if (!playlistId.isNullOrBlank() && !isLikedContext) {
                     add(
                         TrackMenuEntry(
-                            icon = Icons.Filled.Delete,
+                            icon = MeoifyIcons.Delete,
                             label = "Remove from this playlist",
                             subtitle = "Delete this song from the playlist",
                             iconBg = scheme.errorContainer,
@@ -220,7 +220,7 @@ fun TrackMenuSheet(
                 track.albumId?.let { id ->
                     add(
                         TrackMenuEntry(
-                            icon = Icons.Filled.Album,
+                            icon = MeoifyIcons.Album,
                             label = "Go to album",
                             subtitle = "View tracks from this release",
                             iconBg = secondaryBg,
@@ -234,7 +234,7 @@ fun TrackMenuSheet(
                 track.artistId?.let { id ->
                     add(
                         TrackMenuEntry(
-                            icon = Icons.Filled.Person,
+                            icon = MeoifyIcons.Person,
                             label = "Go to artist",
                             subtitle = "View artist profile and releases",
                             iconBg = tertiaryBg,
@@ -247,7 +247,7 @@ fun TrackMenuSheet(
                 }
                 add(
                     TrackMenuEntry(
-                        icon = Icons.Filled.Share,
+                        icon = MeoifyIcons.Share,
                         label = "Share",
                         subtitle = "Send a link to this song",
                         iconBg = neutralBg,

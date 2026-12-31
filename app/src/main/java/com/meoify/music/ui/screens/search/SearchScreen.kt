@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.search
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -31,17 +33,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Mood
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -240,7 +242,7 @@ private fun SearchHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    MeoifyIcons.ArrowBack,
                     contentDescription = "Back",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp),
@@ -262,7 +264,7 @@ private fun SearchHeader(
                 },
                 leadingIcon = {
                     Icon(
-                        Icons.Filled.Search,
+                        Icons.Rounded.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -270,7 +272,7 @@ private fun SearchHeader(
                 trailingIcon = {
                     if (query.isNotBlank()) {
                         IconButton(onClick = onClear) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                            Icon(MeoifyIcons.Close, contentDescription = "Clear search")
                         }
                     }
                 },
@@ -301,7 +303,7 @@ private fun SearchHeader(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Filled.Mic,
+                    Icons.Rounded.Mic,
                     contentDescription = "Search by voice",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(22.dp),
@@ -332,6 +334,18 @@ private fun FilterRow(
                     SearchFilter.COMMUNITY_PLAYLISTS -> "Community playlists"
                     SearchFilter.FEATURED_PLAYLISTS -> "Featured playlists"
                     SearchFilter.PROFILES -> "Profiles"
+                    SearchFilter.PODCASTS -> "Podcasts"
+                },
+                leadingIcon = when (option) {
+                    SearchFilter.ALL -> com.meoify.music.ui.components.MeoifyIcons.Explore
+                    SearchFilter.SONGS -> com.meoify.music.ui.components.MeoifyIcons.MusicNote
+                    SearchFilter.ALBUMS -> com.meoify.music.ui.components.MeoifyIcons.Album
+                    SearchFilter.ARTISTS -> com.meoify.music.ui.components.MeoifyIcons.Person
+                    SearchFilter.PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.QueueMusic
+                    SearchFilter.COMMUNITY_PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.Public
+                    SearchFilter.FEATURED_PLAYLISTS -> com.meoify.music.ui.components.MeoifyIcons.AutoAwesome
+                    SearchFilter.PROFILES -> com.meoify.music.ui.components.MeoifyIcons.Verified
+                    SearchFilter.PODCASTS -> com.meoify.music.ui.components.MeoifyIcons.Podcasts
                 },
                 selected = filter == option,
                 shape = connectedHorizontalItemShape(
@@ -376,87 +390,90 @@ private fun BrowseAll(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = 10.dp,
+            top = 12.dp,
             bottom = 28.dp + LocalBottomContentInset.current,
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (showRecent && recentSearches.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Recent searches",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onClearRecent) { Text("Clear all") }
-                }
-            }
-            items(recentSearches.size, key = { idx -> recentSearches[idx] }) { idx ->
-                val recent = recentSearches[idx]
-                val recentShape = connectedVerticalItemShape(idx, recentSearches.size, outer = 18.dp, inner = 6.dp)
-                Surface(
-                    onClick = { onSearch(recent) },
-                    shape = recentShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Filled.History,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            MeoifyIcons.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = recent,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = "Recent searches",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(
-                            onClick = { onRemoveRecent(recent) },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = "Remove $recent",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
-                            )
+                        TextButton(onClick = onClearRecent) {
+                            Text("Clear", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        recentSearches.forEach { recent ->
+                            Surface(
+                                onClick = { onSearch(recent) },
+                                shape = CircleShape,
+                                color = scheme.secondaryContainer,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = recent,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onRemoveRecent(recent) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            MeoifyIcons.Close,
+                                            contentDescription = "Remove $recent",
+                                            tint = scheme.onSecondaryContainer.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(4.dp)) }
         }
 
         item {
             Row(
-                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                modifier = Modifier.padding(top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Filled.Explore,
+                    MeoifyIcons.Explore,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -493,7 +510,7 @@ private fun BrowseAll(
                     ExploreCategoryCard(
                         title = "Charts",
                         subtitle = "Top trending",
-                        icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                        icon = MeoifyIcons.TrendingUp,
                         iconBg = scheme.tertiaryContainer,
                         iconTint = scheme.onTertiaryContainer,
                         shape = connectedGridItemShape(0, 1, 2, 2, outer = 22.dp, inner = 6.dp),
@@ -510,7 +527,7 @@ private fun BrowseAll(
                     ExploreCategoryCard(
                         title = "Moods & genres",
                         subtitle = "Every vibe",
-                        icon = Icons.Rounded.Mood,
+                        icon = MeoifyIcons.Mood,
                         iconBg = scheme.secondaryContainer,
                         iconTint = scheme.onSecondaryContainer,
                         shape = connectedGridItemShape(1, 0, 2, 2, outer = 22.dp, inner = 6.dp),
@@ -522,7 +539,7 @@ private fun BrowseAll(
                     ExploreCategoryCard(
                         title = "Community",
                         subtitle = "Curated playlists",
-                        icon = Icons.Rounded.Public,
+                        icon = MeoifyIcons.Public,
                         iconBg = scheme.primaryContainer,
                         iconTint = scheme.primary,
                         shape = connectedGridItemShape(1, 1, 2, 2, outer = 22.dp, inner = 6.dp),
@@ -690,7 +707,7 @@ private fun Suggestions(query: String, suggestions: List<String>, onPick: (Strin
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Outlined.Search,
+                        Icons.Rounded.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -718,7 +735,7 @@ private fun Suggestions(query: String, suggestions: List<String>, onPick: (Strin
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Filled.Search,
+                        Icons.Rounded.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp),
@@ -825,7 +842,7 @@ private fun SearchResultsBody(
                 val isEmpty = data.tracks.isEmpty() && data.albums.isEmpty() &&
                     data.artists.isEmpty() && data.playlists.isEmpty() &&
                     data.communityPlaylists.isEmpty() && data.featuredPlaylists.isEmpty() &&
-                    data.profiles.isEmpty()
+                    data.profiles.isEmpty() && data.podcasts.isEmpty()
                 if (isEmpty) {
                     Box(
                         Modifier.fillMaxSize().padding(24.dp),
@@ -974,6 +991,36 @@ private fun SearchResultsBody(
                                     }
                                 }
                             }
+                            if (data.podcasts.isNotEmpty()) {
+                                item(key = "all_podcasts_header") {
+                                    SearchSectionHeader("Podcasts")
+                                }
+                                items(
+                                    items = data.podcasts.chunked(2),
+                                    key = { row -> "all_pod_" + row.joinToString("|") { it.id } },
+                                ) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        row.forEach { card ->
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                MediaCard(
+                                                    card = card,
+                                                    onClick = { actions.openPlaylist(card.id) },
+                                                    modifier = Modifier.padding(8.dp),
+                                                    width = null,
+                                                )
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
                             if (data.profiles.isNotEmpty()) {
                                 item(key = "all_profiles_header") {
                                     SearchSectionHeader("Profiles")
@@ -1095,6 +1142,29 @@ private fun SearchResultsBody(
                         SearchFilter.FEATURED_PLAYLISTS -> items(
                             data.featuredPlaylists.ifEmpty { data.playlists }.chunked(2),
                         ) { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { card ->
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        MediaCard(
+                                            card = card,
+                                            onClick = { actions.openPlaylist(card.id) },
+                                            modifier = Modifier.padding(8.dp),
+                                            width = null,
+                                        )
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+
+                        SearchFilter.PODCASTS -> items(data.podcasts.chunked(2)) { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -6,9 +6,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -62,15 +65,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -121,6 +124,7 @@ import com.meoify.music.BuildConfig
 import com.meoify.music.data.UpdateChecker
 import com.meoify.music.data.model.Track
 import com.meoify.music.ui.components.ChangelogSheet
+import com.meoify.music.ui.components.MeoifyIcons
 import com.meoify.music.ui.components.MiniPlayer
 import com.meoify.music.ui.navigation.Destination
 import com.meoify.music.ui.navigation.LocalAppActions
@@ -226,12 +230,16 @@ fun MeoifyScaffold(
     }
 
     // Chrome is available on the main tabs and in Settings. Opening a
-    // playlist/album/artist keeps the mini player but drops the tab bar so the
-    // detail page owns the bottom of the screen.
+    // playlist/album/artist drops the tab bar so the detail page owns the
+    // bottom of the screen.
     val chromeAllowed = settings.onboardingCompleted && !loginOpen && !showPlayer
     val showMiniPlayer = chromeAllowed && playerState.track != null
     val showNavBar = chromeAllowed && !settingsOpen && detailStack.isEmpty()
     val showBottomBar = showMiniPlayer || showNavBar
+    var lastContentTab by remember { mutableStateOf(if (tab == Tab.Search) Tab.Home else tab) }
+    LaunchedEffect(tab) {
+        if (tab != Tab.Search) lastContentTab = tab
+    }
 
     // Check on launch and again whenever the app comes back to the foreground,
     // so a release published while Meoify is still in memory is not missed.
@@ -340,7 +348,12 @@ fun MeoifyScaffold(
                         it.destination is Destination.Album ||
                         it.destination is Destination.Artist
                 }
-                val baseTarget = if (playlistOverlay != null) ShellScreen.Tabs else screenTarget
+                val settingsOverlay = screenTarget == ShellScreen.Settings
+                var lastPlaylistOverlay by remember { mutableStateOf<ShellScreen.Detail?>(null) }
+                if (playlistOverlay != null) {
+                    lastPlaylistOverlay = playlistOverlay
+                }
+                val baseTarget = if (playlistOverlay != null || settingsOverlay) ShellScreen.Tabs else screenTarget
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -376,18 +389,19 @@ fun MeoifyScaffold(
                             )
 
                             ShellScreen.Tabs -> {
-                                val tabs = pagerTabs
+                                val tabs = pagerTabs.filterNot { it == Tab.Search }
+                                val displayTab = if (tab == Tab.Search) lastContentTab else tab
                                 val pagerState = rememberPagerState(
-                                    initialPage = tabs.indexOf(tab).coerceAtLeast(0),
+                                    initialPage = tabs.indexOf(displayTab).coerceAtLeast(0),
                                 ) { tabs.size }
-                                LaunchedEffect(tab, tabs) {
-                                    val page = tabs.indexOf(tab).coerceAtLeast(0)
+                                LaunchedEffect(displayTab, tabs) {
+                                    val page = tabs.indexOf(displayTab).coerceAtLeast(0)
                                     if (pagerState.currentPage != page) {
                                         pagerState.animateScrollToPage(
                                             page = page,
                                             animationSpec = tween(
-                                                durationMillis = 280,
-                                                easing = FastOutSlowInEasing,
+                                                durationMillis = 360,
+                                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
                                             ),
                                         )
                                     }
@@ -405,7 +419,9 @@ fun MeoifyScaffold(
                                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
                                             )
                                         }
-                                        tabs.getOrNull(page)?.let(onTabChange)
+                                        if (tab != Tab.Search) {
+                                            tabs.getOrNull(page)?.let(onTabChange)
+                                        }
                                     }
                                 }
                                 HorizontalPager(
@@ -417,7 +433,7 @@ fun MeoifyScaffold(
                                                 WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
                                             ),
                                         ),
-                                    userScrollEnabled = showNavBar,
+                                    userScrollEnabled = showNavBar && tab != Tab.Search,
                                     // Compose the neighbouring tab before the
                                     // finger moves, so the first swipe frame is
                                     // not spent building a heavy screen.
@@ -445,15 +461,89 @@ fun MeoifyScaffold(
                                 }
                             }
                     }
-                    if (playlistOverlay != null) {
+                    AnimatedVisibility(
+                        visible = tab == Tab.Search && baseTarget == ShellScreen.Tabs,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 380,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 340,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(
+                                    WindowInsets.systemBars.only(
+                                        WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+                                    ),
+                                ),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            SearchScreen(
+                                pendingSearch = pendingSearch,
+                                onConsumedPending = onConsumedPending,
+                                onBack = { onTabChange(lastContentTab) },
+                            )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = settingsOverlay,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 380,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 340,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                    ) {
                         Surface(
                             modifier = Modifier.fillMaxSize(),
                             color = MaterialTheme.colorScheme.background,
                         ) {
-                            DetailScreen(
-                                destination = playlistOverlay.destination,
-                                onBack = { closeDetail() },
+                            SettingsScreen(
+                                onBack = { onSettingsOpenChange(false) },
+                                onOpenLogin = { loginOpen = true },
                             )
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = playlistOverlay != null,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 380,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(
+                                durationMillis = 340,
+                                easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+                            ),
+                        ) { it },
+                    ) {
+                        val activeDetail = playlistOverlay ?: lastPlaylistOverlay
+                        if (activeDetail != null) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                color = MaterialTheme.colorScheme.background,
+                            ) {
+                                DetailScreen(
+                                    destination = activeDetail.destination,
+                                    onBack = { closeDetail() },
+                                )
+                            }
                         }
                     }
                 }
@@ -470,14 +560,18 @@ fun MeoifyScaffold(
         ) {
             AnimatedVisibility(
                 visible = showBottomBar,
-                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
-                exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 2 },
+                enter = fadeIn(tween(300, easing = LinearOutSlowInEasing)) +
+                    slideInVertically(tween(400, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it / 2 },
+                exit = fadeOut(tween(220, easing = FastOutLinearInEasing)) +
+                    slideOutVertically(tween(320, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))) { it / 2 },
             ) {
                 Column {
                     AnimatedVisibility(
                         visible = showMiniPlayer,
-                        enter = slideInVertically { it },
-                        exit = slideOutVertically { it },
+                        enter = slideInVertically(tween(380, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it } +
+                            fadeIn(tween(280, easing = LinearOutSlowInEasing)),
+                        exit = slideOutVertically(tween(300, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))) { it } +
+                            fadeOut(tween(220, easing = FastOutLinearInEasing)),
                     ) {
                         // The tab bar already handles the navigation bar inset.
                         // When it is hidden (playlist pages, Settings) the mini
@@ -533,12 +627,18 @@ fun MeoifyScaffold(
 
     AnimatedVisibility(
         visible = showPlayer,
-        enter = fadeIn(tween(240)) +
-                scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.95f) +
-                slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it / 3 },
-        exit = fadeOut(tween(220)) +
-                scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.95f) +
-                slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 },
+        enter = fadeIn(tween(320, easing = LinearOutSlowInEasing)) +
+            scaleIn(
+                tween(440, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
+                initialScale = 0.96f,
+            ) +
+            slideInVertically(tween(460, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it },
+        exit = fadeOut(tween(300, easing = FastOutLinearInEasing)) +
+            scaleOut(
+                tween(380, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)),
+                targetScale = 0.96f,
+            ) +
+            slideOutVertically(tween(400, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))) { it },
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -647,7 +747,7 @@ fun MeoifyScaffold(
                             onClick = { showBubbleChat = false },
                             modifier = Modifier.size(32.dp),
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close chat")
+                            Icon(MeoifyIcons.Close, contentDescription = "Close chat")
                         }
                     }
 
@@ -739,7 +839,7 @@ fun MeoifyScaffold(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
                                     contentDescription = "Send",
                                     tint = if (draft.isNotBlank()) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -795,7 +895,7 @@ fun MeoifyScaffold(
         val context = LocalContext.current
         AlertDialog(
             onDismissRequest = { pendingUpdate = null },
-            icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
+            icon = { Icon(Icons.Rounded.SystemUpdate, contentDescription = null) },
             title = { Text("Update available") },
             text = {
                 Column(
@@ -982,10 +1082,10 @@ private fun MeoifyNavigationBar(
                     ) {
                         Icon(
                             imageVector = when (item) {
-                                Tab.Home -> Icons.Filled.Home
-                                Tab.Stats -> Icons.Filled.BarChart
-                                Tab.Library -> Icons.Filled.LibraryMusic
-                                Tab.Search -> Icons.Filled.Search
+                                Tab.Home -> MeoifyIcons.Feed
+                                Tab.Stats -> MeoifyIcons.Stats
+                                Tab.Library -> MeoifyIcons.Library
+                                Tab.Search -> MeoifyIcons.Search
                             },
                             contentDescription = navLabel(item),
                             tint = contentColor,
@@ -1063,7 +1163,7 @@ private fun SearchNavigationButton(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = Icons.Filled.Search,
+                imageVector = MeoifyIcons.Search,
                 contentDescription = "Search",
                 tint = contentColor,
                 modifier = Modifier.size(24.dp),

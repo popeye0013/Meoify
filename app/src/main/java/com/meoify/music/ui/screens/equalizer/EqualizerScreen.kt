@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.equalizer
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -34,13 +36,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SpatialAudioOff
-import androidx.compose.material.icons.filled.SurroundSound
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SpatialAudioOff
+import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -127,7 +129,7 @@ fun EqualizerScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = MeoifyIcons.ArrowBack,
                         contentDescription = "Back",
                         tint = scheme.onSurface,
                         modifier = Modifier.size(20.dp),
@@ -183,7 +185,7 @@ fun EqualizerScreen(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.Refresh,
+                        imageVector = MeoifyIcons.Refresh,
                         contentDescription = "Reset DSP",
                         tint = scheme.onSurface,
                         modifier = Modifier.size(20.dp),
@@ -398,7 +400,7 @@ fun EqualizerScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Filled.SurroundSound,
+                            Icons.Rounded.SurroundSound,
                             contentDescription = null,
                             tint = scheme.primary,
                         )
@@ -598,7 +600,7 @@ private fun AiOptimizationHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            Icons.Filled.AutoAwesome,
+                            MeoifyIcons.AutoAwesome,
                             contentDescription = null,
                             tint = scheme.onPrimary,
                             modifier = Modifier.size(14.dp),
@@ -663,7 +665,7 @@ private fun AiOptimizationHeroCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                Icons.Filled.Headphones,
+                                MeoifyIcons.Headphones,
                                 contentDescription = null,
                                 tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
                                 modifier = Modifier.size(14.dp),

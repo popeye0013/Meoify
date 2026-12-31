@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.player
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -28,23 +30,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -243,7 +243,7 @@ fun ListenTogetherSheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Chat,
+                                imageVector = Icons.AutoMirrored.Rounded.Chat,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp),
@@ -287,7 +287,7 @@ fun ListenTogetherSheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (session.hostControlsOnly) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                imageVector = if (session.hostControlsOnly) MeoifyIcons.Lock else Icons.Rounded.LockOpen,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(20.dp),
@@ -358,7 +358,7 @@ private fun ListenTogetherHeader(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (session.connected) Icons.Filled.CastConnected else Icons.Filled.Group,
+                imageVector = if (session.connected) Icons.Rounded.CastConnected else Icons.Rounded.Group,
                 contentDescription = null,
                 tint = if (session.connected) {
                     Color(0xFF10B981)
@@ -444,7 +444,7 @@ private fun ListenTogetherHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Sync,
+                                imageVector = Icons.Rounded.Sync,
                                 contentDescription = if (session.isHost) "Send live sync pulse" else "Re-sync with host",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier
@@ -461,7 +461,7 @@ private fun ListenTogetherHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Filled.Settings,
+                                imageVector = Icons.Rounded.Settings,
                                 contentDescription = "MeoJam settings",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp),
@@ -527,7 +527,7 @@ private fun ConnectedSessionView(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Filled.ContentCopy,
+                                Icons.Rounded.ContentCopy,
                                 contentDescription = "Copy room code",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp),
@@ -542,7 +542,7 @@ private fun ConnectedSessionView(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Filled.Share,
+                                MeoifyIcons.Share,
                                 contentDescription = "Share room code",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp),
@@ -629,7 +629,7 @@ private fun ConnectedSessionView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = if (playerState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                        imageVector = if (playerState.isPlaying) MeoifyIcons.Pause else MeoifyIcons.PlayArrow,
                                         contentDescription = if (playerState.isPlaying) "Pause" else "Play",
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.size(20.dp),
@@ -644,7 +644,7 @@ private fun ConnectedSessionView(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Filled.SkipNext,
+                                        MeoifyIcons.SkipNext,
                                         contentDescription = "Next track",
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(20.dp),
@@ -663,7 +663,7 @@ private fun ConnectedSessionView(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Lock,
+                                    imageVector = MeoifyIcons.Lock,
                                     contentDescription = null,
                                     modifier = Modifier.size(13.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -771,7 +771,7 @@ private fun ConnectedSessionView(
                         },
                         enabled = chatDraft.isNotBlank(),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send")
                     }
                 }
             }
@@ -794,7 +794,7 @@ private fun ConnectedSessionView(
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Rounded.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Leave Session", fontWeight = FontWeight.Bold)
             }
@@ -1042,7 +1042,7 @@ private fun JoinOrHostSessionView(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Filled.Casino,
+                                            Icons.Rounded.Casino,
                                             contentDescription = "New code",
                                             tint = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(18.dp),
@@ -1057,7 +1057,7 @@ private fun JoinOrHostSessionView(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Filled.ContentCopy,
+                                            Icons.Rounded.ContentCopy,
                                             contentDescription = "Copy code",
                                             tint = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(18.dp),
@@ -1072,7 +1072,7 @@ private fun JoinOrHostSessionView(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Filled.Share,
+                                            MeoifyIcons.Share,
                                             contentDescription = "Share code",
                                             tint = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(18.dp),
@@ -1136,7 +1136,7 @@ private fun JoinOrHostSessionView(
                 shape = RoundedCornerShape(16.dp),
                 trailingIcon = {
                     IconButton(onClick = onPasteCode) {
-                        Icon(Icons.Filled.ContentPaste, contentDescription = "Paste code")
+                        Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste code")
                     }
                 },
                 keyboardOptions = KeyboardOptions(

@@ -460,7 +460,8 @@ object YTMusicParser {
                             parseResponsiveListItemCard(renderer)?.let { albums.add(it) }
                         SearchFilter.PLAYLISTS,
                         SearchFilter.COMMUNITY_PLAYLISTS,
-                        SearchFilter.FEATURED_PLAYLISTS ->
+                        SearchFilter.FEATURED_PLAYLISTS,
+                        SearchFilter.PODCASTS ->
                             parseResponsiveListItemCard(renderer)?.let { playlists.add(it) }
                     }
                 }
@@ -562,6 +563,11 @@ object YTMusicParser {
         val title = header?.get("title")?.readText().orEmpty().ifBlank { "Playlist" }
         val subtitle = header?.get("subtitle")?.readText().orEmpty()
         val secondSubtitle = header?.get("secondSubtitle")?.readText().orEmpty()
+        val straplineCreator = header?.get("straplineTextOne")?.readText()?.trim()?.takeIf { it.isNotBlank() }
+            ?: header?.get("facepile")?.asObjectOrNull()
+                ?.get("avatarStackViewModel")?.asObjectOrNull()
+                ?.get("text")?.asObjectOrNull()
+                ?.get("content")?.readText()?.trim()?.takeIf { it.isNotBlank() }
         val thumbnail = header?.findThumbnail()
         val description = header?.get("description")?.asObjectOrNull()
             ?.get("musicDescriptionShelfRenderer")?.asObjectOrNull()
@@ -569,10 +575,10 @@ object YTMusicParser {
             ?: root.findAll("musicDescriptionShelfRenderer").firstOrNull()?.asObjectOrNull()
                 ?.get("description")?.readText()
 
-        // Playlist layouts differ between public playlists, the signed-in
-        // library and Liked Music. Collect every responsive list row that has
-        // a video id instead of relying on one shelf renderer name.
-        val tracks = parseTracks(root)
+        // Playlist layouts differ between public playlists, podcast shows, the
+        // signed-in library and Liked Music. Collect both responsive rows and
+        // podcast episode rows (musicMultiRowListItemRenderer).
+        val tracks = parseTracks(root, fallbackArtist = title.takeIf { it.isNotBlank() && it != "Playlist" })
         val rawMetaParts = listOf(subtitle, secondSubtitle)
             .flatMap { it.split("•", "·") }
             .map { it.trim() }
@@ -604,11 +610,21 @@ object YTMusicParser {
             ?: dropdownPrivacy
             ?: subtitlePrivacy
 
+        val mergedSubtitleParts = buildList {
+            if (!straplineCreator.isNullOrBlank()) {
+                val cleaned = straplineCreator.removePrefix("by ").removePrefix("By ").trim()
+                if (cleaned.isNotBlank() && !subtitle.contains(cleaned, ignoreCase = true)) {
+                    add(cleaned)
+                }
+            }
+            if (subtitle.isNotBlank()) add(subtitle)
+            if (secondSubtitle.isNotBlank()) add(secondSubtitle)
+        }
         return DetailPage(
             id = playlistId,
             kind = MediaKind.PLAYLIST,
             title = rebrandPlaylistBrand(title),
-            subtitle = listOf(subtitle, secondSubtitle).filter { it.isNotBlank() }.joinToString(" • ").let(::rebrandPlaylistBrand),
+            subtitle = mergedSubtitleParts.joinToString(" • ").let(::rebrandPlaylistBrand),
             thumbnailUrl = thumbnail,
             description = description?.takeUnless(::isLikedMusicBoilerplate)?.let(::rebrandPlaylistBrand),
             tracks = tracks.map { it.copy(thumbnailUrl = it.thumbnailUrl ?: thumbnail) },
@@ -652,15 +668,71 @@ object YTMusicParser {
         }
     }
 
-    /** Every playable row in a page, regardless of which shelf holds it. */
-    fun parseTracks(root: JsonObject): List<Track> {
+    /** Every playable row in a page, including YouTube Music podcast episodes. */
+    fun parseTracks(root: JsonObject, fallbackArtist: String? = null): List<Track> {
         val tracks = mutableListOf<Track>()
         root.findAll("musicResponsiveListItemRenderer").forEach { element ->
             element.asObjectOrNull()?.let { renderer ->
                 parseTrack(renderer)?.let { tracks.add(it) }
             }
         }
+        root.findAll("musicMultiRowListItemRenderer").forEach { element ->
+            element.asObjectOrNull()?.let { renderer ->
+                parsePodcastEpisode(renderer, fallbackArtist)?.let { tracks.add(it) }
+            }
+        }
         return tracks.distinctBy { it.setVideoId ?: it.id }
+    }
+
+    /** Parses a YouTube Music podcast episode row (`musicMultiRowListItemRenderer`). */
+    private fun parsePodcastEpisode(renderer: JsonObject, fallbackArtist: String? = null): Track? {
+        val title = renderer["title"]?.readText()?.trim().orEmpty()
+        if (title.isBlank()) return null
+
+        val watchEndpoint = renderer["onTap"]?.asObjectOrNull()
+            ?.findAll("watchEndpoint")?.firstOrNull()?.asObjectOrNull()
+            ?: renderer.findAll("watchEndpoint").firstOrNull()?.asObjectOrNull()
+        val videoId = watchEndpoint?.get("videoId")?.readText()?.takeIf { it.isNotBlank() }
+            ?: return null
+
+        val subtitleText = renderer["subtitle"]?.readText()?.trim().orEmpty()
+        val subtitleParts = subtitleText.split("•", "·").map { it.trim() }.filter { it.isNotBlank() }
+        val durationPart = subtitleParts.firstOrNull { DURATION_REGEX.matches(it) }
+            ?: renderer["playbackProgress"]?.asObjectOrNull()
+                ?.get("musicPlaybackProgressRenderer")?.asObjectOrNull()
+                ?.get("durationText")?.readText()?.trim()
+        val durationMs = durationPart?.let { raw ->
+            parseTimestamp(raw).takeIf { it > 0L } ?: parseSpokenDuration(raw)
+        } ?: 0L
+
+        val description = renderer["description"]?.readText()?.trim()?.takeIf { it.isNotBlank() }
+        val showName = renderer["secondTitle"]?.readText()?.trim()?.takeIf { it.isNotBlank() }
+            ?: subtitleParts.firstOrNull { part ->
+                !DURATION_REGEX.matches(part) && !METADATA_REGEX.containsMatchIn(part) &&
+                    !part.contains("ago", ignoreCase = true)
+            }
+            ?: fallbackArtist.orEmpty()
+
+        val setVideoId = watchEndpoint["playlistSetVideoId"]?.readText()
+
+        return Track(
+            id = videoId,
+            title = title,
+            artist = showName.ifBlank { description?.take(48).orEmpty() },
+            durationMs = durationMs,
+            thumbnailUrl = renderer.findThumbnail(),
+            setVideoId = setVideoId,
+        )
+    }
+
+    private fun parseSpokenDuration(value: String): Long {
+        val hours = Regex("""(\d+)\s*(?:hr|hrs|hour|hours)""", RegexOption.IGNORE_CASE)
+            .find(value)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+        val mins = Regex("""(\d+)\s*(?:min|mins|minute|minutes)""", RegexOption.IGNORE_CASE)
+            .find(value)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+        val secs = Regex("""(\d+)\s*(?:sec|secs|second|seconds)""", RegexOption.IGNORE_CASE)
+            .find(value)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+        return (hours * 3600 + mins * 60 + secs) * 1000L
     }
 
     /**
@@ -1141,6 +1213,7 @@ object YTMusicParser {
         COMMUNITY_PLAYLISTS,
         FEATURED_PLAYLISTS,
         PROFILES,
+        PODCASTS,
     }
 
     data class SearchPageResult(

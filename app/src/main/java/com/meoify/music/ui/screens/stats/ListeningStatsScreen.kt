@@ -1,5 +1,7 @@
 package com.meoify.music.ui.screens.stats
 
+import com.meoify.music.ui.components.MeoifyIcons
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -194,7 +196,7 @@ fun ListeningStatsScreen() {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Share,
+                                    imageVector = MeoifyIcons.Share,
                                     contentDescription = "Share stats to Instagram Story",
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp),
@@ -209,7 +211,7 @@ fun ListeningStatsScreen() {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Tune,
+                                    imageVector = MeoifyIcons.Tune,
                                     contentDescription = "More stats options",
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(20.dp),
@@ -256,7 +258,7 @@ fun ListeningStatsScreen() {
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Refresh,
+                                    imageVector = MeoifyIcons.Refresh,
                                     contentDescription = "Refresh recent activity",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
@@ -644,15 +646,22 @@ fun ListeningStatsScreen() {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val ranges = StatsRange.entries
-                    ranges.forEachIndexed { idx, range ->
+                    itemsIndexed(ranges) { idx, range ->
+                        val rangeIcon = when (range) {
+                            StatsRange.WEEK -> MeoifyIcons.Schedule
+                            StatsRange.MONTH -> MeoifyIcons.History
+                            StatsRange.YEAR -> MeoifyIcons.TrendingUp
+                            StatsRange.ALL -> MeoifyIcons.AllInclusive
+                        }
                         com.meoify.music.ui.components.PillChip(
                             label = range.label,
                             selected = selectedRange == range,
+                            leadingIcon = rangeIcon,
                             shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
                                 idx,
                                 ranges.size,
@@ -661,8 +670,7 @@ fun ListeningStatsScreen() {
                             ),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { app.container.settings.setStatsRange(range.name) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -678,9 +686,14 @@ fun ListeningStatsScreen() {
                 ) {
                     val sorts = StatsSort.entries
                     sorts.forEachIndexed { idx, sort ->
+                        val sortIcon = when (sort) {
+                            StatsSort.TIME -> MeoifyIcons.Timer
+                            StatsSort.PLAYS -> MeoifyIcons.GraphicEq
+                        }
                         com.meoify.music.ui.components.PillChip(
                             label = sort.label,
                             selected = selectedSort == sort,
+                            leadingIcon = sortIcon,
                             shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
                                 idx,
                                 sorts.size,

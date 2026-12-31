@@ -25,23 +25,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Battery0Bar
-import androidx.compose.material.icons.filled.Battery1Bar
-import androidx.compose.material.icons.filled.Battery2Bar
-import androidx.compose.material.icons.filled.Battery3Bar
-import androidx.compose.material.icons.filled.Battery4Bar
-import androidx.compose.material.icons.filled.Battery5Bar
-import androidx.compose.material.icons.filled.Battery6Bar
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.BatteryUnknown
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Headset
-import androidx.compose.material.icons.filled.Speaker
-import androidx.compose.material.icons.filled.Usb
-import androidx.compose.material.icons.filled.VolumeDown
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.rounded.Battery0Bar
+import androidx.compose.material.icons.rounded.Battery1Bar
+import androidx.compose.material.icons.rounded.Battery2Bar
+import androidx.compose.material.icons.rounded.Battery3Bar
+import androidx.compose.material.icons.rounded.Battery4Bar
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.Battery6Bar
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BatteryUnknown
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -124,7 +124,7 @@ fun VolumeSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(current?.icon ?: Icons.Filled.Speaker, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Icon(current?.icon ?: MeoifyIcons.Speaker, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                         Spacer(Modifier.width(12.dp))
@@ -137,7 +137,7 @@ fun VolumeSheet(
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { setVolume(if (volume == 0) lastVolume else 0) }, modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                            Icon(if (volume == 0) Icons.Filled.VolumeOff else Icons.Filled.VolumeDown, contentDescription = if (volume == 0) "Unmute" else "Mute")
+                            Icon(if (volume == 0) MeoifyIcons.VolumeOff else MeoifyIcons.VolumeDown, contentDescription = if (volume == 0) "Unmute" else "Mute")
                         }
                         Slider(
                             value = volume.toFloat(),
@@ -147,7 +147,7 @@ fun VolumeSheet(
                             colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
                         )
                         IconButton(onClick = { setVolume((volume + 1).coerceAtMost(max)) }, modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                            Icon(Icons.Filled.VolumeUp, contentDescription = "Volume up")
+                            Icon(MeoifyIcons.VolumeUp, contentDescription = "Volume up")
                         }
                     }
                 }
@@ -173,7 +173,7 @@ fun VolumeSheet(
                             Text(output.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
                             Text(output.subtitle, style = MaterialTheme.typography.bodySmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (selected) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                        if (selected) Icon(MeoifyIcons.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
             }
@@ -182,7 +182,7 @@ fun VolumeSheet(
             FilledTonalButton(onClick = {
                 runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Icon(Icons.Filled.Bluetooth, null, Modifier.size(18.dp))
+                Icon(MeoifyIcons.Bluetooth, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Pair new device")
             }
@@ -228,7 +228,7 @@ private fun outputDevices(context: Context, audio: AudioManager): List<AudioOutp
             }
         }
     return listOfNotNull(builtIn?.let { device ->
-        AudioOutput("builtin-speaker", "Phone speaker", "Built-in speaker", device, Icons.Filled.Speaker, true)
+        AudioOutput("builtin-speaker", "Phone speaker", "Built-in speaker", device, MeoifyIcons.Speaker, true)
     }) + others.map { device ->
         val name = device.productName()
         AudioOutput(device.outputKey(), name.ifBlank { outputLabel(device.type) }, outputLabel(device.type), device, outputIcon(device.type), false)
@@ -285,22 +285,12 @@ private fun localBluetoothAddress(context: Context): String? = try {
 private fun AudioDeviceInfo.outputKey(): String = "${type}|${productName().lowercase()}"
 private fun AudioDeviceInfo.productName(): String = runCatching { productName?.toString()?.trim() }.getOrNull().orEmpty()
 fun outputIcon(type: Int): ImageVector = when (type) {
-    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> Icons.Filled.Bluetooth
-    AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Icons.Filled.Headset
-    AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> Icons.Filled.Usb
-    else -> Icons.Filled.Speaker
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> MeoifyIcons.Bluetooth
+    AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> MeoifyIcons.Headset
+    AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> MeoifyIcons.Usb
+    else -> MeoifyIcons.Speaker
 }
-fun batteryIcon(level: Int?): ImageVector = when {
-    level == null -> Icons.Filled.BatteryUnknown
-    level >= 95 -> Icons.Filled.BatteryFull
-    level >= 80 -> Icons.Filled.Battery6Bar
-    level >= 65 -> Icons.Filled.Battery5Bar
-    level >= 50 -> Icons.Filled.Battery4Bar
-    level >= 35 -> Icons.Filled.Battery3Bar
-    level >= 20 -> Icons.Filled.Battery2Bar
-    level >= 10 -> Icons.Filled.Battery1Bar
-    else -> Icons.Filled.Battery0Bar
-}
+fun batteryIcon(level: Int?): ImageVector = MeoifyIcons.battery(level)
 fun batteryColor(level: Int?): Color = when {
     level == null -> Color.Gray
     level < 20 -> Color(0xFFEF4444)

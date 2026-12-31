@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.OfflinePin
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +56,7 @@ fun MediaCard(
     badge: String? = null,
     selected: Boolean = false,
     downloaded: Boolean = false,
+    fixedTitleLines: Boolean = true,
     onLongClick: (() -> Unit)? = null,
     shape: Shape = RoundedCornerShape(16.dp),
 ) {
@@ -125,7 +126,7 @@ fun MediaCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.OfflinePin,
+                        imageVector = MeoifyIcons.OfflinePin,
                         contentDescription = "Downloaded",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(13.dp),
@@ -143,7 +144,7 @@ fun MediaCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.CheckCircle,
+                        imageVector = MeoifyIcons.CheckCircle,
                         contentDescription = "Selected",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp),
@@ -163,7 +164,7 @@ fun MediaCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.PlayArrow,
+                            imageVector = Icons.Rounded.PlayArrow,
                             contentDescription = "Play ${card.title}",
                             tint = Color.Black,
                             modifier = Modifier.size(24.dp),
@@ -172,24 +173,23 @@ fun MediaCard(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (fixedTitleLines) 8.dp else 6.dp))
         Text(
             text = card.title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            minLines = if (fixedTitleLines) 2 else 1,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (!card.subtitle.isNullOrBlank()) {
-            Text(
-                text = card.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = card.subtitle.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -357,7 +357,7 @@ fun MixCard(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Filled.PlayArrow,
+                    imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = "Play ${card.title}",
                     tint = Color.Black,
                     modifier = Modifier.size(24.dp),

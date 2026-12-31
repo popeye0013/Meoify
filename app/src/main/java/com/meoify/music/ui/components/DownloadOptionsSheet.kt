@@ -14,10 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.OfflinePin
-import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OfflinePin
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +82,7 @@ fun DownloadOptionsSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Download,
+                        imageVector = MeoifyIcons.Download,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp),
@@ -109,7 +109,7 @@ fun DownloadOptionsSheet(
                 if (allDownloaded) {
                     add(
                         OfflineActionItem(
-                            icon = Icons.Filled.Delete,
+                            icon = MeoifyIcons.Delete,
                             label = "Remove downloads",
                             description = "Delete the offline copies of these $trackCount songs from this device.",
                             tint = MaterialTheme.colorScheme.error,
@@ -119,7 +119,7 @@ fun DownloadOptionsSheet(
                 } else {
                     add(
                         OfflineActionItem(
-                            icon = Icons.Filled.Download,
+                            icon = MeoifyIcons.Download,
                             label = "Download all",
                             description = "Save $trackCount songs for playback without a connection.",
                             onClick = onDownloadAll,
@@ -130,7 +130,7 @@ fun DownloadOptionsSheet(
                     if (isTracked) {
                         add(
                             OfflineActionItem(
-                                icon = Icons.Filled.OfflinePin,
+                                icon = MeoifyIcons.OfflinePin,
                                 label = "Stop keeping offline",
                                 description = "Stop downloading songs added later. Songs already saved will stay.",
                                 onClick = onUntrack,
@@ -139,7 +139,7 @@ fun DownloadOptionsSheet(
                     } else {
                         add(
                             OfflineActionItem(
-                                icon = Icons.Filled.Sync,
+                                icon = Icons.Rounded.Sync,
                                 label = "Keep this playlist offline",
                                 description = "Automatically save songs added to this playlist and remove ones deleted from it.",
                                 onClick = onTrack,

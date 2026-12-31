@@ -77,6 +77,7 @@ class SettingsStore(private val context: Context) {
         val blurSearchBar = booleanPreferencesKey("blur_search_bar")
         val blurFilterPills = booleanPreferencesKey("blur_filter_pills")
         val blurCards = booleanPreferencesKey("blur_cards")
+        val excludedLocalFolders = stringPreferencesKey("excluded_local_folders")
         val blurIntensity = intPreferencesKey("blur_intensity")
         val transparentNavBar = booleanPreferencesKey("transparent_nav_bar")
         val navBarTransparency = intPreferencesKey("nav_bar_transparency")
@@ -147,6 +148,12 @@ class SettingsStore(private val context: Context) {
                 blurSearchBar = prefs[Keys.blurSearchBar] ?: false,
                 blurFilterPills = prefs[Keys.blurFilterPills] ?: false,
                 blurCards = prefs[Keys.blurCards] ?: false,
+                excludedLocalFolders = prefs[Keys.excludedLocalFolders]
+                    ?.split('\n')
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotBlank() }
+                    ?.toSet()
+                    ?: emptySet(),
                 blurIntensity = (prefs[Keys.blurIntensity] ?: 36).coerceIn(12, 60),
                 transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
                 navBarTransparency = (prefs[Keys.navBarTransparency] ?: 90).coerceIn(0, 100),
@@ -174,7 +181,7 @@ class SettingsStore(private val context: Context) {
                 localAvatarPath = prefs[Keys.localAvatarPath],
                 libraryGridView = prefs[Keys.libraryGrid] ?: false,
                 librarySort = prefs[Keys.librarySort] ?: "RECENT",
-                lyricsPreview = prefs[Keys.lyricsPreview] ?: true,
+                lyricsPreview = prefs[Keys.lyricsPreview] ?: false,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
                 offlineMode = prefs[Keys.offlineMode] ?: false,
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
@@ -265,6 +272,17 @@ class SettingsStore(private val context: Context) {
 
     fun setBlurCards(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.blurCards] = enabled }
+    }
+
+    fun setExcludedLocalFolders(folders: Set<String>) = scope.launch {
+        context.settingsStore.edit { prefs ->
+            val clean = folders.map { it.trim() }.filter { it.isNotBlank() }.sorted()
+            if (clean.isEmpty()) {
+                prefs.remove(Keys.excludedLocalFolders)
+            } else {
+                prefs[Keys.excludedLocalFolders] = clean.joinToString("\n")
+            }
+        }
     }
 
     fun setBlurIntensity(intensity: Int) = scope.launch {

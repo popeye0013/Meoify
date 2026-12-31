@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,7 +124,7 @@ fun TrackCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(
                                 alpha = swipeFraction.coerceIn(0f, 1f),
@@ -201,7 +201,7 @@ private fun TrackCardBody(
                 Box(modifier = Modifier.size(46.dp)) {
                     ArtworkImage(
                         url = cover,
-                        fallbackUrl = Artwork.songArt(track?.thumbnailUrl),
+                        fallbackUrl = Artwork.songArt(track.thumbnailUrl) ?: track.thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -260,7 +260,7 @@ private fun TrackCardBody(
             }
             IconButton(onClick = onMoreClick, modifier = Modifier.size(38.dp)) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    MeoifyIcons.MoreVert,
                     contentDescription = "More options for ${track.title}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

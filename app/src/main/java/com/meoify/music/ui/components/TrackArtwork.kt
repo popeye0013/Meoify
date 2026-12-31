@@ -27,7 +27,8 @@ fun rememberTrackCover(track: Track?): String? {
     var cover by remember(track?.id, track?.thumbnailUrl) {
         mutableStateOf(
             track?.let { app.container.downloadManager.coverUri(it) }
-                ?: Artwork.songArt(track?.thumbnailUrl),
+                ?: Artwork.songArt(track?.thumbnailUrl)
+                ?: track?.thumbnailUrl?.takeIf { it.isNotBlank() },
         )
     }
     LaunchedEffect(track?.id, track?.thumbnailUrl) {

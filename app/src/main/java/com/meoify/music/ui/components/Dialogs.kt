@@ -22,9 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -111,7 +111,7 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Filled.PlaylistPlay,
+                        Icons.Rounded.PlaylistPlay,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp),
@@ -241,7 +241,7 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Filled.Add,
+                                MeoifyIcons.Add,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
@@ -303,7 +303,7 @@ private fun PlaylistChoiceList(
                     ) {
                         if (item.artworkUrl.isNullOrBlank()) {
                             Icon(
-                                Icons.Filled.PlaylistPlay,
+                                Icons.Rounded.PlaylistPlay,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp),
@@ -333,7 +333,7 @@ private fun PlaylistChoiceList(
                     }
                     if (item.containsTrack) {
                         Icon(
-                            Icons.Filled.Check,
+                            MeoifyIcons.Check,
                             contentDescription = "Already in this playlist",
                             tint = MaterialTheme.colorScheme.primary,
                         )
