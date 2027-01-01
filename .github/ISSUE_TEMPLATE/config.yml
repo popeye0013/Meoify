@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Latest Releases & Downloads
+    url: https://github.com/popeye0013/Meoify/releases
+    about: Check if your issue is already fixed in the latest Meoify release.

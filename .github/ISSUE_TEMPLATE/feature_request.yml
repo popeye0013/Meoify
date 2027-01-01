@@ -1,0 +1,52 @@
+name: Feature Request
+description: Suggest a new feature or improvement for Meoify
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **Meoify** even better? Tell us about it below!
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature description
+      description: Describe the feature or improvement you'd like to see.
+      placeholder: Explain what you want added or improved...
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Why would this be useful?
+      description: What problem does it solve or how would you use it?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area of the app
+      options:
+        - Home / Feed
+        - Search
+        - Library / Playlists
+        - Podcasts
+        - Now Playing / Lyrics
+        - Downloads / Offline mode
+        - Stats
+        - Settings / Theme / Frosted Glass
+        - MeoJam / Playback / Audio
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Examples or screenshots (optional)
+      description: Add mockups, references, or extra context if you have any.
+    validations:
+      required: false
