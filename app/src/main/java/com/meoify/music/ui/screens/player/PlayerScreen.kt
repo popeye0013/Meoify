@@ -1799,18 +1799,23 @@ private fun LyricsView(
                                     text = shownText,
                                     textAlign = lineAlign,
                                     style = if (active) {
-                                        MaterialTheme.typography.headlineSmall.copy(
+                                        MaterialTheme.typography.headlineMedium.copy(
+                                            fontSize = 28.sp,
+                                            lineHeight = 35.sp,
                                             shadow = androidx.compose.ui.graphics.Shadow(
                                                 color = accent.copy(alpha = 0.85f),
-                                                blurRadius = 22f,
+                                                blurRadius = 24f,
                                             ),
                                         )
                                     } else {
-                                        MaterialTheme.typography.titleMedium
+                                        MaterialTheme.typography.titleLarge.copy(
+                                            fontSize = 20.sp,
+                                            lineHeight = 26.sp,
+                                        )
                                     },
-                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(
-                                        alpha = 0.38f
+                                        alpha = 0.40f
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1821,7 +1826,7 @@ private fun LyricsView(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSeek(line.timeMs)
                                         }
-                                        .padding(vertical = 9.dp),
+                                        .padding(vertical = 11.dp),
                                 )
                             }
                         }
@@ -1841,9 +1846,11 @@ private fun LyricsView(
                                 Text(
                                     text = plainText,
                                     textAlign = if (centerAligned) TextAlign.Center else TextAlign.Start,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontSize = 20.sp,
+                                        lineHeight = 30.sp,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
