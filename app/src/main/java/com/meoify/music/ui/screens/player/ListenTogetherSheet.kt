@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -679,6 +678,29 @@ private fun ConnectedSessionView(
             }
         }
 
+        // Quick Reaction Emoji Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            QuickReactions.forEach { emoji ->
+                Surface(
+                    onClick = { onSendReaction(emoji) },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Text(
+                        text = emoji,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+
         // Permissions & Sync Controls
         // Room Feed & Quick Chat
         val feedShape = connectedVerticalItemShape(2, 3, outer = 22.dp, inner = 6.dp)
@@ -963,9 +985,9 @@ private fun JoinOrHostSessionView(
             }
         }
 
-        // Mode switcher pills
+        // Mode switcher pills (expressive capsule segmented bar)
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -979,12 +1001,12 @@ private fun JoinOrHostSessionView(
                     val active = selectedTab == idx
                     Surface(
                         onClick = { selectedTab = idx },
-                        shape = connectedHorizontalItemShape(idx, 2, outer = 16.dp, inner = 6.dp),
+                        shape = CircleShape,
                         color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
                         modifier = Modifier.weight(1f),
                     ) {
                         Box(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(vertical = 11.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1110,10 +1132,10 @@ private fun JoinOrHostSessionView(
                 Button(
                     onClick = onHost,
                     enabled = !isConnecting,
-                    shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                    shape = RoundedCornerShape(50),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(50.dp),
                 ) {
                     if (isConnecting) {
                         com.meoify.music.ui.components.ExpressiveLoadingIndicator(
@@ -1126,37 +1148,61 @@ private fun JoinOrHostSessionView(
                 }
             }
         } else {
-            OutlinedTextField(
-                value = joinCode,
-                onValueChange = onJoinCodeChange,
-                label = { Text("Enter 6-digit room code") },
-                placeholder = { Text("123456") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                trailingIcon = {
-                    IconButton(onClick = onPasteCode) {
-                        Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste code")
-                    }
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(
-                    onGo = {
-                        if (joinCode.length >= 4 && !isConnecting) onJoin()
-                    },
-                ),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "JOIN WITH CODE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 0.8.sp,
+                        )
+                        Text(
+                            text = "Ask the host for their 6-digit MeoJam code",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = joinCode,
+                        onValueChange = onJoinCodeChange,
+                        label = { Text("6-digit room code") },
+                        placeholder = { Text("123456") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        trailingIcon = {
+                            IconButton(onClick = onPasteCode) {
+                                Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste code")
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onGo = {
+                                if (joinCode.length >= 4 && !isConnecting) onJoin()
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
 
             Button(
                 onClick = onJoin,
                 enabled = joinCode.length >= 4 && !isConnecting,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(50.dp),
             ) {
                 if (isConnecting) {
                     com.meoify.music.ui.components.ExpressiveLoadingIndicator(

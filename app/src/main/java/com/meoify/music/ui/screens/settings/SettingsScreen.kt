@@ -389,7 +389,7 @@ fun SettingsScreen(
         else -> "Mirror listening activity & history with YouTube Music"
     }
     val librarySummary = "Manage recent searches and on-device play history"
-    val backupSummary = "Export, restore & schedule automatic local backups"
+    val backupSummary = "Export, restore & auto-backup (Local profile only)"
     val aboutSummary = "Version $versionName, updates, support & developer"
 
     val isPageMode = settings.settingsLayoutMode == SettingsLayoutMode.PAGE
@@ -799,7 +799,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Interface & Feedback")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 2) {
+                        ConnectedSettingItem(0, 3) {
                             ToggleRow(
                                 icon = MeoifyIcons.Vibration,
                                 title = "Haptic feedback",
@@ -808,7 +808,16 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
                             )
                         }
-                        ConnectedSettingItem(1, 2) {
+                        ConnectedSettingItem(1, 3) {
+                            ToggleRow(
+                                icon = MeoifyIcons.History,
+                                title = "Recently played list style",
+                                subtitle = "Show Recently played as a compact list instead of collage",
+                                checked = settings.recentListStyle,
+                                onCheckedChange = { app.container.settings.setRecentListStyle(it) },
+                            )
+                        }
+                        ConnectedSettingItem(2, 3) {
                             ActionRow(
                                 icon = MeoifyIcons.Layers,
                                 title = "Settings layout",
@@ -1341,6 +1350,12 @@ fun SettingsScreen(
                         showHeader = activePage == null,
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
+                        Text(
+                            text = "For Local profile only. YouTube Music data syncs with your account.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                        )
                         SettingsSectionLabel("Manual")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1428,9 +1443,10 @@ fun SettingsScreen(
 
                         Spacer(Modifier.height(10.dp))
                         SettingsSectionLabel("Automatic")
+                        val autoBackupRowCount = if (settings.localAutoBackup) 2 else 1
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Surface(
-                                shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(0, autoBackupRowCount, outer = 20.dp, inner = 6.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -1458,18 +1474,20 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            Surface(
-                                shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                    ActionRow(
-                                        icon = MeoifyIcons.Schedule,
-                                        title = "Schedule",
-                                        subtitle = "${settings.localBackupFrequency.label} • Runs automatically when you open the app",
-                                        onClick = { showScheduleSheet = true },
-                                    )
+                            if (settings.localAutoBackup) {
+                                Surface(
+                                    shape = connectedVerticalItemShape(1, autoBackupRowCount, outer = 20.dp, inner = 6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                        ActionRow(
+                                            icon = MeoifyIcons.Schedule,
+                                            title = "Schedule",
+                                            subtitle = "${settings.localBackupFrequency.label} • Runs automatically when you open the app",
+                                            onClick = { showScheduleSheet = true },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1593,11 +1611,11 @@ fun SettingsScreen(
                             ConnectedSettingItem(2, 4) {
                                 ActionRow(
                                     icon = MeoifyIcons.History,
-                                    title = "Recent updates",
+                                    title = "Changelogs",
                                     subtitle = if (settings.includePrereleases) {
                                         "Last 5 releases including pre-releases"
                                     } else {
-                                        "Changelogs for the last 5 releases"
+                                        "Release notes for the last 5 releases"
                                     },
                                     onClick = { showChangelog = true },
                                 )
@@ -1922,7 +1940,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Choose which releases appear in updates and Recent updates",
+                    text = "Choose which releases appear in updates and Changelogs",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2133,19 +2151,27 @@ fun SettingsScreen(
             title = { Text("Sign out?") },
             text = { Text("You'll be signed out of YouTube Music. Your local library and playlists stay on this device.") },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showSignOutDialog = false
                         app.container.settings.logoutYouTube()
                         profileViewModel.clear()
                         actions.showSnackbar("Signed out of YouTube Music")
                     },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                 ) {
-                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                    Text("Sign out", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") }
+                FilledTonalButton(
+                    onClick = { showSignOutDialog = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
             },
         )
     }
@@ -2287,7 +2313,10 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { restoreUri = null }) { Text("Cancel") }
+                FilledTonalButton(
+                    onClick = { restoreUri = null },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
             },
         )
     }

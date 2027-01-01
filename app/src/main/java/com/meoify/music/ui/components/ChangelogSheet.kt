@@ -54,6 +54,7 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val settings = com.meoify.music.ui.navigation.LocalSettings.current
     val installedVersion = BuildConfig.VERSION_NAME
+    val isInstalledPrerelease = BuildConfig.IS_PRERELEASE
     var releases by remember { mutableStateOf<List<UpdateChecker.Release>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
@@ -65,7 +66,9 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
         } else {
             listOf(LOCAL_3_8_2_RELEASE) + remote
         }
-        releases = combined.take(5)
+        // Always show pre-releases first when included, preserving order within each group.
+        val sorted = combined.sortedByDescending { it.isPrerelease }
+        releases = sorted.take(5)
         loading = false
     }
 
@@ -91,16 +94,20 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Recent updates",
+                        text = "Changelogs",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    val latestVersion = releases.firstOrNull()?.version
+                    val latestStable = releases.firstOrNull { !it.isPrerelease }?.version
+                        ?: releases.firstOrNull()?.version
                     Text(
-                        text = if (latestVersion == null) {
-                            "Installed: $installedVersion"
-                        } else {
-                            "Installed: $installedVersion  •  Latest: $latestVersion"
+                        text = buildString {
+                            append("Installed: ")
+                            append(if (isInstalledPrerelease) "Pre-release" else installedVersion)
+                            if (latestStable != null) {
+                                append("  •  Latest: ")
+                                append(latestStable)
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,11 +145,18 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    val latestStableVersion = releases.firstOrNull { !it.isPrerelease }?.version
+                    val firstPrereleaseVersion = releases.firstOrNull { it.isPrerelease }?.version
                     items(releases, key = { it.version }) { release ->
+                        val isInstalled = if (isInstalledPrerelease && firstPrereleaseVersion != null) {
+                            release.isPrerelease && release.version == firstPrereleaseVersion
+                        } else {
+                            !release.isPrerelease && release.version == installedVersion
+                        }
                         ChangelogEntry(
                             release = release,
-                            isInstalled = release.version == installedVersion,
-                            isLatest = release.version == releases.firstOrNull()?.version,
+                            isInstalled = isInstalled,
+                            isLatest = !release.isPrerelease && release.version == latestStableVersion,
                             onDownload = { context.openUrl(release.apkUrl ?: release.url) },
                         )
                     }

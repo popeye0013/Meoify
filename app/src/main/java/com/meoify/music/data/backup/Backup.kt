@@ -118,32 +118,47 @@ class BackupManager(
             val resolver = context.contentResolver
             val relPath = "${Environment.DIRECTORY_DOWNLOADS}/Meoify"
             val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-            val existingUri = resolver.query(
+            val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND (" +
+                "${MediaStore.MediaColumns.DISPLAY_NAME} = ? OR " +
+                "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?)"
+            val existingUris = mutableListOf<Uri>()
+            resolver.query(
                 collection,
                 arrayOf(MediaStore.MediaColumns._ID),
                 selection,
-                arrayOf(fileName, "$relPath%"),
+                arrayOf("$relPath%", fileName, "meoify-auto-backup (%).json"),
                 null,
             )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val id = cursor.getLong(0)
-                    Uri.withAppendedPath(collection, id.toString())
-                } else {
-                    null
+                while (cursor.moveToNext()) {
+                    existingUris.add(Uri.withAppendedPath(collection, cursor.getLong(0).toString()))
                 }
             }
-            val targetUri = existingUri ?: resolver.insert(
-                collection,
-                ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
-                },
-            ) ?: error("Couldn't create backup in $relPath")
-
-            resolver.openOutputStream(targetUri, "wt")?.use { it.write(payload) }
-                ?: error("Couldn't write backup in $relPath")
+            // Remove any duplicate auto-backup files so only one file remains.
+            if (existingUris.size > 1) {
+                existingUris.drop(1).forEach { dup -> runCatching { resolver.delete(dup, null, null) } }
+            }
+            val firstExisting = existingUris.firstOrNull()
+            var wrote = false
+            if (firstExisting != null) {
+                wrote = runCatching {
+                    resolver.openOutputStream(firstExisting, "wt")?.use { it.write(payload) } != null
+                }.getOrDefault(false)
+                if (!wrote) {
+                    runCatching { resolver.delete(firstExisting, null, null) }
+                }
+            }
+            if (!wrote) {
+                val targetUri = resolver.insert(
+                    collection,
+                    ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+                    },
+                ) ?: error("Couldn't create backup in $relPath")
+                resolver.openOutputStream(targetUri, "wt")?.use { it.write(payload) }
+                    ?: error("Couldn't write backup in $relPath")
+            }
         } else {
             @Suppress("DEPRECATION")
             val dir = File(

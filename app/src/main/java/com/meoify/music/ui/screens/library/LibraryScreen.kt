@@ -75,6 +75,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1516,7 +1518,12 @@ fun LibraryScreen(
                     enabled = renameValue.isNotBlank(),
                 ) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+            dismissButton = {
+                FilledTonalButton(
+                    onClick = { renameTarget = null },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
+            },
         )
     }
 
@@ -1539,7 +1546,12 @@ fun LibraryScreen(
                     deleteTarget = null
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+            dismissButton = {
+                FilledTonalButton(
+                    onClick = { deleteTarget = null },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
+            },
         )
     }
 
@@ -1712,9 +1724,10 @@ fun LibraryScreen(
                 ) { Text(if (generatingMixes) "Generating…" else "Generate") }
             },
             dismissButton = {
-                TextButton(
+                FilledTonalButton(
                     onClick = { showSmartMixPrompt = false },
                     enabled = !generatingMixes,
+                    shape = RoundedCornerShape(50),
                 ) { Text("Cancel") }
             },
         )
@@ -2125,7 +2138,7 @@ fun LibraryScreen(
                         onClick = { showImportDialog = false },
                     ) { Text("Hide") }
                 } else if (currentAnalysis == null) {
-                    TextButton(
+                    Button(
                         onClick = {
                             val raw = importUrlDraft.trim()
                             if (raw.isBlank()) {
@@ -2136,7 +2149,7 @@ fun LibraryScreen(
                                         "Paste a playlist link first"
                                     },
                                 )
-                                return@TextButton
+                                return@Button
                             }
                             analyzingPlaylist = true
                             importStatus = "Analyzing playlist…"
@@ -2166,9 +2179,10 @@ fun LibraryScreen(
                             }
                         },
                         enabled = !analyzingPlaylist,
+                        shape = RoundedCornerShape(50),
                     ) { Text(if (analyzingPlaylist) "Analyzing…" else "Analyze") }
                 } else {
-                    TextButton(
+                    Button(
                         onClick = {
                             startedBackgroundImport = true
                             com.meoify.music.data.PlaylistImportService.start(
@@ -2177,14 +2191,16 @@ fun LibraryScreen(
                                 signedIn = signedIn,
                             )
                         },
+                        shape = RoundedCornerShape(50),
                     ) { Text("Import") }
                 }
             },
             dismissButton = {
                 if (activeImport == null) {
-                    TextButton(
+                    FilledTonalButton(
                         onClick = { showImportDialog = false },
                         enabled = !analyzingPlaylist,
+                        shape = RoundedCornerShape(50),
                     ) { Text("Cancel") }
                 }
             },

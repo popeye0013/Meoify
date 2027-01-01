@@ -219,13 +219,31 @@ fun ShareLyricsStorySheet(
                 .padding(bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Share Lyrics",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "9:16",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
             Text(
-                text = "Share Lyrics",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(
-                text = "${selectedLines.size} line${if (selectedLines.size == 1) "" else "s"} selected · 9:16 Story Card",
+                text = "${selectedLines.size} line${if (selectedLines.size == 1) "" else "s"} selected · Story Card",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -250,65 +268,88 @@ fun ShareLyricsStorySheet(
                     fun pxDp(px: Float) = with(density) { (px * s).toDp() }
                     fun pxSp(px: Float) = with(density) { (px * s / density.fontScale).toSp() }
 
-                    // Track Header (lowered below IG Story username bar)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Soft ambient radial sheen for depth
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        animText.copy(alpha = 0.10f),
+                                        Color.Transparent,
+                                    ),
+                                    radius = 520f,
+                                ),
+                            ),
+                    )
+
+                    // Track Header inside a subtle frosted pill container (lowered below IG Story username bar)
+                    Surface(
+                        shape = RoundedCornerShape(pxDp(42f)),
+                        color = animText.copy(alpha = 0.12f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = pxDp(StorySpec.PAD_H))
-                            .padding(top = pxDp(StorySpec.HEADER_TOP)),
+                            .padding(horizontal = pxDp(StorySpec.PAD_H - 18f))
+                            .padding(top = pxDp(StorySpec.HEADER_TOP - 18f)),
                     ) {
-                        val artMod = Modifier
-                            .size(pxDp(StorySpec.ART_SIZE))
-                            .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
-                        if (coverBitmap != null) {
-                            Image(
-                                bitmap = coverBitmap!!.asImageBitmap(),
-                                contentDescription = trackTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = artMod,
-                            )
-                        } else {
-                            ArtworkImage(
-                                url = highResUrl,
-                                contentDescription = trackTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = artMod,
-                            )
-                        }
-                        Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(pxDp(18f)),
                         ) {
-                            Text(
-                                text = trackTitle,
-                                fontSize = pxSp(StorySpec.TITLE_SIZE),
-                                lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
-                                fontWeight = FontWeight.Bold,
-                                color = animText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = trackArtist,
-                                fontSize = pxSp(StorySpec.ARTIST_SIZE),
-                                lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
-                                color = animText.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            val artMod = Modifier
+                                .size(pxDp(StorySpec.ART_SIZE))
+                                .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
+                            if (coverBitmap != null) {
+                                Image(
+                                    bitmap = coverBitmap!!.asImageBitmap(),
+                                    contentDescription = trackTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = artMod,
+                                )
+                            } else {
+                                ArtworkImage(
+                                    url = highResUrl,
+                                    contentDescription = trackTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = artMod,
+                                )
+                            }
+                            Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
+                            ) {
+                                Text(
+                                    text = trackTitle,
+                                    fontSize = pxSp(StorySpec.TITLE_SIZE),
+                                    lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
+                                    fontWeight = FontWeight.Bold,
+                                    color = animText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = trackArtist,
+                                    fontSize = pxSp(StorySpec.ARTIST_SIZE),
+                                    lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
+                                    color = animText.copy(alpha = 0.78f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
 
-                    // Selected Lyric Lines (centered in safe middle zone)
+                    // Selected Lyric Lines (centered in safe middle zone) with editorial quote accent
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(
                                 start = pxDp(StorySpec.PAD_H),
                                 end = pxDp(StorySpec.PAD_H),
-                                top = pxDp(StorySpec.HEADER_TOP + StorySpec.ART_SIZE + 48f),
+                                top = pxDp(StorySpec.HEADER_TOP + StorySpec.ART_SIZE + 54f),
                                 bottom = pxDp(StorySpec.PILL_BOTTOM + StorySpec.PILL_HEIGHT + 48f),
                             ),
                         contentAlignment = Alignment.CenterStart,
@@ -316,6 +357,13 @@ fun ShareLyricsStorySheet(
                         Column(
                             verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.LYRIC_GAP)),
                         ) {
+                            Text(
+                                text = "“",
+                                fontSize = pxSp(120f),
+                                lineHeight = pxSp(72f),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = animText.copy(alpha = 0.28f),
+                            )
                             selectedLines.take(4).forEach { line ->
                                 Text(
                                     text = line,
@@ -463,14 +511,14 @@ fun ShareLyricsStorySheet(
                     }
                 },
                 enabled = !busy,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFE1306C),
                     contentColor = Color.White,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(50.dp),
             ) {
                 if (busy) {
                     com.meoify.music.ui.components.ExpressiveLoadingIndicator(modifier = Modifier.size(18.dp), color = Color.White)
@@ -488,9 +536,9 @@ fun ShareLyricsStorySheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                OutlinedButton(
+                androidx.compose.material3.FilledTonalButton(
                     onClick = {
-                        if (busy) return@OutlinedButton
+                        if (busy) return@FilledTonalButton
                         busy = true
                         scope.launch {
                             val bmp = renderLyricsStoryBitmap(
@@ -501,19 +549,19 @@ fun ShareLyricsStorySheet(
                             onFeedback(if (saved) "Saved lyric card to Pictures/Meoify" else "Couldn't save image")
                         }
                     },
-                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(0, 2, outer = 24.dp, inner = 6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(48.dp),
                 ) {
                     Icon(MeoifyIcons.Download, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Save Image", fontWeight = FontWeight.SemiBold)
                 }
 
-                OutlinedButton(
+                androidx.compose.material3.FilledTonalButton(
                     onClick = {
-                        if (busy) return@OutlinedButton
+                        if (busy) return@FilledTonalButton
                         busy = true
                         scope.launch {
                             val bmp = renderLyricsStoryBitmap(
@@ -524,10 +572,10 @@ fun ShareLyricsStorySheet(
                             onDismiss()
                         }
                     },
-                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 2, outer = 24.dp, inner = 6.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(46.dp),
+                        .height(48.dp),
                 ) {
                     Icon(MeoifyIcons.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
@@ -594,10 +642,36 @@ private suspend fun renderLyricsStoryBitmap(
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Header: Album Art + Track Title + Artist (lowered below IG Story username bar)
+        // Soft ambient radial sheen matching preview
+        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(
+                width * 0.5f, height * 0.48f, width * 0.72f,
+                theme.textColor.copy(alpha = 0.10f).toArgb(),
+                android.graphics.Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), sheenPaint)
+
+        // Header: Subtle frosted pill container holding Album Art + Track Title + Artist
         val pad = StorySpec.PAD_H
         val headerTop = StorySpec.HEADER_TOP
         val artSize = StorySpec.ART_SIZE.toInt()
+        val headerCardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.textColor.copy(alpha = 0.12f).toArgb()
+        }
+        val cardInset = 18f
+        canvas.drawRoundRect(
+            RectF(
+                pad - cardInset,
+                headerTop - cardInset,
+                width - pad + cardInset,
+                headerTop + artSize + cardInset,
+            ),
+            42f,
+            42f,
+            headerCardPaint,
+        )
         if (coverBitmap != null) {
             val sideMin = min(coverBitmap.width, coverBitmap.height).coerceAtLeast(1)
             val cropped = Bitmap.createBitmap(artSize, artSize, Bitmap.Config.ARGB_8888)
@@ -660,7 +734,13 @@ private suspend fun renderLyricsStoryBitmap(
         artistLayout.draw(canvas)
         canvas.restore()
 
-        // Selected Lyric Lines (exact same font size, line height, and gap as preview)
+        // Selected Lyric Lines (exact same font size, line height, and gap as preview) + quote mark
+        val quotePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = theme.textColor.copy(alpha = 0.28f).toArgb()
+            textSize = 120f
+            typeface = boldFont
+        }
+        val quoteH = 72f + StorySpec.LYRIC_GAP
         val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = theme.textColor.toArgb()
             textSize = StorySpec.LYRIC_SIZE
@@ -674,11 +754,13 @@ private suspend fun renderLyricsStoryBitmap(
                 .setLineSpacing(StorySpec.LYRIC_LINE_HEIGHT - StorySpec.LYRIC_SIZE * 1.15f, 1.0f)
                 .build()
         }
-        val totalLyricsH = lineLayouts.sumOf { it.height } +
+        val totalLyricsH = quoteH.toInt() + lineLayouts.sumOf { it.height } +
             ((lineLayouts.size - 1).coerceAtLeast(0) * StorySpec.LYRIC_GAP).toInt()
-        val safeTop = headerTop + artSize + 48f
+        val safeTop = headerTop + artSize + 54f
         val safeBottom = height - StorySpec.PILL_BOTTOM - StorySpec.PILL_HEIGHT - 48f
         var currentY = safeTop + ((safeBottom - safeTop - totalLyricsH) / 2f).coerceAtLeast(0f)
+        canvas.drawText("“", pad, currentY + 86f, quotePaint)
+        currentY += quoteH
         lineLayouts.forEach { layout ->
             canvas.save()
             canvas.translate(pad, currentY)

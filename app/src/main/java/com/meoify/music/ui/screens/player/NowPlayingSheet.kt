@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -366,7 +367,10 @@ internal fun NowPlayingSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showDetails = false }) { Text("Close") }
+                FilledTonalButton(
+                    onClick = { showDetails = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Close") }
             },
         )
     }

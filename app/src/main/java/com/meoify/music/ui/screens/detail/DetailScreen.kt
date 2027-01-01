@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -935,7 +936,12 @@ private fun DetailContent(
                     showSave = false
                 }) { Text("Add") }
             },
-            dismissButton = { TextButton(onClick = { showSave = false }) { Text("Cancel") } },
+            dismissButton = {
+                FilledTonalButton(
+                    onClick = { showSave = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
+            },
         )
     }
 
@@ -951,7 +957,12 @@ private fun DetailContent(
                     onBack()
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Cancel") } },
+            dismissButton = {
+                FilledTonalButton(
+                    onClick = { showDelete = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
+            },
         )
     }
 }

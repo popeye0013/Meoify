@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -157,12 +158,14 @@ fun AddToPlaylistDialog(track: Track, onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            TextButton(
+                            FilledTonalButton(
                                 onClick = {
                                     showCreate = false
                                     newName = ""
                                 },
+                                shape = RoundedCornerShape(50),
                             ) { Text("Cancel") }
+                            Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = { createPlaylist() },
                                 enabled = newName.isNotBlank(),
@@ -375,10 +378,19 @@ fun CreatePlaylistDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = name.isNotBlank()) {
+            Button(
+                onClick = onConfirm,
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(50),
+            ) {
                 Text("Create", fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            FilledTonalButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(50),
+            ) { Text("Cancel") }
+        },
     )
 }

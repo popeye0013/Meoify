@@ -262,10 +262,14 @@ fun WelcomeScreen(
                         onCreateLocalProfile(profileName.trim())
                     },
                     enabled = profileName.isNotBlank(),
+                    shape = RoundedCornerShape(50),
                 ) { Text("Create") }
             },
             dismissButton = {
-                TextButton(onClick = { showProfileDialog = false }) { Text("Cancel") }
+                FilledTonalButton(
+                    onClick = { showProfileDialog = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
             },
         )
     }

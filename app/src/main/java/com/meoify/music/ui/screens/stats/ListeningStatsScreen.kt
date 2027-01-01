@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -111,6 +112,7 @@ fun ListeningStatsScreen() {
     var showOptionsSheet by remember { mutableStateOf(false) }
     var showShareStatsSheet by remember { mutableStateOf(false) }
     var showGistDialog by remember { mutableStateOf(false) }
+    var showGistScheduleSheet by remember { mutableStateOf(false) }
     var gistBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -905,36 +907,135 @@ fun ListeningStatsScreen() {
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Schedule",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "Runs automatically once per selected period when you open the app with a connection.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (appSettings.gistAutoBackup) {
+                            Spacer(Modifier.height(4.dp))
+                            Surface(
+                                onClick = { showGistScheduleSheet = true },
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = MeoifyIcons.Schedule,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Schedule",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = "${appSettings.gistBackupFrequency.label} • Runs automatically when connected",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = MeoifyIcons.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showGistScheduleSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showGistScheduleSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Backup schedule",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Runs automatically once per selected period when you open the app with a connection",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
+                freqs.forEachIndexed { idx, freq ->
+                    val selected = appSettings.gistBackupFrequency == freq
+                    val desc = when (freq) {
+                        BackupFrequency.DAILY -> "Once every day around 9:00 AM"
+                        BackupFrequency.WEEKLY -> "Once every week around 9:00 AM"
+                        BackupFrequency.MONTHLY -> "Once every month around 9:00 AM"
+                        BackupFrequency.NEVER -> ""
+                    }
+                    Surface(
+                        onClick = {
+                            app.container.settings.setGistBackupFrequency(freq)
+                            showGistScheduleSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, freqs.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
-                            freqs.forEachIndexed { idx, freq ->
-                                com.meoify.music.ui.components.PillChip(
-                                    label = freq.label,
-                                    selected = appSettings.gistBackupFrequency == freq,
-                                    shape = com.meoify.music.ui.components.connectedHorizontalItemShape(
-                                        idx,
-                                        freqs.size,
-                                        outer = 18.dp,
-                                        inner = 6.dp,
-                                    ),
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    onClick = { app.container.settings.setGistBackupFrequency(freq) },
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = freq.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = MeoifyIcons.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -1000,7 +1101,10 @@ fun ListeningStatsScreen() {
                             },
                         ) { Text("Disconnect") }
                     }
-                    TextButton(onClick = { showGistDialog = false }) { Text("Cancel") }
+                    FilledTonalButton(
+                        onClick = { showGistDialog = false },
+                        shape = RoundedCornerShape(50),
+                    ) { Text("Cancel") }
                 }
             },
         )

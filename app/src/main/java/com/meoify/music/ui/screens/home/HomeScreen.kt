@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -290,21 +291,102 @@ fun HomeScreen(
                         item {
                             SectionHeader(
                                 title = "Recently played",
-                                subtitle = "A collage from your recent picks",
+                                subtitle = if (settings.recentListStyle) {
+                                    "Jump back into your recent tracks"
+                                } else {
+                                    "A collage from your recent picks"
+                                },
                                 pillStyle = false,
                             )
                         }
-                        item {
-                            HomeCollage(
-                                tracks = quickTracks,
-                                onPlay = { track ->
-                                    actions.playTracks(
-                                        quickTracks,
-                                        quickTracks.indexOf(track).coerceAtLeast(0),
-                                        "Recently played",
-                                    )
-                                },
-                            )
+                        if (settings.recentListStyle) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    quickTracks.forEachIndexed { idx, track ->
+                                        val isCurrent = track.id == currentTrackId
+                                        Surface(
+                                            onClick = {
+                                                actions.playTracks(quickTracks, idx, "Recently played")
+                                            },
+                                            shape = connectedVerticalItemShape(
+                                                idx,
+                                                quickTracks.size,
+                                                outer = 20.dp,
+                                                inner = 6.dp,
+                                            ),
+                                            color = if (isCurrent) {
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceContainerLow
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                ArtworkImage(
+                                                    url = rememberTrackCover(track),
+                                                    contentDescription = track.title,
+                                                    modifier = Modifier
+                                                        .size(46.dp)
+                                                        .clip(RoundedCornerShape(12.dp)),
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = track.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                                                        color = if (isCurrent) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Text(
+                                                        text = track.artist,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                if (isCurrent) {
+                                                    Icon(
+                                                        imageVector = MeoifyIcons.GraphicEq,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            item {
+                                HomeCollage(
+                                    tracks = quickTracks,
+                                    onPlay = { track ->
+                                        actions.playTracks(
+                                            quickTracks,
+                                            quickTracks.indexOf(track).coerceAtLeast(0),
+                                            "Recently played",
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -567,19 +649,27 @@ fun HomeScreen(
             title = { Text("Sign out?") },
             text = { Text("You'll be signed out of YouTube Music. Your local library and playlists stay on this device.") },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showSignOutDialog = false
                         appContainer.settings.logoutYouTube()
                         profileViewModel.clear()
                         actions.showSnackbar("Signed out of YouTube Music")
                     },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                 ) {
-                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                    Text("Sign out", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) { Text("Cancel") }
+                FilledTonalButton(
+                    onClick = { showSignOutDialog = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
             },
         )
     }

@@ -530,14 +530,14 @@ private fun BrowseAll(
                         modifier = Modifier.weight(1f),
                     )
                     ExploreCategoryCard(
-                        title = "Community",
-                        subtitle = "Curated playlists",
-                        icon = MeoifyIcons.Public,
+                        title = "Podcasts",
+                        subtitle = "Shows & episodes",
+                        icon = MeoifyIcons.Podcasts,
                         iconBg = scheme.primaryContainer,
                         iconTint = scheme.primary,
                         shape = connectedGridItemShape(1, 1, 2, 2, outer = 22.dp, inner = 6.dp),
                         onClick = {
-                            actions.openBrowse("FEmusic_community", null, "Community", "Curated playlists")
+                            actions.openBrowse("FEmusic_podcasts", null, "Podcasts", "Shows & episodes")
                         },
                         modifier = Modifier.weight(1f),
                     )

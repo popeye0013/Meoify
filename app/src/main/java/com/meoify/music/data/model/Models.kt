@@ -391,6 +391,7 @@ data class AppSettings(
     val localBackupFrequency: BackupFrequency = BackupFrequency.NEVER,
     val localLastBackupAt: Long = 0L,
     val settingsLayoutMode: SettingsLayoutMode = SettingsLayoutMode.PAGE,
+    val recentListStyle: Boolean = false,
     val dynamicQueue: Boolean = true,
     val allowExternalDevicesPlayback: Boolean = true,
     val continueOnConnectedDevices: Boolean = true,

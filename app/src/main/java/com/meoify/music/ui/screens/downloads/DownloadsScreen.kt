@@ -37,6 +37,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -217,7 +218,12 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     confirmClear = false
                 }) { Text("Remove all") }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = {
+                FilledTonalButton(
+                    onClick = { confirmClear = false },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Cancel") }
+            },
         )
     }
 }

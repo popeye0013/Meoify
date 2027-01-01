@@ -121,6 +121,7 @@ class SettingsStore(private val context: Context) {
         val localBackupFrequency = stringPreferencesKey("local_backup_frequency")
         val localLastBackupAt = longPreferencesKey("local_last_backup_at")
         val settingsLayoutMode = stringPreferencesKey("settings_layout_mode")
+        val recentListStyle = booleanPreferencesKey("recent_list_style")
         val dynamicQueue = booleanPreferencesKey("dynamic_queue")
         val allowExternalDevicesPlayback = booleanPreferencesKey("allow_external_devices_playback")
         val continueOnConnectedDevices = booleanPreferencesKey("continue_on_connected_devices")
@@ -220,6 +221,7 @@ class SettingsStore(private val context: Context) {
                 settingsLayoutMode = runCatching {
                     SettingsLayoutMode.valueOf(prefs[Keys.settingsLayoutMode] ?: "")
                 }.getOrDefault(SettingsLayoutMode.PAGE),
+                recentListStyle = prefs[Keys.recentListStyle] ?: false,
                 dynamicQueue = prefs[Keys.dynamicQueue] ?: true,
                 allowExternalDevicesPlayback = prefs[Keys.allowExternalDevicesPlayback] ?: true,
                 continueOnConnectedDevices = prefs[Keys.continueOnConnectedDevices] ?: true,
@@ -557,6 +559,10 @@ class SettingsStore(private val context: Context) {
 
     fun setSettingsLayoutMode(mode: SettingsLayoutMode) = scope.launch {
         context.settingsStore.edit { it[Keys.settingsLayoutMode] = mode.name }
+    }
+
+    fun setRecentListStyle(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.recentListStyle] = enabled }
     }
 
     fun setDynamicQueue(enabled: Boolean) = scope.launch {

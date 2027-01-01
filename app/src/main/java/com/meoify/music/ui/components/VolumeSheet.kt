@@ -638,7 +638,53 @@ fun VolumeSheet(
                                                         return@Surface
                                                     }
                                                     if (isBonded) {
-                                                        statusMessage = "${device.safeName()} is already paired"
+                                                        statusMessage = "Connecting to ${device.safeName()}…"
+                                                        val adapter = bluetoothAdapter
+                                                        if (adapter == null) {
+                                                            statusMessage = "Bluetooth isn't available on this device"
+                                                            return@Surface
+                                                        }
+                                                        runCatching {
+                                                            adapter.getProfileProxy(
+                                                                context,
+                                                                object : android.bluetooth.BluetoothProfile.ServiceListener {
+                                                                    override fun onServiceConnected(
+                                                                        profile: Int,
+                                                                        proxy: android.bluetooth.BluetoothProfile?,
+                                                                    ) {
+                                                                        val connected = runCatching {
+                                                                            proxy?.javaClass
+                                                                                ?.getMethod("connect", BluetoothDevice::class.java)
+                                                                                ?.invoke(proxy, device) as? Boolean
+                                                                        }.getOrNull() == true
+                                                                        runCatching { adapter.closeProfileProxy(profile, proxy) }
+                                                                        if (connected) {
+                                                                            statusMessage = "Connecting to ${device.safeName()}…"
+                                                                            devices = outputDevices(context, audio)
+                                                                        } else {
+                                                                            statusMessage = "Couldn't connect directly — opening Bluetooth settings"
+                                                                            runCatching {
+                                                                                context.startActivity(
+                                                                                    Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                                                )
+                                                                            }
+                                                                        }
+                                                                    }
+
+                                                                    override fun onServiceDisconnected(profile: Int) {}
+                                                                },
+                                                                android.bluetooth.BluetoothProfile.A2DP,
+                                                            )
+                                                        }.onFailure {
+                                                            statusMessage = "Opening Bluetooth settings to connect…"
+                                                            runCatching {
+                                                                context.startActivity(
+                                                                    Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                                )
+                                                            }
+                                                        }
                                                         return@Surface
                                                     }
                                                     runCatching {

@@ -17,6 +17,8 @@ android {
         targetSdk = 37
         versionCode = 95
         versionName = "3.8.2"
+        val isPrerelease = (project.findProperty("prerelease")?.toString() ?: "false").toBoolean()
+        buildConfigField("boolean", "IS_PRERELEASE", isPrerelease.toString())
     }
 
     buildFeatures {
