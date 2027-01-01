@@ -1112,7 +1112,7 @@ private fun HomeHeader(
                             val castApp = LocalContext.current.applicationContext as MeoifyApplication
                             PreferencesMenuRow(
                                 icon = Icons.Rounded.Cast,
-                                title = "Cast",
+                                title = "Cast & Devices",
                                 subtitle = "Switch output or pair a new device",
                                 iconBg = scheme.primaryContainer,
                                 iconTint = scheme.onPrimaryContainer,
