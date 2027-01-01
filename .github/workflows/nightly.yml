@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: nightly-release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   nightly:
@@ -58,6 +58,7 @@ jobs:
       - name: Verify signature, checksum, and release notes
         run: |
           APK_NAME="Meoify-nightly.apk"
+          SHA_NAME="Meoify-nightly.sha256"
           cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n1)
@@ -67,7 +68,7 @@ jobs:
           fi
           "$APKSIGNER" verify --print-certs "${APK_NAME}"
 
-          sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+          sha256sum "${APK_NAME}" > "${SHA_NAME}"
           SHORT_SHA=$(git rev-parse --short HEAD)
           DATE_UTC=$(date -u +"%Y-%m-%d %H:%M UTC")
           {
@@ -86,7 +87,7 @@ jobs:
           body_path: nightly_notes.md
           files: |
             Meoify-nightly.apk
-            Meoify-nightly.apk.sha256
+            Meoify-nightly.sha256
           draft: false
           prerelease: true
           generate_release_notes: false
