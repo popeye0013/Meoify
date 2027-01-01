@@ -101,6 +101,7 @@ fun StatsRangeSelector(
 fun ListeningHeroCard(
     state: ListeningStatsUiState,
     range: StatsRange,
+    heroMetric: StatsHeroMetric = StatsHeroMetric.TIME,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
@@ -215,8 +216,9 @@ fun ListeningHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val isScrobbles = heroMetric == StatsHeroMetric.SCROBBLES
                 Text(
-                    text = "TIME LISTENED • ${range.label.uppercase()}",
+                    text = "${if (isScrobbles) "SCROBBLES" else "TIME LISTENED"} • ${range.label.uppercase()}",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = onPrimary.copy(alpha = 0.85f),
@@ -238,8 +240,13 @@ fun ListeningHeroCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            val heroValue = if (heroMetric == StatsHeroMetric.SCROBBLES) {
+                animPlays.toString()
+            } else {
+                state.totalLabel
+            }
             AnimatedContent(
-                targetState = state.totalLabel,
+                targetState = heroValue,
                 transitionSpec = {
                     (fadeIn(tween(260)) + slideInVertically(tween(320)) { it / 3 }) togetherWith
                         (fadeOut(tween(180)) + slideOutVertically(tween(220)) { -it / 3 })
@@ -258,11 +265,19 @@ fun ListeningHeroCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                HeroMetricTile(
-                    value = animPlays.toString(),
-                    label = "Plays",
-                    modifier = Modifier.weight(1f),
-                )
+                if (heroMetric == StatsHeroMetric.SCROBBLES) {
+                    HeroMetricTile(
+                        value = state.totalLabel,
+                        label = "Listened",
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    HeroMetricTile(
+                        value = animPlays.toString(),
+                        label = "Plays",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 HeroMetricTile(
                     value = animArtists.toString(),
                     label = "Artists",

@@ -119,8 +119,9 @@ private object StorySpec {
     const val HEIGHT = 1920f
     const val PAD_H = 88f
 
-    // Lowered so Instagram's top profile/username overlay never covers the song name
-    const val HEADER_TOP = 300f
+    // Tightly grouped vertical layout (header -> lyrics -> Meoify badge) centered inside the card
+    const val HEADER_TO_LYRICS_GAP = 64f
+    const val LYRICS_TO_PILL_GAP = 64f
     const val ART_SIZE = 152f
     const val ART_RADIUS = 32f
     const val ART_GAP = 36f
@@ -128,18 +129,16 @@ private object StorySpec {
     const val ARTIST_SIZE = 34f
     const val TITLE_ARTIST_GAP = 6f
 
-    // Lyrics block centered inside the safe middle zone
+    // Compact lyric line spacing
     const val LYRIC_SIZE = 56f
-    const val LYRIC_LINE_HEIGHT = 72f
-    const val LYRIC_GAP = 40f
+    const val LYRIC_LINE_HEIGHT = 70f
+    const val LYRIC_GAP = 28f
 
-    // Raised so Instagram's bottom comment/reply bar never hides the Meoify credit pill
-    const val PILL_BOTTOM = 320f
-    const val PILL_HEIGHT = 80f
-    const val PILL_PAD_H = 32f
-    const val PILL_ICON = 34f
+    const val PILL_HEIGHT = 78f
+    const val PILL_PAD_H = 30f
+    const val PILL_ICON = 32f
     const val PILL_GAP = 14f
-    const val PILL_FONT = 32f
+    const val PILL_FONT = 30f
 }
 
 data class LyricCardTheme(
@@ -268,69 +267,64 @@ fun ShareLyricsStorySheet(
                     fun pxDp(px: Float) = with(density) { (px * s).toDp() }
                     fun pxSp(px: Float) = with(density) { (px * s / density.fontScale).toSp() }
 
-                    // Clean Track Header (no pill wrapper, balanced spacing)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = pxDp(StorySpec.PAD_H))
-                            .padding(top = pxDp(StorySpec.HEADER_TOP)),
-                    ) {
-                        val artMod = Modifier
-                            .size(pxDp(StorySpec.ART_SIZE))
-                            .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
-                        if (coverBitmap != null) {
-                            Image(
-                                bitmap = coverBitmap!!.asImageBitmap(),
-                                contentDescription = trackTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = artMod,
-                            )
-                        } else {
-                            ArtworkImage(
-                                url = highResUrl,
-                                contentDescription = trackTitle,
-                                contentScale = ContentScale.Crop,
-                                modifier = artMod,
-                            )
-                        }
-                        Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
-                        ) {
-                            Text(
-                                text = trackTitle,
-                                fontSize = pxSp(StorySpec.TITLE_SIZE),
-                                lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
-                                fontWeight = FontWeight.Bold,
-                                color = animText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = trackArtist,
-                                fontSize = pxSp(StorySpec.ARTIST_SIZE),
-                                lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
-                                color = animText.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    // Clean Lyrics Block (centered in safe middle zone, no extra ornament)
-                    Box(
+                    // Tightly grouped Header + Lyrics + Meoify Pill centered vertically
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(
-                                start = pxDp(StorySpec.PAD_H),
-                                end = pxDp(StorySpec.PAD_H),
-                                top = pxDp(StorySpec.HEADER_TOP + StorySpec.ART_SIZE + 56f),
-                                bottom = pxDp(StorySpec.PILL_BOTTOM + StorySpec.PILL_HEIGHT + 56f),
-                            ),
-                        contentAlignment = Alignment.CenterStart,
+                            .padding(horizontal = pxDp(StorySpec.PAD_H)),
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        // Clean Track Header
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            val artMod = Modifier
+                                .size(pxDp(StorySpec.ART_SIZE))
+                                .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
+                            if (coverBitmap != null) {
+                                Image(
+                                    bitmap = coverBitmap!!.asImageBitmap(),
+                                    contentDescription = trackTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = artMod,
+                                )
+                            } else {
+                                ArtworkImage(
+                                    url = highResUrl,
+                                    contentDescription = trackTitle,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = artMod,
+                                )
+                            }
+                            Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
+                            ) {
+                                Text(
+                                    text = trackTitle,
+                                    fontSize = pxSp(StorySpec.TITLE_SIZE),
+                                    lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
+                                    fontWeight = FontWeight.Bold,
+                                    color = animText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = trackArtist,
+                                    fontSize = pxSp(StorySpec.ARTIST_SIZE),
+                                    lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
+                                    color = animText.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(pxDp(StorySpec.HEADER_TO_LYRICS_GAP)))
+
+                        // Clean Lyrics Block
                         Column(
                             verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.LYRIC_GAP)),
                         ) {
@@ -346,43 +340,39 @@ fun ShareLyricsStorySheet(
                                 )
                             }
                         }
-                    }
 
-                    // Meoify Credit Pill (raised above IG Story comments bar)
-                    Surface(
-                        shape = CircleShape,
-                        color = animText.copy(alpha = 0.16f),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(
-                                start = pxDp(StorySpec.PAD_H),
-                                bottom = pxDp(StorySpec.PILL_BOTTOM),
-                            )
-                            .height(pxDp(StorySpec.PILL_HEIGHT)),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .padding(horizontal = pxDp(StorySpec.PILL_PAD_H)),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(pxDp(StorySpec.PILL_GAP)),
+                        Spacer(Modifier.height(pxDp(StorySpec.LYRICS_TO_PILL_GAP)))
+
+                        // Meoify Credit Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = animText.copy(alpha = 0.16f),
+                            modifier = Modifier.height(pxDp(StorySpec.PILL_HEIGHT)),
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_notification),
-                                contentDescription = null,
-                                tint = animText,
-                                modifier = Modifier.size(pxDp(StorySpec.PILL_ICON)),
-                            )
-                            Text(
-                                text = "Meoify",
-                                fontSize = pxSp(StorySpec.PILL_FONT),
-                                lineHeight = pxSp(StorySpec.PILL_FONT),
-                                fontWeight = FontWeight.Bold,
-                                color = animText,
-                                style = TextStyle(
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(horizontal = pxDp(StorySpec.PILL_PAD_H)),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(pxDp(StorySpec.PILL_GAP)),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_notification),
+                                    contentDescription = null,
+                                    tint = animText,
+                                    modifier = Modifier.size(pxDp(StorySpec.PILL_ICON)),
+                                )
+                                Text(
+                                    text = "Meoify",
+                                    fontSize = pxSp(StorySpec.PILL_FONT),
+                                    lineHeight = pxSp(StorySpec.PILL_FONT),
+                                    fontWeight = FontWeight.Bold,
+                                    color = animText,
+                                    style = TextStyle(
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -612,10 +602,54 @@ private suspend fun renderLyricsStoryBitmap(
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Clean Header: Album Art + Track Title + Artist (no wrapper box)
         val pad = StorySpec.PAD_H
-        val headerTop = StorySpec.HEADER_TOP
         val artSize = StorySpec.ART_SIZE.toInt()
+        val boldFont = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
+            ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val regularFont = ResourcesCompat.getFont(context, R.font.google_sans_flex_400)
+            ?: Typeface.DEFAULT
+
+        val textLeft = pad + artSize + StorySpec.ART_GAP
+        val titleWidth = (width - textLeft - pad).toInt().coerceAtLeast(200)
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = theme.textColor.toArgb()
+            textSize = StorySpec.TITLE_SIZE
+            typeface = boldFont
+        }
+        val titleLayout = StaticLayout.Builder.obtain(trackTitle, 0, trackTitle.length, titlePaint, titleWidth)
+            .setMaxLines(1)
+            .build()
+
+        val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = theme.textColor.copy(alpha = 0.72f).toArgb()
+            textSize = StorySpec.ARTIST_SIZE
+            typeface = regularFont
+        }
+        val artistLayout = StaticLayout.Builder.obtain(trackArtist, 0, trackArtist.length, artistPaint, titleWidth)
+            .setMaxLines(1)
+            .build()
+
+        val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = theme.textColor.toArgb()
+            textSize = StorySpec.LYRIC_SIZE
+            typeface = boldFont
+        }
+        val lyricWidth = (width - pad * 2).toInt()
+        val lineLayouts = selectedLines.take(4).map { line ->
+            StaticLayout.Builder.obtain(line, 0, line.length, lyricPaint, lyricWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setMaxLines(3)
+                .setLineSpacing(StorySpec.LYRIC_LINE_HEIGHT - StorySpec.LYRIC_SIZE * 1.15f, 1.0f)
+                .build()
+        }
+        val totalLyricsH = lineLayouts.sumOf { it.height } +
+            ((lineLayouts.size - 1).coerceAtLeast(0) * StorySpec.LYRIC_GAP).toInt()
+
+        val pillH = StorySpec.PILL_HEIGHT
+        val totalBlockH = artSize + StorySpec.HEADER_TO_LYRICS_GAP + totalLyricsH + StorySpec.LYRICS_TO_PILL_GAP + pillH
+        val headerTop = ((height - totalBlockH) / 2f).coerceAtLeast(160f)
+
+        // Clean Header: Album Art + Track Title + Artist
         if (coverBitmap != null) {
             val sideMin = min(coverBitmap.width, coverBitmap.height).coerceAtLeast(1)
             val cropped = Bitmap.createBitmap(artSize, artSize, Bitmap.Config.ARGB_8888)
@@ -644,31 +678,6 @@ private suspend fun renderLyricsStoryBitmap(
             canvas.drawBitmap(rounded, pad, headerTop, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         }
 
-        val boldFont = ResourcesCompat.getFont(context, R.font.google_sans_flex_700)
-            ?: Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        val regularFont = ResourcesCompat.getFont(context, R.font.google_sans_flex_400)
-            ?: Typeface.DEFAULT
-
-        val textLeft = pad + artSize + StorySpec.ART_GAP
-        val titleWidth = (width - textLeft - pad).toInt().coerceAtLeast(200)
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = theme.textColor.toArgb()
-            textSize = StorySpec.TITLE_SIZE
-            typeface = boldFont
-        }
-        val titleLayout = StaticLayout.Builder.obtain(trackTitle, 0, trackTitle.length, titlePaint, titleWidth)
-            .setMaxLines(1)
-            .build()
-
-        val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = theme.textColor.copy(alpha = 0.78f).toArgb()
-            textSize = StorySpec.ARTIST_SIZE
-            typeface = regularFont
-        }
-        val artistLayout = StaticLayout.Builder.obtain(trackArtist, 0, trackArtist.length, artistPaint, titleWidth)
-            .setMaxLines(1)
-            .build()
-
         val totalHeaderTextH = titleLayout.height + StorySpec.TITLE_ARTIST_GAP + artistLayout.height
         val headerTextTop = headerTop + (artSize - totalHeaderTextH) / 2f
         canvas.save()
@@ -678,25 +687,8 @@ private suspend fun renderLyricsStoryBitmap(
         artistLayout.draw(canvas)
         canvas.restore()
 
-        // Clean Lyric Lines (1:1 match to preview)
-        val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = theme.textColor.toArgb()
-            textSize = StorySpec.LYRIC_SIZE
-            typeface = boldFont
-        }
-        val lyricWidth = (width - pad * 2).toInt()
-        val lineLayouts = selectedLines.take(4).map { line ->
-            StaticLayout.Builder.obtain(line, 0, line.length, lyricPaint, lyricWidth)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setMaxLines(3)
-                .setLineSpacing(StorySpec.LYRIC_LINE_HEIGHT - StorySpec.LYRIC_SIZE * 1.15f, 1.0f)
-                .build()
-        }
-        val totalLyricsH = lineLayouts.sumOf { it.height } +
-            ((lineLayouts.size - 1).coerceAtLeast(0) * StorySpec.LYRIC_GAP).toInt()
-        val safeTop = headerTop + artSize + 56f
-        val safeBottom = height - StorySpec.PILL_BOTTOM - StorySpec.PILL_HEIGHT - 56f
-        var currentY = safeTop + ((safeBottom - safeTop - totalLyricsH) / 2f).coerceAtLeast(0f)
+        // Clean Lyric Lines (tightly below header)
+        var currentY = headerTop + artSize + StorySpec.HEADER_TO_LYRICS_GAP
         lineLayouts.forEach { layout ->
             canvas.save()
             canvas.translate(pad, currentY)
@@ -705,9 +697,8 @@ private suspend fun renderLyricsStoryBitmap(
             currentY += layout.height + StorySpec.LYRIC_GAP
         }
 
-        // Meoify Credit Pill (raised above IG Story comments bar)
-        val pillH = StorySpec.PILL_HEIGHT
-        val pillTop = height - StorySpec.PILL_BOTTOM - pillH
+        // Meoify Credit Pill (tightly below last lyric line)
+        val pillTop = currentY - StorySpec.LYRIC_GAP + StorySpec.LYRICS_TO_PILL_GAP
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = theme.textColor.toArgb()
             textSize = StorySpec.PILL_FONT

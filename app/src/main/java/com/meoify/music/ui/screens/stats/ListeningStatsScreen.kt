@@ -105,6 +105,9 @@ fun ListeningStatsScreen() {
     val selectedSort = remember(appSettings.statsSort) {
         runCatching { StatsSort.valueOf(appSettings.statsSort) }.getOrDefault(StatsSort.TIME)
     }
+    val selectedHeroMetric = remember(appSettings.statsHeroMetric) {
+        runCatching { StatsHeroMetric.valueOf(appSettings.statsHeroMetric) }.getOrDefault(StatsHeroMetric.TIME)
+    }
     var showWeekActivity by rememberSaveable { mutableStateOf(true) }
     var showRhythm by rememberSaveable { mutableStateOf(true) }
     var showTopAlbums by rememberSaveable { mutableStateOf(true) }
@@ -238,7 +241,11 @@ fun ListeningStatsScreen() {
                 )
             }
             item {
-                ListeningHeroCard(state = state, range = selectedRange)
+                ListeningHeroCard(
+                    state = state,
+                    range = selectedRange,
+                    heroMetric = selectedHeroMetric,
+                )
             }
 
             if (signedIn) {
@@ -659,6 +666,26 @@ fun ListeningStatsScreen() {
                             selected = selectedRange == range,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             onClick = { app.container.settings.setStatsRange(range.name) },
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Overview card metric",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatsHeroMetric.entries.forEach { metric ->
+                        com.meoify.music.ui.components.PillChip(
+                            label = metric.label,
+                            selected = selectedHeroMetric == metric,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            onClick = { app.container.settings.setStatsHeroMetric(metric.name) },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

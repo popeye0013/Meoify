@@ -367,6 +367,8 @@ data class AppSettings(
     val statsRange: String = "ALL",
     /** Persisted Listening Stats sort (StatsSort.name). */
     val statsSort: String = "TIME",
+    /** Persisted Listening Stats overview hero metric (StatsHeroMetric.name). */
+    val statsHeroMetric: String = "TIME",
     /** Shows synced lyrics beside the artwork on Now Playing. */
     val lyricsPreview: Boolean = false,
     /** Displays non-Latin lyrics transliterated to Latin script when enabled. */

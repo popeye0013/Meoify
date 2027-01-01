@@ -101,7 +101,6 @@ import com.meoify.music.ui.navigation.LocalPlayerState
 import java.io.File
 import kotlin.random.Random
 
-private val QuickReactions = listOf("🔥", "❤️", "🎧", "🙌", "✨", "🎵")
 private val QuickReplies = listOf("Great track!", "Queue next?", "Vibe check", "Turn it up!")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -551,35 +550,6 @@ private fun ConnectedSessionView(
             }
         }
 
-        // Latest reaction highlight
-        AnimatedVisibility(
-            visible = session.latestReaction != null,
-            enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
-        ) {
-            session.latestReaction?.let { reaction ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(text = reaction.emoji, fontSize = 20.sp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "${reaction.senderName} reacted ${reaction.emoji}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
-        }
-
         // Now Playing Synced Card
         playerState.track?.let { track ->
             val cover = rememberTrackCover(track)
@@ -678,29 +648,6 @@ private fun ConnectedSessionView(
             }
         }
 
-        // Quick Reaction Emoji Strip (connected button cards)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            QuickReactions.forEachIndexed { idx, emoji ->
-                Surface(
-                    onClick = { onSendReaction(emoji) },
-                    shape = connectedHorizontalItemShape(idx, QuickReactions.size, outer = 18.dp, inner = 6.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(
-                        text = emoji,
-                        fontSize = 18.sp,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                    )
-                }
-            }
-        }
-
         // Permissions & Sync Controls
         // Room Feed & Quick Chat
         val feedShape = connectedVerticalItemShape(2, 3, outer = 22.dp, inner = 6.dp)
@@ -720,10 +667,10 @@ private fun ConnectedSessionView(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                val recentMessages = session.messages.takeLast(5)
+                val recentMessages = session.messages.filterNot { it.isReaction }.takeLast(5)
                 if (recentMessages.isEmpty()) {
                     Text(
-                        text = session.statusMessage ?: "No messages yet — say hi or drop a reaction!",
+                        text = session.statusMessage ?: "No messages yet — say hi!",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
