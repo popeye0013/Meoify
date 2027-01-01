@@ -252,6 +252,8 @@ fun SettingsScreen(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadQualitySheet by remember { mutableStateOf(false) }
     var showSettingsLayoutSheet by remember { mutableStateOf(false) }
+    var showScheduleSheet by remember { mutableStateOf(false) }
+    var showUpdateChannelSheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1461,44 +1463,13 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = "Schedule",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
+                                Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                    ActionRow(
+                                        icon = MeoifyIcons.Schedule,
+                                        title = "Schedule",
+                                        subtitle = "${settings.localBackupFrequency.label} • Runs automatically when you open the app",
+                                        onClick = { showScheduleSheet = true },
                                     )
-                                    Text(
-                                        text = "Runs automatically once per selected period when you open the app.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
-                                        freqs.forEachIndexed { idx, freq ->
-                                            PillChip(
-                                                label = freq.label,
-                                                selected = settings.localBackupFrequency == freq,
-                                                shape = connectedHorizontalItemShape(
-                                                    idx,
-                                                    freqs.size,
-                                                    outer = 16.dp,
-                                                    inner = 6.dp,
-                                                ),
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                                onClick = { app.container.settings.setLocalBackupFrequency(freq) },
-                                                modifier = Modifier.weight(1f),
-                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -1579,48 +1550,16 @@ fun SettingsScreen(
                         Spacer(Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ConnectedSettingItem(0, 4) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = "Update channel",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        text = if (settings.includePrereleases) {
-                                            "Includes nightly and pre-release builds"
-                                        } else {
-                                            "Stable releases only"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        PillChip(
-                                            label = "Latest",
-                                            selected = !settings.includePrereleases,
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            onClick = { app.container.settings.setIncludePrereleases(false) },
-                                            modifier = Modifier.weight(1f),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                                        )
-                                        PillChip(
-                                            label = "Pre-releases",
-                                            selected = settings.includePrereleases,
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            onClick = { app.container.settings.setIncludePrereleases(true) },
-                                            modifier = Modifier.weight(1f),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
-                                        )
-                                    }
-                                }
+                                ActionRow(
+                                    icon = MeoifyIcons.Tune,
+                                    title = "Update channel",
+                                    subtitle = if (settings.includePrereleases) {
+                                        "Pre-releases • Includes nightly and pre-release builds"
+                                    } else {
+                                        "Latest • Stable releases only"
+                                    },
+                                    onClick = { showUpdateChannelSheet = true },
+                                )
                             }
                             ConnectedSettingItem(1, 4) {
                                 ActionRow(
@@ -1863,6 +1802,183 @@ fun SettingsScreen(
                                     MeoifyIcons.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showScheduleSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showScheduleSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Backup schedule",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Runs automatically once per selected period when you open the app",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val freqs = BackupFrequency.entries.filterNot { it == BackupFrequency.NEVER }
+                freqs.forEachIndexed { idx, freq ->
+                    val selected = settings.localBackupFrequency == freq
+                    val desc = when (freq) {
+                        BackupFrequency.DAILY -> "Once every day around 9:00 AM"
+                        BackupFrequency.WEEKLY -> "Once every week around 9:00 AM"
+                        BackupFrequency.MONTHLY -> "Once every month around 9:00 AM"
+                        BackupFrequency.NEVER -> ""
+                    }
+                    Surface(
+                        onClick = {
+                            app.container.settings.setLocalBackupFrequency(freq)
+                            showScheduleSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, freqs.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = freq.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = MeoifyIcons.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showUpdateChannelSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showUpdateChannelSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Update channel",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose which releases appear in updates and Recent updates",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val channelOptions = listOf(
+                    Triple(false, "Latest", "Stable releases only (recommended)"),
+                    Triple(true, "Pre-releases", "Includes nightly and early test builds"),
+                )
+                channelOptions.forEachIndexed { idx, (includePre, title, desc) ->
+                    val selected = settings.includePrereleases == includePre
+                    Surface(
+                        onClick = {
+                            app.container.settings.setIncludePrereleases(includePre)
+                            showUpdateChannelSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, channelOptions.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = MeoifyIcons.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
