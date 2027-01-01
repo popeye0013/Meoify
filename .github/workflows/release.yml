@@ -72,11 +72,23 @@ jobs:
           MEOIFY_KEY_PASSWORD: ${{ secrets.MEOIFY_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Prepare APK and release notes
+      - name: Prepare APK, verify signature, and generate checksum
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           APK_NAME="${{ steps.version.outputs.apk_name }}"
           cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+
+          # Verify APK signature before publishing
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "${APK_NAME}"
+
+          # Generate SHA-256 checksum file
+          sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+          cat "${APK_NAME}.sha256"
 
           # Extract matching version section from CHANGELOG.md
           awk -v ver="$VERSION" '
@@ -97,7 +109,9 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: Meoify ${{ steps.version.outputs.version }}
           body_path: release_notes.md
-          files: ${{ steps.version.outputs.apk_name }}
+          files: |
+            ${{ steps.version.outputs.apk_name }}
+            ${{ steps.version.outputs.apk_name }}.sha256
           draft: false
           prerelease: false
           generate_release_notes: false

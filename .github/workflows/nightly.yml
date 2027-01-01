@@ -1,0 +1,94 @@
+name: Nightly Pre-release
+
+on:
+  schedule:
+    # Daily at 03:00 UTC (08:30 AM IST)
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: true
+
+jobs:
+  nightly:
+    name: Build & Publish Nightly APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 10
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 9.9.4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Missing KEYSTORE_BASE64 secret."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > meoify-release.jks
+
+      - name: Build signed nightly APK
+        env:
+          MEOIFY_KEYSTORE: meoify-release.jks
+          MEOIFY_STORE_PASSWORD: ${{ secrets.MEOIFY_STORE_PASSWORD }}
+          MEOIFY_KEY_ALIAS: ${{ secrets.MEOIFY_KEY_ALIAS }}
+          MEOIFY_KEY_PASSWORD: ${{ secrets.MEOIFY_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Verify signature, checksum, and release notes
+        run: |
+          APK_NAME="Meoify-nightly.apk"
+          cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "${APK_NAME}"
+
+          sha256sum "${APK_NAME}" > "${APK_NAME}.sha256"
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          DATE_UTC=$(date -u +"%Y-%m-%d %H:%M UTC")
+          {
+            echo "Rolling nightly build from \`main\` (\`${SHORT_SHA}\`) — ${DATE_UTC}."
+            echo ""
+            echo "### Recent commits"
+            git log -n 5 --pretty=format:"- %s (\`%h\`)"
+          } > nightly_notes.md
+
+      - name: Update nightly pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          target_commitish: ${{ github.sha }}
+          name: Meoify Nightly
+          body_path: nightly_notes.md
+          files: |
+            Meoify-nightly.apk
+            Meoify-nightly.apk.sha256
+          draft: false
+          prerelease: true
+          generate_release_notes: false
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f meoify-release.jks
