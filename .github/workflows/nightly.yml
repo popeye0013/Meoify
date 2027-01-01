@@ -51,7 +51,9 @@ jobs:
           MEOIFY_STORE_PASSWORD: ${{ secrets.MEOIFY_STORE_PASSWORD }}
           MEOIFY_KEY_ALIAS: ${{ secrets.MEOIFY_KEY_ALIAS }}
           MEOIFY_KEY_PASSWORD: ${{ secrets.MEOIFY_KEY_PASSWORD }}
-        run: gradle assembleRelease -Pprerelease=true --no-daemon
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          gradle assembleRelease -Pprerelease=true -PnightlySha="${SHORT_SHA}" --no-daemon
 
       - name: Verify signature, checksum, and release notes
         run: |

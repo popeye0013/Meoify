@@ -270,12 +270,17 @@ fun MeoifyScaffold(
         } finally {
             if (isActive) lastUpdateCheckAt = System.currentTimeMillis()
         } ?: return@LaunchedEffect
-        val shouldOffer = (settings.includePrereleases && latest.isPrerelease) ||
-            UpdateChecker.isNewer(latest.version, BuildConfig.VERSION_NAME)
+        val shouldOffer = UpdateChecker.shouldOfferUpdate(
+            release = latest,
+            installedVersion = BuildConfig.VERSION_NAME,
+            isInstalledPrerelease = BuildConfig.IS_PRERELEASE,
+            installedSha = BuildConfig.BUILD_SHA,
+            includePrereleases = settings.includePrereleases,
+        )
         if (shouldOffer &&
-            latest.version != settings.skippedUpdateVersion
+            latest.updateKey != settings.skippedUpdateVersion
         ) {
-            if (latestRelease?.version != latest.version) promptShown = false
+            if (latestRelease?.updateKey != latest.updateKey) promptShown = false
             latestRelease = latest
         }
     }
@@ -283,7 +288,7 @@ fun MeoifyScaffold(
     val onHome = settings.onboardingCompleted && !loginOpen && !settingsOpen &&
             !showPlayer && detailStack.isEmpty() && tab == Tab.Home
 
-    LaunchedEffect(onHome, latestRelease?.version) {
+    LaunchedEffect(onHome, latestRelease?.updateKey) {
         val release = latestRelease ?: return@LaunchedEffect
         if (!onHome || promptShown) return@LaunchedEffect
         delay(3_000)
@@ -934,7 +939,7 @@ fun MeoifyScaffold(
                 TextButton(
                     onClick = {
                         pendingUpdate = null
-                        app.container.settings.setSkippedUpdateVersion(pending.version)
+                        app.container.settings.setSkippedUpdateVersion(pending.updateKey)
                     },
                 ) { Text("Skip") }
             },

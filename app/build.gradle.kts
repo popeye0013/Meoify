@@ -18,7 +18,9 @@ android {
         versionCode = 95
         versionName = "3.8.2"
         val isPrerelease = (project.findProperty("prerelease")?.toString() ?: "false").toBoolean()
+        val buildSha = (project.findProperty("nightlySha")?.toString() ?: "").trim()
         buildConfigField("boolean", "IS_PRERELEASE", isPrerelease.toString())
+        buildConfigField("String", "BUILD_SHA", "\"$buildSha\"")
     }
 
     buildFeatures {

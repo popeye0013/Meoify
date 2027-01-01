@@ -1611,8 +1611,13 @@ fun SettingsScreen(
                                                 latest == null -> actions.showSnackbar(
                                                     "Couldn't check for updates — try again later",
                                                 )
-                                                (settings.includePrereleases && latest.isPrerelease) ||
-                                                    UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
+                                                UpdateChecker.shouldOfferUpdate(
+                                                    release = latest,
+                                                    installedVersion = versionName,
+                                                    isInstalledPrerelease = BuildConfig.IS_PRERELEASE,
+                                                    installedSha = BuildConfig.BUILD_SHA,
+                                                    includePrereleases = settings.includePrereleases,
+                                                ) -> updateRelease = latest
                                                 else -> actions.showSnackbar("Meoify is up to date ($versionName)")
                                             }
                                         }

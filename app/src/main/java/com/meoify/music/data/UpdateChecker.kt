@@ -33,7 +33,17 @@ object UpdateChecker {
         val published: String? = null,
         /** True when GitHub marks this release as a pre-release (e.g. nightly). */
         val isPrerelease: Boolean = false,
-    )
+        /** Short git commit SHA extracted from nightly release notes, when available. */
+        val buildSha: String? = null,
+    ) {
+        /** Unique identifier per build so skipping one nightly does not mute future nightlies. */
+        val updateKey: String
+            get() = when {
+                isPrerelease && !buildSha.isNullOrBlank() -> "$version:$buildSha"
+                isPrerelease && !published.isNullOrBlank() -> "$version:$published"
+                else -> version
+            }
+    }
 
     private const val RELEASES_URL = "https://github.com/${DeveloperInfo.HANDLE}/Meoify/releases"
 
@@ -188,14 +198,35 @@ object UpdateChecker {
             asset.jsonObject["browser_download_url"]?.jsonPrimitive?.contentOrNull
         }
         val prerelease = root["prerelease"]?.jsonPrimitive?.booleanOrNull == true
+        val body = root["body"]?.jsonPrimitive?.contentOrNull
+        val sha = Regex("""\(`([0-9a-fA-F]{7,40})`\)""").find(body.orEmpty())?.groupValues?.get(1)
         return Release(
             version = tag.removePrefix("v").removePrefix("V"),
             url = root["html_url"]?.jsonPrimitive?.contentOrNull ?: DeveloperInfo.REPO_URL,
             apkUrl = assets?.firstOrNull { it.endsWith(".apk", ignoreCase = true) },
-            notes = parseNotes(root["body"]?.jsonPrimitive?.contentOrNull),
+            notes = parseNotes(body),
             published = root["published_at"]?.jsonPrimitive?.contentOrNull,
             isPrerelease = prerelease,
+            buildSha = sha,
         )
+    }
+
+    /** True when [release] should be offered as an update over the currently installed build. */
+    fun shouldOfferUpdate(
+        release: Release,
+        installedVersion: String,
+        isInstalledPrerelease: Boolean,
+        installedSha: String,
+        includePrereleases: Boolean,
+    ): Boolean {
+        if (release.isPrerelease) {
+            if (!includePrereleases) return false
+            if (isInstalledPrerelease && installedSha.isNotBlank() && !release.buildSha.isNullOrBlank()) {
+                return !release.buildSha.equals(installedSha, ignoreCase = true)
+            }
+            return true
+        }
+        return isNewer(release.version, installedVersion)
     }
 
     /** True when [candidate] is a newer dotted version than [current]. */
