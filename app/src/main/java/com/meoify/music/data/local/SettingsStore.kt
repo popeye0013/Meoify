@@ -104,6 +104,7 @@ class SettingsStore(private val context: Context) {
         val lyricsPreview = booleanPreferencesKey("lyrics_preview")
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
         val offlineMode = booleanPreferencesKey("offline_mode")
+        val includePrereleases = booleanPreferencesKey("include_prereleases")
         val videoQuality = stringPreferencesKey("video_quality")
         val statsRange = stringPreferencesKey("stats_range")
         val statsSort = stringPreferencesKey("stats_sort")
@@ -192,6 +193,7 @@ class SettingsStore(private val context: Context) {
                 lyricsPreview = prefs[Keys.lyricsPreview] ?: false,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
                 offlineMode = prefs[Keys.offlineMode] ?: false,
+                includePrereleases = prefs[Keys.includePrereleases] ?: false,
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
                     .getOrDefault(VideoQuality.AUTO),
                 statsRange = prefs[Keys.statsRange] ?: "ALL",
@@ -438,6 +440,10 @@ class SettingsStore(private val context: Context) {
 
     fun setOfflineMode(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.offlineMode] = enabled }
+    }
+
+    fun setIncludePrereleases(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.includePrereleases] = enabled }
     }
 
     fun setVideoQuality(quality: VideoQuality) = scope.launch {

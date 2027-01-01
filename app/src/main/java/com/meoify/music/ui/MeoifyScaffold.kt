@@ -266,13 +266,15 @@ fun MeoifyScaffold(
         // this effect mid-check, the restarted effect must still be allowed to
         // run; otherwise the auto popup is silently skipped on cold start.
         val latest = try {
-            UpdateChecker.latest()
+            UpdateChecker.latest(includePrereleases = settings.includePrereleases)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
             if (isActive) lastUpdateCheckAt = System.currentTimeMillis()
         } ?: return@LaunchedEffect
-        if (UpdateChecker.isNewer(latest.version, BuildConfig.VERSION_NAME) &&
+        val shouldOffer = (settings.includePrereleases && latest.isPrerelease) ||
+            UpdateChecker.isNewer(latest.version, BuildConfig.VERSION_NAME)
+        if (shouldOffer &&
             latest.version != settings.skippedUpdateVersion
         ) {
             if (latestRelease?.version != latest.version) promptShown = false

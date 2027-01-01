@@ -52,12 +52,14 @@ import com.meoify.music.util.openUrl
 @Composable
 fun ChangelogSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val settings = com.meoify.music.ui.navigation.LocalSettings.current
     val installedVersion = BuildConfig.VERSION_NAME
     var releases by remember { mutableStateOf<List<UpdateChecker.Release>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
-        val remote = UpdateChecker.history()
+    LaunchedEffect(settings.includePrereleases) {
+        loading = true
+        val remote = UpdateChecker.history(includePrereleases = settings.includePrereleases)
         val combined = if (remote.any { it.version == "3.8.2" }) {
             remote
         } else {
@@ -197,13 +199,15 @@ private fun ChangelogEntry(
             }
         }
 
-        if (isInstalled || isLatest) {
+        if (isInstalled || isLatest || release.isPrerelease) {
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isInstalled) {
                     VersionBadge(text = "Installed", filled = true)
                 }
-                if (isLatest) {
+                if (release.isPrerelease) {
+                    VersionBadge(text = "Pre-release", filled = false)
+                } else if (isLatest) {
                     VersionBadge(text = "Latest", filled = false)
                 }
             }

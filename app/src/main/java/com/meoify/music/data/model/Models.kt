@@ -372,6 +372,7 @@ data class AppSettings(
     val onboardingCompleted: Boolean = false,
     /** Version whose home-screen update popup was skipped; cleared by a newer release. */
     val skippedUpdateVersion: String? = null,
+    val includePrereleases: Boolean = false,
     val offlineMode: Boolean = false,
     val videoQuality: VideoQuality = VideoQuality.AUTO,
     val gistBackupToken: String? = null,

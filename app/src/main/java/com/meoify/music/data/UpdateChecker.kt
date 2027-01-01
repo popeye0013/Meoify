@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -30,6 +31,8 @@ object UpdateChecker {
         val notes: List<String> = emptyList(),
         /** ISO publish date from GitHub or the manifest, when available. */
         val published: String? = null,
+        /** True when GitHub marks this release as a pre-release (e.g. nightly). */
+        val isPrerelease: Boolean = false,
     )
 
     private const val RELEASES_URL = "https://github.com/${DeveloperInfo.HANDLE}/Meoify/releases"
@@ -48,8 +51,14 @@ object UpdateChecker {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
-        fromGitHubApi() ?: fromAtomFeed(limit = 1).firstOrNull()
+    suspend fun latest(includePrereleases: Boolean = false): Release? = withContext(Dispatchers.IO) {
+        if (includePrereleases) {
+            fromGitHubReleases(limit = 10, includePrereleases = true).firstOrNull()
+                ?: fromAtomFeed(limit = 1).firstOrNull()
+        } else {
+            fromGitHubApi() ?: fromAtomFeed(limit = 10)
+                .firstOrNull { !it.version.equals("nightly", ignoreCase = true) }
+        }
     }
 
     private fun fromGitHubApi(): Release? = runCatching {
@@ -70,22 +79,37 @@ object UpdateChecker {
      * changelogs, so people can read what changed across updates before they
      * decide to download. The releases endpoint is public for this repository.
      */
-    suspend fun history(limit: Int = 10): List<Release> = withContext(Dispatchers.IO) {
-        val fromApi = runCatching {
-            val request = Request.Builder()
-                .url("https://api.github.com/repos/${DeveloperInfo.HANDLE}/Meoify/releases?per_page=$limit")
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", "Meoify-Android")
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@runCatching emptyList()
-                json.parseToJsonElement(response.body?.string().orEmpty())
-                    .jsonArray
-                    .mapNotNull { (it as? JsonObject)?.let(::parseGithubRelease) }
+    suspend fun history(
+        limit: Int = 10,
+        includePrereleases: Boolean = false,
+    ): List<Release> = withContext(Dispatchers.IO) {
+        val fromApi = fromGitHubReleases(limit = limit, includePrereleases = includePrereleases)
+        fromApi.ifEmpty {
+            fromAtomFeed(limit).let { feed ->
+                if (includePrereleases) feed else feed.filterNot {
+                    it.version.equals("nightly", ignoreCase = true)
+                }
             }
-        }.getOrElse { emptyList() }
-        fromApi.ifEmpty { fromAtomFeed(limit) }
+        }
     }
+
+    private fun fromGitHubReleases(
+        limit: Int,
+        includePrereleases: Boolean,
+    ): List<Release> = runCatching {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/${DeveloperInfo.HANDLE}/Meoify/releases?per_page=$limit")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Meoify-Android")
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@runCatching emptyList()
+            json.parseToJsonElement(response.body?.string().orEmpty())
+                .jsonArray
+                .mapNotNull { (it as? JsonObject)?.let(::parseGithubRelease) }
+                .filter { includePrereleases || !it.isPrerelease }
+        }
+    }.getOrElse { emptyList() }
 
     private fun fromAtomFeed(limit: Int): List<Release> = runCatching {
         val request = Request.Builder()
@@ -157,17 +181,20 @@ object UpdateChecker {
         .replace("&amp;", "&")
 
     private fun parseGithubRelease(root: JsonObject): Release? {
+        if (root["draft"]?.jsonPrimitive?.booleanOrNull == true) return null
         val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
         if (tag.isBlank()) return null
         val assets = (root["assets"] as? JsonArray)?.mapNotNull { asset ->
             asset.jsonObject["browser_download_url"]?.jsonPrimitive?.contentOrNull
         }
+        val prerelease = root["prerelease"]?.jsonPrimitive?.booleanOrNull == true
         return Release(
             version = tag.removePrefix("v").removePrefix("V"),
             url = root["html_url"]?.jsonPrimitive?.contentOrNull ?: DeveloperInfo.REPO_URL,
             apkUrl = assets?.firstOrNull { it.endsWith(".apk", ignoreCase = true) },
             notes = parseNotes(root["body"]?.jsonPrimitive?.contentOrNull),
             published = root["published_at"]?.jsonPrimitive?.contentOrNull,
+            isPrerelease = prerelease,
         )
     }
 

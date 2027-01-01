@@ -1512,7 +1512,51 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ConnectedSettingItem(0, 3) {
+                            ConnectedSettingItem(0, 4) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Update channel",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = if (settings.includePrereleases) {
+                                            "Includes nightly and pre-release builds"
+                                        } else {
+                                            "Stable releases only"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        PillChip(
+                                            label = "Latest",
+                                            selected = !settings.includePrereleases,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            onClick = { app.container.settings.setIncludePrereleases(false) },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+                                        )
+                                        PillChip(
+                                            label = "Pre-releases",
+                                            selected = settings.includePrereleases,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            onClick = { app.container.settings.setIncludePrereleases(true) },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            ConnectedSettingItem(1, 4) {
                                 ActionRow(
                                     icon = MeoifyIcons.Refresh,
                                     title = "Check for updates",
@@ -1525,28 +1569,35 @@ fun SettingsScreen(
                                         if (checkingUpdate) return@ActionRow
                                         checkingUpdate = true
                                         scope.launch {
-                                            val latest = UpdateChecker.latest()
+                                            val latest = UpdateChecker.latest(
+                                                includePrereleases = settings.includePrereleases,
+                                            )
                                             checkingUpdate = false
                                             when {
                                                 latest == null -> actions.showSnackbar(
                                                     "Couldn't check for updates — try again later",
                                                 )
-                                                UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
+                                                (settings.includePrereleases && latest.isPrerelease) ||
+                                                    UpdateChecker.isNewer(latest.version, versionName) -> updateRelease = latest
                                                 else -> actions.showSnackbar("Meoify is up to date ($versionName)")
                                             }
                                         }
                                     },
                                 )
                             }
-                            ConnectedSettingItem(1, 3) {
+                            ConnectedSettingItem(2, 4) {
                                 ActionRow(
                                     icon = MeoifyIcons.History,
                                     title = "Recent updates",
-                                    subtitle = "Changelogs for the last 5 releases",
+                                    subtitle = if (settings.includePrereleases) {
+                                        "Last 5 releases including pre-releases"
+                                    } else {
+                                        "Changelogs for the last 5 releases"
+                                    },
                                     onClick = { showChangelog = true },
                                 )
                             }
-                            ConnectedSettingItem(2, 3) {
+                            ConnectedSettingItem(3, 4) {
                                 ActionRow(
                                     icon = MeoifyIcons.Code,
                                     title = "Source Code",
