@@ -94,7 +94,7 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Changelogs",
+                        text = "Recent updates",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )

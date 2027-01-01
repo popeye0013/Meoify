@@ -351,7 +351,7 @@ fun SettingsScreen(
         "Appearance", "theme", "dark", "light", "system", "theme preset",
         "colours", "colors", "wallpaper", "pure black", "OLED",
         "smooth corners", "frosted glass", "liquid glass", "glass", "glassmorphism", "blur", "high refresh rate",
-        "refresh", "haptic feedback", "haptics", "settings layout", "page", "list", "layout",
+        "refresh", "show collage", "collage", "haptic feedback", "haptics", "settings layout", "page", "list", "layout",
     )
     val playbackKeys = arrayOf(
         "Playback", "audio", "quality", "low", "normal", "high", "always high",
@@ -810,11 +810,11 @@ fun SettingsScreen(
                         }
                         ConnectedSettingItem(1, 3) {
                             ToggleRow(
-                                icon = MeoifyIcons.History,
-                                title = "Recently played list style",
-                                subtitle = "Show Recently played as a compact list instead of collage",
-                                checked = settings.recentListStyle,
-                                onCheckedChange = { app.container.settings.setRecentListStyle(it) },
+                                icon = MeoifyIcons.GridView,
+                                title = "Show Collage",
+                                subtitle = "Display the shape collage in Recently played on Home",
+                                checked = settings.showCollage,
+                                onCheckedChange = { app.container.settings.setShowCollage(it) },
                             )
                         }
                         ConnectedSettingItem(2, 3) {
@@ -1350,13 +1350,13 @@ fun SettingsScreen(
                         showHeader = activePage == null,
                         onToggle = { backupExpanded = !backupExpanded },
                     ) {
+                        SettingsSectionLabel("Manual")
                         Text(
                             text = "For Local profile only. YouTube Music data syncs with your account.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                         )
-                        SettingsSectionLabel("Manual")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1611,11 +1611,11 @@ fun SettingsScreen(
                             ConnectedSettingItem(2, 4) {
                                 ActionRow(
                                     icon = MeoifyIcons.History,
-                                    title = "Changelogs",
+                                    title = "Recent updates",
                                     subtitle = if (settings.includePrereleases) {
                                         "Last 5 releases including pre-releases"
                                     } else {
-                                        "Release notes for the last 5 releases"
+                                        "Changelogs for the last 5 releases"
                                     },
                                     onClick = { showChangelog = true },
                                 )
@@ -1940,7 +1940,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "Choose which releases appear in updates and Changelogs",
+                    text = "Choose which releases appear in updates and Recent updates",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

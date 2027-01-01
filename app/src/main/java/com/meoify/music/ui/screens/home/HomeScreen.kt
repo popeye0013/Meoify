@@ -287,106 +287,52 @@ fun HomeScreen(
                             .take(10)
                     }
 
-                    if (quickTracks.isNotEmpty()) {
+                    if (settings.showCollage && quickTracks.isNotEmpty()) {
                         item {
                             SectionHeader(
                                 title = "Recently played",
-                                subtitle = if (settings.recentListStyle) {
-                                    "Jump back into your recent tracks"
-                                } else {
-                                    "A collage from your recent picks"
+                                subtitle = "A collage from your recent picks",
+                                pillStyle = false,
+                            )
+                        }
+                        item {
+                            HomeCollage(
+                                tracks = quickTracks,
+                                onPlay = { track ->
+                                    actions.playTracks(
+                                        quickTracks,
+                                        quickTracks.indexOf(track).coerceAtLeast(0),
+                                        "Recently played",
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    if (quickTracks.isNotEmpty() && !settings.showCollage) {
+                        item {
+                            SectionHeader(
+                                title = "Recently played",
+                                subtitle = "Pick up where you left off",
+                                actionLabel = "Play all",
+                                onAction = {
+                                    actions.playTracks(quickTracks, 0, "Recently played")
                                 },
                                 pillStyle = false,
                             )
                         }
-                        if (settings.recentListStyle) {
-                            item {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    quickTracks.forEachIndexed { idx, track ->
-                                        val isCurrent = track.id == currentTrackId
-                                        Surface(
-                                            onClick = {
-                                                actions.playTracks(quickTracks, idx, "Recently played")
-                                            },
-                                            shape = connectedVerticalItemShape(
-                                                idx,
-                                                quickTracks.size,
-                                                outer = 20.dp,
-                                                inner = 6.dp,
-                                            ),
-                                            color = if (isCurrent) {
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerLow
-                                            },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                ArtworkImage(
-                                                    url = rememberTrackCover(track),
-                                                    contentDescription = track.title,
-                                                    modifier = Modifier
-                                                        .size(46.dp)
-                                                        .clip(RoundedCornerShape(12.dp)),
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = track.title,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isCurrent) {
-                                                            MaterialTheme.colorScheme.primary
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                    Text(
-                                                        text = track.artist,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                                if (isCurrent) {
-                                                    Icon(
-                                                        imageVector = MeoifyIcons.GraphicEq,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            item {
-                                HomeCollage(
-                                    tracks = quickTracks,
-                                    onPlay = { track ->
-                                        actions.playTracks(
-                                            quickTracks,
-                                            quickTracks.indexOf(track).coerceAtLeast(0),
-                                            "Recently played",
-                                        )
-                                    },
-                                )
-                            }
+                        item {
+                            QuickAccessGrid(
+                                tracks = quickTracks,
+                                currentTrackId = currentTrackId,
+                                onPlay = { track ->
+                                    actions.playTracks(
+                                        quickTracks,
+                                        quickTracks.indexOf(track).coerceAtLeast(0),
+                                        "Recently played",
+                                    )
+                                },
+                            )
                         }
                     }
 

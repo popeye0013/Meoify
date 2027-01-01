@@ -678,24 +678,24 @@ private fun ConnectedSessionView(
             }
         }
 
-        // Quick Reaction Emoji Strip
+        // Quick Reaction Emoji Strip (connected button cards)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            QuickReactions.forEach { emoji ->
+            QuickReactions.forEachIndexed { idx, emoji ->
                 Surface(
                     onClick = { onSendReaction(emoji) },
-                    shape = CircleShape,
+                    shape = connectedHorizontalItemShape(idx, QuickReactions.size, outer = 18.dp, inner = 6.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
                         text = emoji,
                         fontSize = 18.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -985,41 +985,37 @@ private fun JoinOrHostSessionView(
             }
         }
 
-        // Mode switcher pills (expressive capsule segmented bar)
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // Mode switcher (connected button cards)
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf("Host a Room", "Join a Room").forEachIndexed { idx, label ->
-                    val active = selectedTab == idx
-                    Surface(
-                        onClick = { selectedTab = idx },
-                        shape = CircleShape,
-                        color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        modifier = Modifier.weight(1f),
+            listOf("Host a Room", "Join a Room").forEachIndexed { idx, label ->
+                val active = selectedTab == idx
+                Surface(
+                    onClick = { selectedTab = idx },
+                    shape = connectedHorizontalItemShape(idx, 2, outer = 20.dp, inner = 6.dp),
+                    color = if (active) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 11.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                 }
             }
@@ -1132,7 +1128,7 @@ private fun JoinOrHostSessionView(
                 Button(
                     onClick = onHost,
                     enabled = !isConnecting,
-                    shape = RoundedCornerShape(50),
+                    shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
@@ -1148,70 +1144,72 @@ private fun JoinOrHostSessionView(
                 }
             }
         } else {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(
+                    shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "JOIN WITH CODE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 0.8.sp,
-                        )
-                        Text(
-                            text = "Ask the host for their 6-digit MeoJam code",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "JOIN WITH CODE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 0.8.sp,
+                            )
+                            Text(
+                                text = "Ask the host for their 6-digit MeoJam code",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedTextField(
+                            value = joinCode,
+                            onValueChange = onJoinCodeChange,
+                            label = { Text("6-digit room code") },
+                            placeholder = { Text("123456") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            trailingIcon = {
+                                IconButton(onClick = onPasteCode) {
+                                    Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste code")
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Go,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onGo = {
+                                    if (joinCode.length >= 4 && !isConnecting) onJoin()
+                                },
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    OutlinedTextField(
-                        value = joinCode,
-                        onValueChange = onJoinCodeChange,
-                        label = { Text("6-digit room code") },
-                        placeholder = { Text("123456") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        trailingIcon = {
-                            IconButton(onClick = onPasteCode) {
-                                Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste code")
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Go,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onGo = {
-                                if (joinCode.length >= 4 && !isConnecting) onJoin()
-                            },
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
-            }
 
-            Button(
-                onClick = onJoin,
-                enabled = joinCode.length >= 4 && !isConnecting,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-            ) {
-                if (isConnecting) {
-                    com.meoify.music.ui.components.ExpressiveLoadingIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(Modifier.width(10.dp))
+                Button(
+                    onClick = onJoin,
+                    enabled = joinCode.length >= 4 && !isConnecting,
+                    shape = connectedVerticalItemShape(1, 2, outer = 20.dp, inner = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    if (isConnecting) {
+                        com.meoify.music.ui.components.ExpressiveLoadingIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    Text("Join Session", fontWeight = FontWeight.Bold)
                 }
-                Text("Join Session", fontWeight = FontWeight.Bold)
             }
         }
     }

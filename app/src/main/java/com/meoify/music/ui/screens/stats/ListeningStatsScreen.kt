@@ -1068,43 +1068,55 @@ fun ListeningStatsScreen() {
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = tokenInput.trim()
-                        gistBusy = true
-                        showGistDialog = false
-                        scope.launch {
-                            val res = app.container.statsGistBackup.verifyAndSaveToken(trimmed)
-                            gistBusy = false
-                            res.fold(
-                                onSuccess = { username ->
-                                    actions.showSnackbar("Connected to GitHub as @$username")
-                                },
-                                onFailure = {
-                                    app.container.settings.setGistBackupConfig(trimmed)
-                                    actions.showSnackbar("Token saved (couldn't fetch username)")
-                                },
-                            )
-                        }
-                    },
-                    enabled = tokenInput.isNotBlank(),
-                ) { Text("Save") }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (!appSettings.gistBackupToken.isNullOrBlank()) {
-                        TextButton(
+                        Button(
                             onClick = {
                                 app.container.settings.clearGistBackup()
                                 showGistDialog = false
                                 actions.showSnackbar("GitHub Gist disconnected")
                             },
-                        ) { Text("Disconnect") }
+                            shape = RoundedCornerShape(50),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                        ) { Text("Disconnect", maxLines = 1) }
                     }
+                    Spacer(Modifier.weight(1f))
                     FilledTonalButton(
                         onClick = { showGistDialog = false },
                         shape = RoundedCornerShape(50),
-                    ) { Text("Cancel") }
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                    ) { Text("Cancel", maxLines = 1) }
+                    Button(
+                        onClick = {
+                            val trimmed = tokenInput.trim()
+                            gistBusy = true
+                            showGistDialog = false
+                            scope.launch {
+                                val res = app.container.statsGistBackup.verifyAndSaveToken(trimmed)
+                                gistBusy = false
+                                res.fold(
+                                    onSuccess = { username ->
+                                        actions.showSnackbar("Connected to GitHub as @$username")
+                                    },
+                                    onFailure = {
+                                        app.container.settings.setGistBackupConfig(trimmed)
+                                        actions.showSnackbar("Token saved (couldn't fetch username)")
+                                    },
+                                )
+                            }
+                        },
+                        enabled = tokenInput.isNotBlank(),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                    ) { Text("Save", maxLines = 1) }
                 }
             },
         )

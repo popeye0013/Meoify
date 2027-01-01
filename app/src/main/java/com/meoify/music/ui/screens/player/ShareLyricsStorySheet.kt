@@ -268,102 +268,72 @@ fun ShareLyricsStorySheet(
                     fun pxDp(px: Float) = with(density) { (px * s).toDp() }
                     fun pxSp(px: Float) = with(density) { (px * s / density.fontScale).toSp() }
 
-                    // Soft ambient radial sheen for depth
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        animText.copy(alpha = 0.10f),
-                                        Color.Transparent,
-                                    ),
-                                    radius = 520f,
-                                ),
-                            ),
-                    )
-
-                    // Track Header inside a subtle frosted pill container (lowered below IG Story username bar)
-                    Surface(
-                        shape = RoundedCornerShape(pxDp(42f)),
-                        color = animText.copy(alpha = 0.12f),
+                    // Clean Track Header (no pill wrapper, balanced spacing)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = pxDp(StorySpec.PAD_H - 18f))
-                            .padding(top = pxDp(StorySpec.HEADER_TOP - 18f)),
+                            .padding(horizontal = pxDp(StorySpec.PAD_H))
+                            .padding(top = pxDp(StorySpec.HEADER_TOP)),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(pxDp(18f)),
+                        val artMod = Modifier
+                            .size(pxDp(StorySpec.ART_SIZE))
+                            .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
+                        if (coverBitmap != null) {
+                            Image(
+                                bitmap = coverBitmap!!.asImageBitmap(),
+                                contentDescription = trackTitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = artMod,
+                            )
+                        } else {
+                            ArtworkImage(
+                                url = highResUrl,
+                                contentDescription = trackTitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = artMod,
+                            )
+                        }
+                        Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
                         ) {
-                            val artMod = Modifier
-                                .size(pxDp(StorySpec.ART_SIZE))
-                                .clip(RoundedCornerShape(pxDp(StorySpec.ART_RADIUS)))
-                            if (coverBitmap != null) {
-                                Image(
-                                    bitmap = coverBitmap!!.asImageBitmap(),
-                                    contentDescription = trackTitle,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = artMod,
-                                )
-                            } else {
-                                ArtworkImage(
-                                    url = highResUrl,
-                                    contentDescription = trackTitle,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = artMod,
-                                )
-                            }
-                            Spacer(Modifier.width(pxDp(StorySpec.ART_GAP)))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.TITLE_ARTIST_GAP)),
-                            ) {
-                                Text(
-                                    text = trackTitle,
-                                    fontSize = pxSp(StorySpec.TITLE_SIZE),
-                                    lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
-                                    fontWeight = FontWeight.Bold,
-                                    color = animText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = trackArtist,
-                                    fontSize = pxSp(StorySpec.ARTIST_SIZE),
-                                    lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
-                                    color = animText.copy(alpha = 0.78f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = trackTitle,
+                                fontSize = pxSp(StorySpec.TITLE_SIZE),
+                                lineHeight = pxSp(StorySpec.TITLE_SIZE * 1.15f),
+                                fontWeight = FontWeight.Bold,
+                                color = animText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = trackArtist,
+                                fontSize = pxSp(StorySpec.ARTIST_SIZE),
+                                lineHeight = pxSp(StorySpec.ARTIST_SIZE * 1.15f),
+                                color = animText.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
 
-                    // Selected Lyric Lines (centered in safe middle zone) with editorial quote accent
+                    // Clean Lyrics Block (centered in safe middle zone, no extra ornament)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(
                                 start = pxDp(StorySpec.PAD_H),
                                 end = pxDp(StorySpec.PAD_H),
-                                top = pxDp(StorySpec.HEADER_TOP + StorySpec.ART_SIZE + 54f),
-                                bottom = pxDp(StorySpec.PILL_BOTTOM + StorySpec.PILL_HEIGHT + 48f),
+                                top = pxDp(StorySpec.HEADER_TOP + StorySpec.ART_SIZE + 56f),
+                                bottom = pxDp(StorySpec.PILL_BOTTOM + StorySpec.PILL_HEIGHT + 56f),
                             ),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(pxDp(StorySpec.LYRIC_GAP)),
                         ) {
-                            Text(
-                                text = "“",
-                                fontSize = pxSp(120f),
-                                lineHeight = pxSp(72f),
-                                fontWeight = FontWeight.ExtraBold,
-                                color = animText.copy(alpha = 0.28f),
-                            )
                             selectedLines.take(4).forEach { line ->
                                 Text(
                                     text = line,
@@ -642,36 +612,10 @@ private suspend fun renderLyricsStoryBitmap(
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Soft ambient radial sheen matching preview
-        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.RadialGradient(
-                width * 0.5f, height * 0.48f, width * 0.72f,
-                theme.textColor.copy(alpha = 0.10f).toArgb(),
-                android.graphics.Color.TRANSPARENT,
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), sheenPaint)
-
-        // Header: Subtle frosted pill container holding Album Art + Track Title + Artist
+        // Clean Header: Album Art + Track Title + Artist (no wrapper box)
         val pad = StorySpec.PAD_H
         val headerTop = StorySpec.HEADER_TOP
         val artSize = StorySpec.ART_SIZE.toInt()
-        val headerCardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.textColor.copy(alpha = 0.12f).toArgb()
-        }
-        val cardInset = 18f
-        canvas.drawRoundRect(
-            RectF(
-                pad - cardInset,
-                headerTop - cardInset,
-                width - pad + cardInset,
-                headerTop + artSize + cardInset,
-            ),
-            42f,
-            42f,
-            headerCardPaint,
-        )
         if (coverBitmap != null) {
             val sideMin = min(coverBitmap.width, coverBitmap.height).coerceAtLeast(1)
             val cropped = Bitmap.createBitmap(artSize, artSize, Bitmap.Config.ARGB_8888)
@@ -734,13 +678,7 @@ private suspend fun renderLyricsStoryBitmap(
         artistLayout.draw(canvas)
         canvas.restore()
 
-        // Selected Lyric Lines (exact same font size, line height, and gap as preview) + quote mark
-        val quotePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = theme.textColor.copy(alpha = 0.28f).toArgb()
-            textSize = 120f
-            typeface = boldFont
-        }
-        val quoteH = 72f + StorySpec.LYRIC_GAP
+        // Clean Lyric Lines (1:1 match to preview)
         val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = theme.textColor.toArgb()
             textSize = StorySpec.LYRIC_SIZE
@@ -754,13 +692,11 @@ private suspend fun renderLyricsStoryBitmap(
                 .setLineSpacing(StorySpec.LYRIC_LINE_HEIGHT - StorySpec.LYRIC_SIZE * 1.15f, 1.0f)
                 .build()
         }
-        val totalLyricsH = quoteH.toInt() + lineLayouts.sumOf { it.height } +
+        val totalLyricsH = lineLayouts.sumOf { it.height } +
             ((lineLayouts.size - 1).coerceAtLeast(0) * StorySpec.LYRIC_GAP).toInt()
-        val safeTop = headerTop + artSize + 54f
-        val safeBottom = height - StorySpec.PILL_BOTTOM - StorySpec.PILL_HEIGHT - 48f
+        val safeTop = headerTop + artSize + 56f
+        val safeBottom = height - StorySpec.PILL_BOTTOM - StorySpec.PILL_HEIGHT - 56f
         var currentY = safeTop + ((safeBottom - safeTop - totalLyricsH) / 2f).coerceAtLeast(0f)
-        canvas.drawText("“", pad, currentY + 86f, quotePaint)
-        currentY += quoteH
         lineLayouts.forEach { layout ->
             canvas.save()
             canvas.translate(pad, currentY)
