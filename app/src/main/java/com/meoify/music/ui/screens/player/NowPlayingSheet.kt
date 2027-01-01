@@ -326,53 +326,192 @@ internal fun NowPlayingSheet(
     }
 
     if (showDetails) {
-        AlertDialog(
+        val detailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showDetails = false },
-            title = { Text("Song details") },
-            text = {
-                Column {
-                    DetailRow(label = "Title", value = track.title)
-                    DetailRow(
-                        label = "Artist",
-                        value = track.artist.ifBlank { "Unknown artist" },
-                        onClick = track.artistId?.let { id ->
-                            { showDetails = false; closeThen { actions.openArtist(id) } }
-                        },
-                    )
-                    track.album?.takeIf { it.isNotBlank() }?.let { album ->
-                        DetailRow(
-                            label = "Album",
-                            value = album,
-                            onClick = track.albumId?.let { id ->
-                                { showDetails = false; closeThen { actions.openAlbum(id) } }
-                            },
+            sheetState = detailsSheetState,
+            containerColor = scheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Song details",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+
+                // Track header card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = scheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ArtworkImage(
+                            url = cover,
+                            contentDescription = track.title,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(RoundedCornerShape(14.dp)),
                         )
-                    }
-                    DetailRow(
-                        label = "Duration",
-                        value = if (track.durationMs > 0) formatDuration(track.durationMs, showHours = true) else "—",
-                    )
-                    track.plays?.takeIf { it.isNotBlank() }?.let { plays ->
-                        DetailRow(label = "Plays", value = plays)
-                    }
-                    DetailRow(label = "Explicit", value = if (track.explicit) "Yes" else "No")
-                    DetailRow(label = "Video ID", value = track.id)
-                    DetailRow(label = "Source", value = source.ifBlank { "—" })
-                    if (streamDetails != null) {
-                        DetailRow(label = "Stream", value = streamDetails.summary)
-                        if (streamDetails.note != null) {
-                            DetailRow(label = "Note", value = streamDetails.note!!)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = track.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = track.artist.ifBlank { "Unknown artist" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
+
+                // Connected metadata cards
+                val trackRows = buildList<Triple<String, String, (() -> Unit)?>> {
+                    add(Triple("Title", track.title, null))
+                    add(
+                        Triple(
+                            "Artist",
+                            track.artist.ifBlank { "Unknown artist" },
+                            track.artistId?.let { id ->
+                                { showDetails = false; closeThen { actions.openArtist(id) } }
+                            },
+                        ),
+                    )
+                    track.album?.takeIf { it.isNotBlank() }?.let { album ->
+                        add(
+                            Triple(
+                                "Album",
+                                album,
+                                track.albumId?.let { id ->
+                                    { showDetails = false; closeThen { actions.openAlbum(id) } }
+                                },
+                            ),
+                        )
+                    }
+                    add(
+                        Triple(
+                            "Duration",
+                            if (track.durationMs > 0) formatDuration(track.durationMs, showHours = true) else "—",
+                            null,
+                        ),
+                    )
+                    track.plays?.takeIf { it.isNotBlank() }?.let { plays ->
+                        add(Triple("Plays", plays, null))
+                    }
+                    add(Triple("Explicit", if (track.explicit) "Yes" else "No", null))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    trackRows.forEachIndexed { idx, (label, value, onClick) ->
+                        Surface(
+                            onClick = { onClick?.invoke() },
+                            enabled = onClick != null,
+                            shape = connectedVerticalItemShape(idx, trackRows.size, outer = 20.dp, inner = 6.dp),
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.width(84.dp),
+                                )
+                                Text(
+                                    text = value,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (onClick != null) scheme.primary else scheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (onClick != null) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = scheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Connected technical/source cards
+                val techRows = buildList<Pair<String, String>> {
+                    add("Video ID" to track.id)
+                    add("Source" to source.ifBlank { "—" })
+                    if (streamDetails != null) {
+                        add("Stream" to streamDetails.summary)
+                        if (streamDetails.note != null) {
+                            add("Note" to streamDetails.note!!)
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    techRows.forEachIndexed { idx, (label, value) ->
+                        Surface(
+                            shape = connectedVerticalItemShape(idx, techRows.size, outer = 20.dp, inner = 6.dp),
+                            color = scheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.width(84.dp),
+                                )
+                                Text(
+                                    text = value,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 FilledTonalButton(
                     onClick = { showDetails = false },
-                    shape = RoundedCornerShape(50),
-                ) { Text("Close") }
-            },
-        )
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) { Text("Close", fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }
 

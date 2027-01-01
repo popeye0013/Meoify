@@ -349,7 +349,6 @@ fun PlayerScreen(
                         SleepTimerOption.EndOfQueue -> "Playback will pause at the end of the current queue"
                     },
                 )
-                showSleepTimer = false
             },
             onDismiss = { showSleepTimer = false },
         )
@@ -1983,7 +1982,10 @@ private fun LyricsView(
         }
 
         if (showShareLyricsSheet && selectedIndices.isNotEmpty()) {
-            val chosen = selectedIndices.sorted().mapNotNull { selectableLines.getOrNull(it) }
+            val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
+            val chosen = selectedIndices.sorted().mapNotNull { selectableLines.getOrNull(it) }.map { line ->
+                if (romanize && line.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(line) else line
+            }
             ShareLyricsStorySheet(
                 trackTitle = trackTitle,
                 trackArtist = trackArtist,
