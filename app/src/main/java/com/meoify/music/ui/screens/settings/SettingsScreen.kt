@@ -149,6 +149,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.meoify.music.BuildConfig
 import com.meoify.music.MeoifyApplication
 import com.meoify.music.R
 import com.meoify.music.data.UpdateChecker
