@@ -103,7 +103,7 @@ fun ListeningStatsScreen() {
         runCatching { StatsRange.valueOf(appSettings.statsRange) }.getOrDefault(StatsRange.ALL)
     }
     val selectedSort = remember(appSettings.statsSort) {
-        runCatching { StatsSort.valueOf(appSettings.statsSort) }.getOrDefault(StatsSort.TIME)
+        runCatching { StatsSort.valueOf(appSettings.statsSort) }.getOrDefault(StatsSort.PLAYS)
     }
     val selectedHeroMetric = remember(appSettings.statsHeroMetric) {
         runCatching { StatsHeroMetric.valueOf(appSettings.statsHeroMetric) }.getOrDefault(StatsHeroMetric.TIME)
@@ -651,26 +651,6 @@ fun ListeningStatsScreen() {
                 )
 
                 Text(
-                    text = "Time period",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val ranges = StatsRange.entries
-                    itemsIndexed(ranges) { _, range ->
-                        com.meoify.music.ui.components.PillChip(
-                            label = range.label,
-                            selected = selectedRange == range,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            onClick = { app.container.settings.setStatsRange(range.name) },
-                        )
-                    }
-                }
-
-                Text(
                     text = "Overview card metric",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -711,6 +691,11 @@ fun ListeningStatsScreen() {
                     }
                 }
 
+                Text(
+                    text = "Visible sections",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 val toggleCount = if (!signedIn) 4 else 3
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     StatsOptionToggle(

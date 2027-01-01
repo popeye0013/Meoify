@@ -5,7 +5,6 @@ import com.meoify.music.data.model.Track
 
 /** Time windows offered at the top of the stats screen. */
 enum class StatsRange(val label: String) {
-    DAY("1 day"),
     WEEK("7 days"),
     MONTH("30 days"),
     YEAR("12 months"),

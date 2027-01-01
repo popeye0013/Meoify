@@ -373,7 +373,6 @@ object ListeningStatsEngine {
             set(Calendar.MILLISECOND, 0)
         }
         when (range) {
-            StatsRange.DAY -> Unit
             StatsRange.WEEK -> cal.add(Calendar.DAY_OF_YEAR, -6)
             StatsRange.MONTH -> cal.add(Calendar.DAY_OF_YEAR, -29)
             StatsRange.YEAR -> cal.add(Calendar.MONTH, -11)

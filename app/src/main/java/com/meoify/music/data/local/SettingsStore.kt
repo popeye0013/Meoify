@@ -171,7 +171,7 @@ class SettingsStore(private val context: Context) {
                 transparentNavBar = prefs[Keys.transparentNavBar] ?: true,
                 navBarTransparency = (prefs[Keys.navBarTransparency] ?: 90).coerceIn(0, 100),
                 highRefreshRate = prefs[Keys.highRefreshRate] ?: true,
-                showCollage = prefs[Keys.showCollage] ?: true,
+                showCollage = prefs[Keys.showCollage] ?: false,
                 hapticsEnabled = prefs[Keys.hapticsEnabled] ?: true,
                 quality = when (prefs[Keys.quality]) {
                     // Legacy names from older pickers, mapped to the nearest tier.
@@ -204,7 +204,7 @@ class SettingsStore(private val context: Context) {
                 videoQuality = runCatching { VideoQuality.valueOf(prefs[Keys.videoQuality] ?: "") }
                     .getOrDefault(VideoQuality.AUTO),
                 statsRange = prefs[Keys.statsRange] ?: "ALL",
-                statsSort = prefs[Keys.statsSort] ?: "TIME",
+                statsSort = prefs[Keys.statsSort] ?: "PLAYS",
                 statsHeroMetric = prefs[Keys.statsHeroMetric] ?: "TIME",
                 gistBackupToken = prefs[Keys.gistBackupToken],
                 gistBackupId = prefs[Keys.gistBackupId],

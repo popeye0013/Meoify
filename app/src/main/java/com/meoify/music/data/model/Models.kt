@@ -344,7 +344,7 @@ data class AppSettings(
     /** Requests the display's highest supported refresh rate while the app is open. */
     val highRefreshRate: Boolean = true,
     /** Shows the shape collage on Home. */
-    val showCollage: Boolean = true,
+    val showCollage: Boolean = false,
     /** Allows Compose haptics to reach the platform feedback service. */
     val hapticsEnabled: Boolean = true,
     val quality: AudioQuality = AudioQuality.NORMAL,
@@ -366,7 +366,7 @@ data class AppSettings(
     /** Persisted Listening Stats range (StatsRange.name). */
     val statsRange: String = "ALL",
     /** Persisted Listening Stats sort (StatsSort.name). */
-    val statsSort: String = "TIME",
+    val statsSort: String = "PLAYS",
     /** Persisted Listening Stats overview hero metric (StatsHeroMetric.name). */
     val statsHeroMetric: String = "TIME",
     /** Shows synced lyrics beside the artwork on Now Playing. */
