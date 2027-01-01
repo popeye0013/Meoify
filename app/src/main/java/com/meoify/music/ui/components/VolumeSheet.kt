@@ -165,9 +165,14 @@ fun VolumeSheet(
         runCatching {
             discovered.clear()
             statusMessage = null
-            adapter.cancelDiscovery()
-            adapter.startDiscovery()
-            scanning = true
+            if (adapter.isDiscovering) adapter.cancelDiscovery()
+            val started = adapter.startDiscovery()
+            if (started) {
+                scanning = true
+            } else {
+                scanning = false
+                statusMessage = "Couldn't start Bluetooth scan — make sure Bluetooth & Location are enabled"
+            }
         }.onFailure {
             scanning = false
             statusMessage = "Couldn't start Bluetooth scan"
@@ -209,8 +214,11 @@ fun VolumeSheet(
                             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                         }
                         if (device != null && discovered.none { it.address == device.address }) {
-                            val hasName = runCatching { !device.name.isNullOrBlank() }.getOrDefault(false)
-                            if (hasName) discovered.add(device)
+                            val extraName = intent.getStringExtra(BluetoothDevice.EXTRA_NAME)
+                            val devName = runCatching { device.name }.getOrNull()
+                            if (!extraName.isNullOrBlank() || !devName.isNullOrBlank()) {
+                                discovered.add(device)
+                            }
                         }
                     }
                     BluetoothAdapter.ACTION_DISCOVERY_STARTED -> scanning = true
@@ -246,11 +254,12 @@ fun VolumeSheet(
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            context.registerReceiver(receiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         onDispose {
             runCatching { bluetoothAdapter?.cancelDiscovery() }
             runCatching { context.unregisterReceiver(receiver) }
@@ -300,12 +309,12 @@ fun VolumeSheet(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Output & Cast",
+                        text = "Audio Output",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "Volume, Bluetooth devices & wireless casting",
+                        text = "Volume, Bluetooth & casting",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

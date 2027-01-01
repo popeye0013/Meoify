@@ -1537,8 +1537,13 @@ private fun LyricsPreview(
         if (lyrics == null || !lyrics.synced || lyrics.lines.isEmpty()) -1
         else lyrics.lines.indexOfLast { it.timeMs <= positionMs }
     }
-    val current = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty()
-    val next = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty()
+    val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
+    val current = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty().let { raw ->
+        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    }
+    val next = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty().let { raw ->
+        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    }
 
     Box(
         modifier = modifier.height(64.dp),
