@@ -25,15 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Battery0Bar
-import androidx.compose.material.icons.rounded.Battery1Bar
-import androidx.compose.material.icons.rounded.Battery2Bar
-import androidx.compose.material.icons.rounded.Battery3Bar
-import androidx.compose.material.icons.rounded.Battery4Bar
-import androidx.compose.material.icons.rounded.Battery5Bar
-import androidx.compose.material.icons.rounded.Battery6Bar
-import androidx.compose.material.icons.rounded.BatteryFull
-import androidx.compose.material.icons.rounded.BatteryUnknown
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Headset

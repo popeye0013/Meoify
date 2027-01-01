@@ -1,12 +1,12 @@
 # Changelog
 
 ## 3.8.2
-- ✨ **Smooth navigation & animations**: Added smooth horizontal slide transitions for Home pills, Playlists, Search, Settings, and sub-settings, plus smoother Mini Player ↔ Now Playing, Lyrics open/close transitions, and an animated **Time listened** card in Stats.
-- 🎨 **Rounded icons & Chips**: Updated app, Settings, Preferences, and Audio Output icons to rounded designs; redesigned filter pills across Home, Stats, Library, and Search into clean outline-free Chips; and redesigned the Library **Sort** pill.
-- 🧊 **Frosted Glass & Monochrome theme**: Renamed **Liquid glass** to **Frosted Glass (Beta)** with glassmorphism styling, a highlighted **Enable all** toggle, and 3 new toggles (**Now Playing Controls**, **Headers & Toolbars**, and **Playlist & Detail Hero**); and added a **Monochrome theme** toggle in **Appearance**.
-- 🎵 **Now Playing controls**: Added a Material 3 Expressive playback bar with a large dynamic-color **Play/Pause** pill flanked by round **Previous** and **Next** buttons.
-- 🎙️ **Podcasts support**: Added **Podcasts** across Home, Search, and Library; fixed empty podcast lists, missing episode artwork, and saving podcasts directly to the **Podcasts** pill; and updated podcast pages to show the **PODCAST** badge and **Add to podcast** option.
-- 📂 **Search, Library & Offline**: Genre and mood pills in Search now open full pages of matching playlists; added a **Local folders & scan** sheet with **Scan now**, **Show all**, and per-folder toggles in **Device files**; and fixed downloaded **Playlists** appearing in offline mode.
+- ✨ **Smooth transitions**: Slide transitions across Home, Playlists, Search, and Settings, plus smoother player/lyrics animations and an animated **Time listened** card.
+- 🎨 **Icons & Chips**: Rounded icons throughout, outline-free filter **Chips**, and a redesigned Library **Sort** pill.
+- 🧊 **Frosted Glass & Monochrome**: Renamed Liquid glass to **Frosted Glass (Beta)** with an **Enable all** toggle, 3 new toggles, and a **Monochrome theme** option.
+- 🎵 **Now Playing**: Expressive playback bar with a dynamic **Play/Pause** pill and round **Previous/Next** buttons.
+- 🎙️ **Podcasts**: Added **Podcasts** in Home, Search, and Library; fixed empty lists, artwork, and saving podcasts.
+- 📂 **Search, Library & Offline**: Search mood pills open playlist pages; added **Local folders & scan**; and fixed downloaded playlists in offline mode.
 
 ## 3.8.1
 - **Library fix**: Fixed **Liked Songs** not appearing under the **All** pill when using a local profile.

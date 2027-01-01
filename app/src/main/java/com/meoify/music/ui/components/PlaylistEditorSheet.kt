@@ -289,16 +289,6 @@ fun PlaylistEditorSheet(
     }
 }
 
-@Composable
-private fun PrivacyChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
-}
-
-@Composable
-private fun CommentChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
-}
-
 private fun normalizePrivacy(value: String?): String = when (value?.uppercase()) {
     "PUBLIC" -> "PUBLIC"
     "UNLISTED" -> "UNLISTED"
