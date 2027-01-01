@@ -1106,28 +1106,31 @@ private fun HomeHeader(
                             )
 
                             // 2. Cast
-                            val castContext = LocalContext.current
+                            var showCastSheet by remember { mutableStateOf(false) }
                             val castActions = LocalAppActions.current
+                            val castPlayerState = LocalPlayerState.current
+                            val castApp = LocalContext.current.applicationContext as MeoifyApplication
                             PreferencesMenuRow(
                                 icon = Icons.Rounded.Cast,
                                 title = "Cast",
-                                subtitle = "Cast audio to TV or speakers",
+                                subtitle = "Switch output or pair a new device",
                                 iconBg = scheme.primaryContainer,
                                 iconTint = scheme.onPrimaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
                                 shape = connectedVerticalItemShape(1, 5, outer = 20.dp, inner = 6.dp),
-                                onClick = {
-                                    profileMenuOpen = false
-                                    val castIntent = android.content.Intent(
-                                        android.provider.Settings.ACTION_CAST_SETTINGS,
-                                    )
-                                    val opened = runCatching { castContext.startActivity(castIntent) }.isSuccess
-                                    if (!opened) {
-                                        castActions.showSnackbar("No cast settings available on this device")
-                                    }
-                                },
+                                onClick = { showCastSheet = true },
                             )
+                            if (showCastSheet) {
+                                com.meoify.music.ui.components.CastSheet(
+                                    selectedOutputDeviceId = castPlayerState.outputDeviceId,
+                                    onSelectOutputDevice = { device ->
+                                        castApp.container.player.selectAudioDevice(device)
+                                    },
+                                    onFeedback = castActions.showSnackbar,
+                                    onDismiss = { showCastSheet = false },
+                                )
+                            }
 
                             // 3. Spatial & EQ
                             PreferencesMenuRow(
