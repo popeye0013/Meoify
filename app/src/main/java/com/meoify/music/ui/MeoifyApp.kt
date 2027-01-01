@@ -255,7 +255,7 @@ fun MeoifyApp(
             togglePlayPause = { container.player.togglePlayPause() },
             reloadCurrent = { container.player.reloadCurrent() },
             pause = { container.player.pause() },
-            sleepTimer = { minutes -> container.player.setSleepTimer(minutes) },
+            sleepTimer = { option -> container.player.setSleepTimer(option) },
             skipNext = { container.player.skipNext() },
             skipPrevious = { container.player.skipPrevious() },
             toggleShuffle = { container.player.toggleShuffle() },

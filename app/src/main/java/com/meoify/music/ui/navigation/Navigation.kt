@@ -9,6 +9,7 @@ import com.meoify.music.data.model.MediaCard
 import com.meoify.music.data.model.PlaylistEdit
 import com.meoify.music.data.model.Track
 import com.meoify.music.playback.PlayerUiState
+import com.meoify.music.playback.SleepTimerOption
 import kotlinx.coroutines.flow.StateFlow
 
 sealed class Destination(val key: String) {
@@ -50,7 +51,7 @@ data class AppActions(
     /** Re-resolves the current song after a quality or server change. */
     val reloadCurrent: () -> Unit,
     val pause: () -> Unit,
-    val sleepTimer: (Int) -> Unit,
+    val sleepTimer: (SleepTimerOption) -> Unit,
     val skipNext: () -> Unit,
     val skipPrevious: () -> Unit,
     val toggleShuffle: () -> Unit,

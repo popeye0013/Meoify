@@ -87,9 +87,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -154,6 +152,7 @@ import com.meoify.music.data.model.Track
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.remote.TrackLyrics
 import com.meoify.music.playback.PlayerUiState
+import com.meoify.music.playback.SleepTimerOption
 import com.meoify.music.playback.isBluetoothAudio
 import com.meoify.music.ui.components.TrackCard
 import com.meoify.music.ui.components.VolumeSheet
@@ -283,7 +282,7 @@ fun PlayerScreen(
     }
 
     // Keep the remaining sleep time fresh while the timer runs.
-    val sleepEndsAtMs = state.sleepEndsAtMs
+    val sleepEndsAtMs = state.sleepTimer.endsAtMs
     var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(sleepEndsAtMs) {
         while (sleepEndsAtMs != null) {
@@ -291,9 +290,7 @@ fun PlayerScreen(
             delay(30_000)
         }
     }
-    val sleepLeftMinutes = sleepEndsAtMs?.let { end ->
-        (((end - nowMs).coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
-    }
+    val sleepLeftMinutes = state.sleepTimer.remainingMinutes(nowMs)
 
     DisposableEffect(activity, darkPlayer, showLyrics, blurLyricsScreen) {
         val view = activity?.window?.decorView ?: return@DisposableEffect onDispose { }
@@ -338,11 +335,19 @@ fun PlayerScreen(
 
     if (showSleepTimer) {
         SleepTimerDialog(
+            sleepTimer = state.sleepTimer,
             sleepLeftMinutes = sleepLeftMinutes,
-            onSelect = { minutes ->
-                actions.sleepTimer(minutes)
+            hasTrack = track != null,
+            hasQueue = state.queue.isNotEmpty(),
+            onSelect = { option ->
+                actions.sleepTimer(option)
                 actions.showSnackbar(
-                    if (minutes > 0) "Sleep timer set for $minutes minutes" else "Sleep timer off",
+                    when (option) {
+                        SleepTimerOption.Off -> "Sleep timer off"
+                        is SleepTimerOption.AfterMinutes -> "Sleep timer set for ${option.minutes} minutes"
+                        SleepTimerOption.EndOfTrack -> "Playback will pause at the end of the current track"
+                        SleepTimerOption.EndOfQueue -> "Playback will pause at the end of the current queue"
+                    },
                 )
                 showSleepTimer = false
             },
@@ -630,6 +635,7 @@ fun PlayerScreen(
             track = track,
             source = state.sourceTitle,
             streamDetails = state.streamDetails,
+            sleepTimer = state.sleepTimer,
             sleepLeftMinutes = sleepLeftMinutes,
             onDismiss = { menuOpen = false },
             onShare = ::shareTrack,
@@ -2214,80 +2220,4 @@ private fun QueueSheet(
             }
         }
     }
-}
-
-/**
- * Sleep timer chooser. Times pause playback from the player service, so the
- * countdown continues even if this screen is closed.
- */
-@Composable
-private fun SleepTimerDialog(
-    sleepLeftMinutes: Int?,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sleep timer") },
-        text = {
-            Column {
-                Text(
-                    text = sleepLeftMinutes?.let { "Playback pauses in about $it min." }
-                        ?: "Pause playback automatically after a while.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                listOf(5, 10, 15, 30, 45, 60).forEach { minutes ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelect(minutes) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            MeoifyIcons.Timer,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = "$minutes minutes",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                if (sleepLeftMinutes != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelect(0) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            MeoifyIcons.Close,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = "Turn off timer",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        },
-    )
 }

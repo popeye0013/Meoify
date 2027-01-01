@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.sp
 import com.meoify.music.data.remote.Artwork
 import com.meoify.music.data.model.StreamDetails
 import com.meoify.music.data.model.Track
+import com.meoify.music.playback.SleepTimerOption
+import com.meoify.music.playback.SleepTimerState
 import com.meoify.music.ui.components.ArtworkImage
 import com.meoify.music.ui.components.rememberTrackCover
 import com.meoify.music.ui.navigation.LocalAppActions
@@ -92,6 +94,7 @@ internal fun NowPlayingSheet(
     track: Track,
     source: String,
     streamDetails: StreamDetails?,
+    sleepTimer: SleepTimerState,
     sleepLeftMinutes: Int?,
     lyricsPreviewEnabled: Boolean,
     onDismiss: () -> Unit,
@@ -223,7 +226,7 @@ internal fun NowPlayingSheet(
                 QuickAction(
                     icon = MeoifyIcons.Timer,
                     label = "Sleep",
-                    active = sleepLeftMinutes != null,
+                    active = sleepTimer.isActive,
                     accent = accent,
                     iconBg = tertiaryBg,
                     shape = connectedHorizontalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
@@ -294,10 +297,15 @@ internal fun NowPlayingSheet(
                 SheetAction(
                     icon = MeoifyIcons.Timer,
                     label = "Sleep timer",
-                    supporting = sleepLeftMinutes?.let { "$it min left" }
-                        ?: "Stop playback automatically",
+                    supporting = when (sleepTimer.option) {
+                        SleepTimerOption.Off -> "Stop playback automatically"
+                        is SleepTimerOption.AfterMinutes -> sleepLeftMinutes?.let { "$it min left" }
+                            ?: "Stop playback automatically"
+                        SleepTimerOption.EndOfTrack -> "End of current track"
+                        SleepTimerOption.EndOfQueue -> "End of current queue"
+                    },
                     iconBg = tertiaryBg,
-                    tint = if (sleepLeftMinutes != null) accent else scheme.onTertiaryContainer,
+                    tint = if (sleepTimer.isActive) accent else scheme.onTertiaryContainer,
                     shape = connectedVerticalItemShape(5, 7, outer = 20.dp, inner = 6.dp),
                 ) {
                     closeThen(onSleepTimer)

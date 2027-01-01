@@ -18,6 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -205,7 +206,139 @@ class PlaybackService : MediaSessionService() {
             container.audioEngine.attachSession(player.audioSessionId)
         }
 
+        val sleepTimerPlayback = container.player.sleepTimerPlayback
+        // Remember which timer actually armed ExoPlayer. A delayed end callback
+        // must never complete a replacement timer selected in the meantime.
+        var pauseAtEndToken: Long? = null
+        var applyingRepeatPolicy = false
+        // STATE_ENDED can survive a playlist replacement until prepare arrives.
+        // Only recover/finish the installed window that actually reported ending.
+        var endedWindowUid: Any? = null
+
+        fun applyRepeatPolicy(mode: Int) {
+            if (player.repeatMode == mode) return
+            applyingRepeatPolicy = true
+            try {
+                player.repeatMode = mode
+            } finally {
+                applyingRepeatPolicy = false
+            }
+        }
+
+        fun itemToken(item: MediaItem?): String? =
+            item?.mediaMetadata?.extras?.getString(SLEEP_TIMER_ITEM_TOKEN)
+
+        fun updateEndOfTrackArming() {
+            val policy = sleepTimerPlayback.value
+            val canArm = policy.canArmEndOfTrack(itemToken(player.currentMediaItem))
+            pauseAtEndToken = policy.timer.token.takeIf { canArm }
+            // The UI may already show the next requested song while the service
+            // still holds the old one. Only the intended queue item may arm it.
+            player.setPauseAtEndOfMediaItems(canArm)
+        }
+
+        fun completeBoundaryTimer(token: Long) {
+            val policy = sleepTimerPlayback.value
+            val timer = policy.timer
+            if (!timer.isBoundary || timer.token != token) return
+            if (timer.option == SleepTimerOption.EndOfTrack &&
+                !policy.canArmEndOfTrack(itemToken(player.currentMediaItem))
+            ) return
+            // Stop the actual service player, including while buffering, before
+            // clearing the guard can restore repeat or permit another overlap.
+            player.pause()
+            crossfade?.cancel()
+            container.player.completeSleepTimer(token)
+        }
+
+        fun currentWindowUid(): Any? {
+            val timeline = player.currentTimeline
+            if (timeline.isEmpty) return null
+            return timeline.getWindow(player.currentMediaItemIndex, Timeline.Window()).uid
+        }
+
+        fun reconcileEndedQueue() {
+            val policy = sleepTimerPlayback.value
+            if (policy.timer.option != SleepTimerOption.EndOfQueue ||
+                player.playbackState != Player.STATE_ENDED ||
+                endedWindowUid == null || endedWindowUid != currentWindowUid()
+            ) return
+
+            if (!policy.canFinishQueue) return
+            val actualItemTokens = (0 until player.mediaItemCount).map { index ->
+                itemToken(player.getMediaItemAt(index))
+            }
+            // A zero pending count does not acknowledge controller commands.
+            // Match the entire ordered occurrence snapshot before acting, even
+            // when a queue edit leaves the last item's token unchanged.
+            if (!policy.hasSettledQueue(actualItemTokens)) return
+
+            // A boundary policy can arrive before its collector applies repeat.
+            // Do not mistake a repeat-all wrap for an unplayed queue successor.
+            applyRepeatPolicy(Player.REPEAT_MODE_OFF)
+            if (player.hasNextMediaItem()) {
+                if (player.playWhenReady) {
+                    // Appending to an ended player does not restart it. Retain
+                    // its existing intent rather than overriding a user pause.
+                    endedWindowUid = null
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
+                return
+            }
+
+            completeBoundaryTimer(policy.timer.token)
+        }
+
+        fun completeEndedTimer() {
+            if (player.playbackState != Player.STATE_ENDED) return
+            val policy = sleepTimerPlayback.value
+            when (policy.timer.option) {
+                SleepTimerOption.EndOfTrack -> {
+                    if (pauseAtEndToken == policy.timer.token &&
+                        endedWindowUid != null && endedWindowUid == currentWindowUid() &&
+                        policy.canArmEndOfTrack(itemToken(player.currentMediaItem))
+                    ) {
+                        completeBoundaryTimer(policy.timer.token)
+                    }
+                }
+                SleepTimerOption.EndOfQueue -> reconcileEndedQueue()
+                else -> Unit
+            }
+        }
+
         player.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady &&
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+                ) {
+                    pauseAtEndToken?.let { token ->
+                        if (sleepTimerPlayback.value.canArmEndOfTrack(itemToken(player.currentMediaItem))) {
+                            completeBoundaryTimer(token)
+                        }
+                    }
+                }
+                if (playWhenReady) reconcileEndedQueue()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                // A listener may have sought during an earlier callback in the
+                // same batch, so consult the live state rather than a stale event.
+                endedWindowUid = if (player.playbackState == Player.STATE_ENDED) currentWindowUid() else null
+                if (playbackState == Player.STATE_ENDED) completeEndedTimer()
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                // External controllers can also request repeat. Boundary timers
+                // temporarily override it without changing the saved preference.
+                if (applyingRepeatPolicy) return
+                if (sleepTimerPlayback.value.timer.isBoundary) {
+                    applyRepeatPolicy(Player.REPEAT_MODE_OFF)
+                } else {
+                    container.player.updateRepeatPreference(repeatMode)
+                }
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId > 0) {
                     container.audioEngine.attachSession(audioSessionId)
@@ -213,8 +346,20 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                updateEndOfTrackArming()
                 // The heart follows the current song.
                 refreshMediaButtons()
+            }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                // Track timers only re-arm here: a replacement can retain the
+                // ended state until prepare. Queue reconciliation additionally
+                // requires the window that actually reported STATE_ENDED.
+                updateEndOfTrackArming()
+                // The policy's expected snapshot may precede its controller commands.
+                // Retry once the service's timeline catches up, without waiting
+                // for another policy emission or playback-state transition.
+                reconcileEndedQueue()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -242,6 +387,27 @@ class PlaybackService : MediaSessionService() {
                 ) {
                     crossfade?.cancel()
                 }
+                val departingTarget = sleepTimerPlayback.value.canArmEndOfTrack(itemToken(oldPosition.mediaItem))
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && departingTarget) {
+                    val changedWindow = if (oldPosition.windowUid != null || newPosition.windowUid != null) {
+                        oldPosition.windowUid != newPosition.windowUid
+                    } else {
+                        oldPosition.mediaItemIndex != newPosition.mediaItemIndex
+                    }
+                    val changedPeriod = if (oldPosition.periodUid != null || newPosition.periodUid != null) {
+                        oldPosition.periodUid != newPosition.periodUid
+                    } else {
+                        oldPosition.periodIndex != newPosition.periodIndex
+                    }
+                    if (changedWindow || changedPeriod) container.player.sleepTimerTrackSkipped()
+                } else if (reason == Player.DISCONTINUITY_REASON_REMOVE && departingTarget &&
+                    itemToken(oldPosition.mediaItem) != itemToken(newPosition.mediaItem)
+                ) {
+                    // A same-item reload can replace timeline UIDs but retains
+                    // its queue token. Removing the target, even when the next
+                    // entry is the same song, must cancel the track timer.
+                    container.player.sleepTimerTrackSkipped()
+                }
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -253,8 +419,24 @@ class PlaybackService : MediaSessionService() {
             primary = player,
             createSecondary = { buildPlayer(handleAudioFocus = false) },
             settings = container.settings.settings,
+            sleepTimerPlayback = sleepTimerPlayback,
             scope = scope,
         )
+
+        // Service-owned Main.immediate collection shares the lifetime of the
+        // player and is cancelled by scope.cancel() during service teardown.
+        scope.launch {
+            sleepTimerPlayback.collect { policy ->
+                if (policy.timer.isBoundary) crossfade?.cancel()
+                // Media3 1.8.0 pauses before advancing the playing window and
+                // reports END_OF_MEDIA_ITEM; EndOfQueue must not pause each song.
+                updateEndOfTrackArming()
+                applyRepeatPolicy(policy.effectiveRepeatMode)
+                // Finish only after loaders settle and the service acknowledges
+                // the committed snapshot; recover a late-loaded successor first.
+                completeEndedTimer()
+            }
+        }
 
         // Settings take effect on the next PCM buffer / renderer configuration,
         // without rebuilding the player or dropping the current queue.

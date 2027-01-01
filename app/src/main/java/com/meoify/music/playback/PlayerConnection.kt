@@ -81,8 +81,7 @@ data class PlayerUiState(
     val outputDeviceId: Int? = null,
     /** Reported by the Bluetooth stack when the connected audio device supports it. */
     val bluetoothBattery: Int? = null,
-    /** Epoch millis when the sleep timer pauses playback, or null when off. */
-    val sleepEndsAtMs: Long? = null,
+    val sleepTimer: SleepTimerState = SleepTimerState(),
 ) {
     val hasNext: Boolean get() = queueIndex in 0 until queue.lastIndex
     val hasPrevious: Boolean get() = queueIndex > 0
@@ -284,7 +283,50 @@ class PlayerConnection(
     private var reloadJob: Job? = null
     private var generation = 0
     private var lastVolume: Float = 1f
-    private var sleepJob: Job? = null
+    private var preferredRepeatMode = Player.REPEAT_MODE_OFF
+    private var pendingQueueLoads = 0
+    private var sleepPauseRevision = 0L
+    private var intendedItemToken: String? = null
+    private var pendingItemToken: String? = null
+    private var sleepTargetItemToken: String? = null
+    private val _sleepTimerPlayback = MutableStateFlow(SleepTimerPlaybackPolicy())
+    internal val sleepTimerPlayback: StateFlow<SleepTimerPlaybackPolicy> = _sleepTimerPlayback.asStateFlow()
+    private val sleepTimer = SleepTimerController(
+        scope = scope,
+        onChanged = { timer ->
+            _state.update { it.copy(sleepTimer = timer) }
+            if (timer.option != SleepTimerOption.EndOfTrack) sleepTargetItemToken = null
+            publishSleepTimerPolicy()
+        },
+        onExpired = ::completeSleepTimer,
+    )
+
+    private fun publishSleepTimerPolicy() {
+        _sleepTimerPlayback.value = SleepTimerPlaybackPolicy(
+            timer = _state.value.sleepTimer,
+            preferredRepeatMode = preferredRepeatMode,
+            pendingQueueLoads = pendingQueueLoads,
+            targetItemToken = sleepTargetItemToken,
+            expectedQueueItemTokens = controller?.takeIf {
+                it.isConnected && it.mediaItemCount > 0 && pendingItemToken == null
+            }?.let { c ->
+                (0 until c.mediaItemCount).map { c.getMediaItemAt(it).sleepItemToken() }
+                    .takeIf { tokens -> tokens.all { it != null } }?.filterNotNull()
+            }.orEmpty(),
+        )
+    }
+
+    private inline fun <T> loadingQueue(block: () -> T): T {
+        pendingQueueLoads++
+        publishSleepTimerPolicy()
+        try {
+            return block()
+        } finally {
+            pendingQueueLoads--
+            publishSleepTimerPolicy()
+        }
+    }
+
     /** Last track whose stream URL was refreshed after a player error. */
     private var retriedTrackId: String? = null
     /** Guards against auto-skipping through an entire unavailable queue. */
@@ -308,6 +350,9 @@ class PlayerConnection(
 
     private val controllerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val itemToken = mediaItem?.sleepItemToken()
+            if (pendingItemToken != null && itemToken != pendingItemToken) return
+            intendedItemToken = itemToken
             // The player has already moved to the next item, so read the old
             // position from the UI state (updated by the progress ticker).
             val previousPositionMs = _state.value.positionMs
@@ -367,6 +412,7 @@ class PlayerConnection(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             val c = controller?.takeIf { it.isConnected }
+            if (pendingItemToken != null && c?.currentMediaItem?.sleepItemToken() != pendingItemToken) return
             val pos = c?.currentPosition?.coerceAtLeast(0L) ?: _state.value.positionMs
             val dur = c?.let(::safeDuration) ?: _state.value.durationMs
             if (isPlaying && listenTracker.currentTrackId == null) {
@@ -393,6 +439,7 @@ class PlayerConnection(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (pendingItemToken != null && controller?.currentMediaItem?.sleepItemToken() != pendingItemToken) return
             if (playbackState == Player.STATE_READY) {
                 consecutiveFailures = 0
                 _state.update { it.copy(isPreparing = false) }
@@ -428,10 +475,12 @@ class PlayerConnection(
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
-            _state.update { it.copy(repeatMode = repeatMode) }
+            // The service distinguishes user changes from temporary overrides.
+            refresh()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (pendingItemToken != null && controller?.currentMediaItem?.sleepItemToken() != pendingItemToken) return
             val failedTrack = _state.value.track
             val c = controller
             _state.update { it.copy(isPreparing = false, isBuffering = false) }
@@ -453,6 +502,11 @@ class PlayerConnection(
             if (retriedTrackId != failedTrack.id) {
                 retriedTrackId = failedTrack.id
                 _events.tryEmit(PlaybackEvent.Message("Reconnecting to “${failedTrack.title}”…"))
+                val failedGeneration = generation
+                val failedIndex = c.currentMediaItemIndex
+                val failedItemToken = c.currentMediaItem?.sleepItemToken() ?: return
+                val pauseRevision = sleepPauseRevision
+                val resumeAfterRetry = c.playWhenReady
                 scope.launch {
                     val audio = try {
                         resolver.resolve(failedTrack, force = true)
@@ -461,17 +515,24 @@ class PlayerConnection(
                     } catch (e: Exception) {
                         null
                     }
+                    if (generation != failedGeneration || c.currentMediaItemIndex != failedIndex ||
+                        c.currentMediaItem?.sleepItemToken() != failedItemToken || pauseRevision != sleepPauseRevision
+                    ) return@launch
                     if (audio == null) {
                         failAndAdvance(failedTrack, c)
                         return@launch
                     }
                     runCatching {
+                        val replacement = failedTrack.toMediaItem(audio, failedItemToken)
+                        if (generation != failedGeneration || c.currentMediaItemIndex != failedIndex ||
+                            c.currentMediaItem?.sleepItemToken() != failedItemToken || pauseRevision != sleepPauseRevision
+                        ) return@launch
                         val index = c.currentMediaItemIndex.coerceAtLeast(0)
                         val position = c.currentPosition.coerceAtLeast(0)
-                        c.replaceMediaItem(index, failedTrack.toMediaItem(audio))
+                        c.replaceMediaItem(index, replacement)
                         c.seekTo(index, position)
                         c.prepare()
-                        c.play()
+                        c.playWhenReady = resumeAfterRetry && pauseRevision == sleepPauseRevision
                     }.onFailure {
                         failAndAdvance(failedTrack, c)
                     }
@@ -488,6 +549,12 @@ class PlayerConnection(
      * few failures so a fully unavailable queue does not spin forever.
      */
     private fun failAndAdvance(track: Track, c: MediaController) {
+        if (sleepTimer.state.option == SleepTimerOption.EndOfTrack) {
+            c.pause()
+            sleepTimer.onTrackSkipped()
+            _events.tryEmit(PlaybackEvent.Failure("Couldn't play “${track.title}”."))
+            return
+        }
         consecutiveFailures++
         val canAdvance = c.hasNextMediaItem() || queueIndex in 0 until queue.lastIndex
         val skipping = consecutiveFailures <= MAX_CONSECUTIVE_FAILURES && canAdvance
@@ -500,12 +567,18 @@ class PlayerConnection(
                 },
             ),
         )
-        if (!skipping) return
+        if (!skipping) {
+            if (sleepTimer.state.isBoundary) {
+                c.pause()
+                sleepTimer.onTrackReplaced()
+            }
+            return
+        }
         if (c.hasNextMediaItem()) {
             c.seekToNextMediaItem()
             c.play()
         } else {
-            playTracks(queue, queueIndex + 1, sourceTitle)
+            playTracks(queue, queueIndex + 1, sourceTitle, keepSleepTimer = true)
         }
     }
 
@@ -612,7 +685,7 @@ class PlayerConnection(
         controller = mediaController
         serviceReleased = false
         mediaController.addListener(controllerListener)
-        if (mediaController.mediaItemCount > 0) {
+        if (mediaController.mediaItemCount > 0 && pendingItemToken == null) {
             // A live session is always fresher than the last saved snapshot.
             restored = false
             queue = emptyList()
@@ -634,7 +707,7 @@ class PlayerConnection(
             // The service was stopped or freshly started: preserve any restored
             // shuffle/repeat state on the newly connected controller before refresh().
             mediaController.shuffleModeEnabled = _state.value.shuffle
-            mediaController.repeatMode = _state.value.repeatMode
+            mediaController.repeatMode = _state.value.sleepTimer.effectiveRepeatMode(preferredRepeatMode)
             if (queue.isNotEmpty()) {
                 // Keep showing the last song and load it again when the person presses play.
                 restored = true
@@ -655,6 +728,8 @@ class PlayerConnection(
         queueIndex = index
         sourceTitle = snapshot.sourceTitle.ifBlank { "YouTube Music" }
         restored = true
+        preferredRepeatMode = snapshot.repeatMode
+        publishSleepTimerPolicy()
         _state.value = PlayerUiState(
             track = track,
             isPlaying = false,
@@ -665,7 +740,7 @@ class PlayerConnection(
             queue = queue,
             queueIndex = queueIndex,
             sourceTitle = sourceTitle,
-            sleepEndsAtMs = _state.value.sleepEndsAtMs,
+            sleepTimer = _state.value.sleepTimer,
         )
     }
 
@@ -784,10 +859,24 @@ class PlayerConnection(
         sourceTitle: String,
         startPositionMs: Long = 0L,
         preservePlayback: Boolean = false,
+        keepSleepTimer: Boolean = false,
     ) {
         if (tracks.isEmpty()) return
+        if (!preservePlayback && !keepSleepTimer) sleepTimer.onTrackReplaced()
         val start = startIndex.coerceIn(0, tracks.lastIndex)
+        val pauseRevision = sleepPauseRevision
         val previous = _state.value
+        val retainedToken = if (preservePlayback ||
+            (keepSleepTimer && previous.sleepTimer.option == SleepTimerOption.EndOfTrack)
+        ) {
+            pendingItemToken ?: controller?.takeIf { it.isConnected }?.currentMediaItem?.sleepItemToken()
+                ?: intendedItemToken
+        } else {
+            null
+        }
+        val initialItemToken = retainedToken ?: java.util.UUID.randomUUID().toString()
+        intendedItemToken = initialItemToken
+        pendingItemToken = initialItemToken
         val resumePlaying = preservePlayback &&
             (controller?.takeIf { it.isConnected }?.isPlaying ?: previous.isPlaying)
         generation++
@@ -818,126 +907,153 @@ class PlayerConnection(
             sourceTitle = sourceTitle,
             volume = if (preservePlayback) previous.volume else 1f,
             muted = if (preservePlayback) previous.muted else false,
-            sleepEndsAtMs = previous.sleepEndsAtMs,
+            sleepTimer = _state.value.sleepTimer,
         )
 
         val myGeneration = generation
         appendJob = scope.launch {
-            val c = try {
-                awaitController()
-            } catch (e: Exception) {
-                _state.update { it.copy(isPreparing = false) }
-                _events.tryEmit(PlaybackEvent.Failure("Couldn't connect to playback."))
-                return@launch
-            }
+            loadingQueue {
+                val c = try {
+                    awaitController()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (generation != myGeneration) return@launch
+                    pendingItemToken = null
+                    sleepTimer.onTrackReplaced()
+                    _state.update { it.copy(isPreparing = false) }
+                    _events.tryEmit(PlaybackEvent.Failure("Couldn't connect to playback."))
+                    return@launch
+                }
 
-            var attempt = start
-            var audio: ResolvedAudio? = null
-            var lastError: Exception? = null
-            while (attempt <= minOf(tracks.lastIndex, start + SKIP_WINDOW) && audio == null) {
+                var attempt = start
+                var audio: ResolvedAudio? = null
+                var lastError: Exception? = null
+                while (attempt <= minOf(tracks.lastIndex, start + SKIP_WINDOW) && audio == null) {
+                    if (generation != myGeneration) return@launch
+                    val track = queue.getOrNull(attempt) ?: break
+                    try {
+                        audio = resolveAudio(track)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lastError = e
+                        attempt++
+                    }
+                }
+
                 if (generation != myGeneration) return@launch
-                val track = queue.getOrNull(attempt) ?: break
-                try {
-                    audio = resolveAudio(track)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    lastError = e
-                    attempt++
+                if (audio == null) {
+                    c.pause()
+                    pendingItemToken = null
+                    sleepTimer.onTrackReplaced()
+                    _state.update { it.copy(isPreparing = false, isPlaying = false) }
+                    _events.tryEmit(
+                        PlaybackEvent.Failure(lastError?.message ?: "This track isn't available."),
+                    )
+                    return@launch
                 }
-            }
 
-            if (audio == null) {
-                _state.update { it.copy(isPreparing = false) }
-                _events.tryEmit(
-                    PlaybackEvent.Failure(lastError?.message ?: "This track isn't available."),
-                )
-                return@launch
-            }
+                if (attempt != start) {
+                    if (sleepTimer.state.option == SleepTimerOption.EndOfTrack) {
+                        c.pause()
+                        pendingItemToken = null
+                        sleepTimer.onTrackSkipped()
+                        _state.update { it.copy(isPreparing = false, isPlaying = false) }
+                        _events.tryEmit(PlaybackEvent.Failure("This track isn't available."))
+                        return@launch
+                    }
+                    val skipped = attempt - start
+                    queueIndex = attempt
+                    _state.update { it.copy(queueIndex = attempt, track = queue.getOrNull(attempt)) }
+                    _events.tryEmit(
+                        PlaybackEvent.Message(
+                            "Skipped $skipped unavailable track${if (skipped == 1) "" else "s"}.",
+                        ),
+                    )
+                }
 
-            if (attempt != start) {
-                val skipped = attempt - start
-                queueIndex = attempt
-                _state.update { it.copy(queueIndex = attempt, track = queue.getOrNull(attempt)) }
-                _events.tryEmit(
-                    PlaybackEvent.Message(
-                        "Skipped $skipped unavailable track${if (skipped == 1) "" else "s"}.",
-                    ),
-                )
-            }
-
-            if (generation != myGeneration) return@launch
-            val playTrack = queue.getOrNull(attempt) ?: return@launch
-            val resumeAt = startPositionMs.coerceAtLeast(0)
-            if (preservePlayback && c.currentMediaItem?.mediaId == playTrack.id) {
-                // A queue edit left the playing song in place. Replacing the
-                // MediaItems would tear down and re-prepare the player, which
-                // pauses the song. Keep the current item untouched and swap
-                // only the upcoming items that follow it.
-                val currentIndex = c.currentMediaItemIndex
-                val tailCount = c.mediaItemCount - currentIndex - 1
-                if (tailCount > 0) c.removeMediaItems(currentIndex + 1, tailCount)
-            } else {
-                c.shuffleModeEnabled = _state.value.shuffle
-                c.repeatMode = _state.value.repeatMode
-                c.setMediaItems(listOf(playTrack.toMediaItem(audio)), 0, resumeAt)
-                if (preservePlayback) {
-                    c.playWhenReady = resumePlaying
-                    c.prepare()
+                if (generation != myGeneration) return@launch
+                val playTrack = queue.getOrNull(attempt) ?: return@launch
+                val playItemToken = if (attempt == start) initialItemToken else {
+                    java.util.UUID.randomUUID().toString().also {
+                        intendedItemToken = it
+                        pendingItemToken = it
+                    }
+                }
+                val resumeAt = startPositionMs.coerceAtLeast(0)
+                if (preservePlayback && attempt == start && c.currentMediaItem?.sleepItemToken() == playItemToken &&
+                    c.currentMediaItem?.mediaId == playTrack.id
+                ) {
+                    // A queue edit left the playing song in place. Replacing the
+                    // MediaItems would tear down and re-prepare the player, which
+                    // pauses the song. Keep the current item untouched and swap
+                    // only the upcoming items that follow it.
+                    val currentIndex = c.currentMediaItemIndex
+                    val tailCount = c.mediaItemCount - currentIndex - 1
+                    if (tailCount > 0) c.removeMediaItems(currentIndex + 1, c.mediaItemCount)
                 } else {
+                    c.shuffleModeEnabled = _state.value.shuffle
+                    c.repeatMode = _state.value.sleepTimer.effectiveRepeatMode(preferredRepeatMode)
+                    val initialItem = playTrack.toMediaItem(audio, playItemToken)
+                    if (generation != myGeneration) return@launch
+                    c.setMediaItems(listOf(initialItem), 0, resumeAt)
+                    c.playWhenReady = pauseRevision == sleepPauseRevision && (!preservePlayback || resumePlaying)
                     c.prepare()
-                    c.play()
                 }
-            }
-            _state.update {
-                it.copy(
-                    track = playTrack,
-                    queueIndex = attempt,
-                    positionMs = resumeAt,
-                    isPreparing = false,
-                    isPlaying = resumePlaying,
-                    streamDetails = audio.asStreamDetails(),
-                )
-            }
-            downloads?.onTrackPlayed(playTrack)
-            library.addRecent(playTrack)
-            refresh()
-            persist(force = true)
-            if (queue.size == 1) {
-                maybeExtendDynamicQueue(playTrack)
-            }
+                pendingItemToken = null
+                _state.update {
+                    it.copy(
+                        track = playTrack,
+                        queueIndex = attempt,
+                        positionMs = resumeAt,
+                        isPreparing = false,
+                        isPlaying = resumePlaying,
+                        streamDetails = audio.asStreamDetails(),
+                    )
+                }
+                downloads?.onTrackPlayed(playTrack)
+                library.addRecent(playTrack)
+                refresh()
+                persist(force = true)
+                if (queue.size == 1) {
+                    maybeExtendDynamicQueue(playTrack)
+                }
 
-            // Resolve the next few tracks in parallel, then add them in order.
-            // Doing these lookups together hides YouTube resolution latency so
-            // the following songs are already buffered when they're needed.
-            val upcoming = (attempt + 1..queue.lastIndex).toList()
-            coroutineScope {
-                upcoming.take(PARALLEL_PREFETCH).map { index ->
-                    async(Dispatchers.IO) {
-                        val next = queue[index]
-                        runCatching { resolveAudio(next) }
-                            .getOrNull()
-                            ?.let { next to it }
-                    }
-                }.forEach { deferred ->
-                    val resolved = deferred.await() ?: return@forEach
-                    if (generation == myGeneration) {
-                        c.addMediaItem(resolved.first.toMediaItem(resolved.second))
+                // Resolve the next few tracks in parallel, then add them in order.
+                // Doing these lookups together hides YouTube resolution latency so
+                // the following songs are already buffered when they're needed.
+                val upcoming = (attempt + 1..queue.lastIndex).toList()
+                coroutineScope {
+                    upcoming.take(PARALLEL_PREFETCH).map { index ->
+                        async(Dispatchers.IO) {
+                            val next = queue[index]
+                            runCatching { resolveAudio(next) }
+                                .getOrNull()
+                                ?.let { next to it }
+                        }
+                    }.forEach { deferred ->
+                        val resolved = deferred.await() ?: return@forEach
+                        if (generation == myGeneration) {
+                            val item = resolved.first.toMediaItem(resolved.second)
+                            if (generation == myGeneration) c.addMediaItem(item)
+                        }
                     }
                 }
-            }
-            for (index in (attempt + 1 + PARALLEL_PREFETCH)..queue.lastIndex) {
-                if (generation != myGeneration) break
-                val track = queue.getOrNull(index) ?: break
-                try {
-                    val nextAudio = resolveAudio(track)
-                    if (generation == myGeneration) {
-                        c.addMediaItem(track.toMediaItem(nextAudio))
+                for (index in (attempt + 1 + PARALLEL_PREFETCH)..queue.lastIndex) {
+                    if (generation != myGeneration) break
+                    val track = queue.getOrNull(index) ?: break
+                    try {
+                        val nextAudio = resolveAudio(track)
+                        if (generation == myGeneration) {
+                            val item = track.toMediaItem(nextAudio)
+                            if (generation == myGeneration) c.addMediaItem(item)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _events.tryEmit(PlaybackEvent.Message("Couldn't queue “${track.title}”."))
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _events.tryEmit(PlaybackEvent.Message("Couldn't queue “${track.title}”."))
                 }
             }
         }
@@ -961,6 +1077,10 @@ class PlayerConnection(
             if (c.currentMediaItem?.mediaId != track.id || c.mediaItemCount == 0) return@launch
             val position = c.currentPosition
             val wasPlaying = c.isPlaying
+            val pauseRevision = sleepPauseRevision
+            val reloadGeneration = generation
+            val reloadIndex = c.currentMediaItemIndex
+            val reloadItemToken = c.currentMediaItem?.sleepItemToken() ?: return@launch
             val audio = try {
                 resolveAudio(track, force = true)
             } catch (e: CancellationException) {
@@ -969,13 +1089,16 @@ class PlayerConnection(
                 _events.tryEmit(PlaybackEvent.Failure(e.message ?: "Couldn't switch audio quality."))
                 return@launch
             }
-            if (!isActive) return@launch
+            val replacement = track.toMediaItem(audio, reloadItemToken)
+            if (!isActive || generation != reloadGeneration || c.currentMediaItemIndex != reloadIndex ||
+                c.currentMediaItem?.sleepItemToken() != reloadItemToken
+            ) return@launch
             val index = c.currentMediaItemIndex
             if (index !in 0 until c.mediaItemCount) return@launch
-            c.replaceMediaItem(index, track.toMediaItem(audio))
+            c.replaceMediaItem(index, replacement)
             c.seekTo(index, position)
             c.prepare()
-            c.playWhenReady = wasPlaying
+            c.playWhenReady = wasPlaying && pauseRevision == sleepPauseRevision
             refresh()
             _events.tryEmit(PlaybackEvent.Message("Switched to the selected audio quality."))
         }
@@ -995,14 +1118,14 @@ class PlayerConnection(
                 // Nothing is loaded in the player but a session is on screen:
                 // load the last song again at the position where it stopped.
                 if (queue.isNotEmpty() && queueIndex in queue.indices) {
-                    playTracks(queue, queueIndex, sourceTitle, _state.value.positionMs)
+                    playTracks(queue, queueIndex, sourceTitle, _state.value.positionMs, keepSleepTimer = true)
                 }
                 return@launch
             }
             // After a playback error, play() reuses the failed (probably
             // expired) source. Re-resolve the current track instead.
             if (c.playerError != null && queue.isNotEmpty()) {
-                playTracks(queue, queueIndex.coerceIn(0, queue.lastIndex), sourceTitle)
+                playTracks(queue, queueIndex.coerceIn(0, queue.lastIndex), sourceTitle, keepSleepTimer = true)
                 return@launch
             }
             if (c.isPlaying) c.pause() else c.play()
@@ -1021,27 +1144,40 @@ class PlayerConnection(
         persist(force = true)
     }
 
-    /**
-     * Pauses playback after [minutes]. Passing 0 or less cancels a running
-     * timer. The end time lives in [PlayerUiState] so the UI can count down
-     * even when the player screen is closed.
-     */
-    fun setSleepTimer(minutes: Int) {
-        sleepJob?.cancel()
-        sleepJob = null
-        if (minutes <= 0) {
-            _state.update { it.copy(sleepEndsAtMs = null) }
-            return
+    fun setSleepTimer(option: SleepTimerOption) {
+        if (option == SleepTimerOption.EndOfTrack && _state.value.track == null) return
+        if (option == SleepTimerOption.EndOfQueue && queue.isEmpty()) return
+        if (option == SleepTimerOption.EndOfQueue) autoplayRevision++
+        sleepTargetItemToken = if (option == SleepTimerOption.EndOfTrack) {
+            pendingItemToken ?: controller?.takeIf { it.isConnected }?.currentMediaItem?.sleepItemToken()
+                ?: intendedItemToken ?: java.util.UUID.randomUUID().toString().also { intendedItemToken = it }
+        } else {
+            null
         }
-        val endsAt = System.currentTimeMillis() + minutes * 60_000L
-        _state.update { it.copy(sleepEndsAtMs = endsAt) }
-        sleepJob = scope.launch {
-            delay(minutes * 60_000L)
-            controller?.takeIf { it.isConnected }?.let { c -> if (c.isPlaying) c.pause() }
-            _state.update { it.copy(sleepEndsAtMs = null, isPlaying = false) }
-            persist(force = true)
-            _events.tryEmit(PlaybackEvent.Message("Sleep timer ended — playback paused."))
-        }
+        sleepTimer.select(option)
+    }
+
+    internal fun updateRepeatPreference(repeatMode: Int) {
+        preferredRepeatMode = repeatMode
+        _state.update { it.copy(repeatMode = repeatMode) }
+        publishSleepTimerPolicy()
+    }
+
+    internal fun sleepTimerTrackSkipped() {
+        sleepTimer.onTrackSkipped()
+    }
+
+    internal fun completeSleepTimer(token: Long) {
+        if (!sleepTimer.isCurrent(token)) return
+        sleepPauseRevision++
+        // Clear playback intent even while preparing, before restoring repeat.
+        controller?.takeIf { it.isConnected }?.pause()
+        val boundary = sleepTimer.state.isBoundary
+        if (boundary) finishAndRecordListen(positionOverride = null, completed = true)
+        sleepTimer.clear(token)
+        _state.update { it.copy(isPlaying = false) }
+        persist(force = true)
+        _events.tryEmit(PlaybackEvent.Message("Sleep timer ended — playback paused."))
     }
 
     fun setVolume(value: Float) {
@@ -1106,9 +1242,11 @@ class PlayerConnection(
     fun skipNext() {
         val c = controller
         if (c != null && c.isConnected && c.hasNextMediaItem()) {
+            sleepTimer.onTrackSkipped()
             c.seekToNextMediaItem()
         } else if (queueIndex < queue.lastIndex) {
-            playTracks(queue, queueIndex + 1, sourceTitle)
+            sleepTimer.onTrackSkipped()
+            playTracks(queue, queueIndex + 1, sourceTitle, keepSleepTimer = true)
         }
     }
 
@@ -1119,9 +1257,11 @@ class PlayerConnection(
             return
         }
         if (c != null && c.isConnected && c.hasPreviousMediaItem()) {
+            sleepTimer.onTrackSkipped()
             c.seekToPreviousMediaItem()
         } else if (queueIndex > 0) {
-            playTracks(queue, queueIndex - 1, sourceTitle)
+            sleepTimer.onTrackSkipped()
+            playTracks(queue, queueIndex - 1, sourceTitle, keepSleepTimer = true)
         } else if (c != null && c.isConnected) {
             c.seekTo(0)
         } else if (restored) {
@@ -1135,7 +1275,8 @@ class PlayerConnection(
         if (index == queueIndex) {
             togglePlayPause()
         } else {
-            playTracks(queue, index, sourceTitle)
+            sleepTimer.onTrackSkipped()
+            playTracks(queue, index, sourceTitle, keepSleepTimer = true)
         }
     }
 
@@ -1155,6 +1296,8 @@ class PlayerConnection(
         val current = _state.value
         val sameQueue = queue.size == tracks.size &&
             queue.indices.all { queue[it].id == tracks[it].id }
+        if (!sameQueue) sleepTimer.onTrackReplaced()
+        else if (queueIndex != index) sleepTimer.onTrackSkipped()
 
         if (current.track?.id == tracks[index].id) {
             if (!sameQueue) resyncQueue(tracks, index)
@@ -1180,6 +1323,7 @@ class PlayerConnection(
                     startIndex = index,
                     sourceTitle = sourceTitle,
                     startPositionMs = startPositionMs,
+                    keepSleepTimer = true,
                 )
                 if (!isPlaying) {
                     scope.launch {
@@ -1222,8 +1366,11 @@ class PlayerConnection(
     }
 
     private var dynamicQueueFetching = false
+    @Volatile private var autoplayRevision = 0L
 
     private fun maybeExtendDynamicQueue(track: Track) {
+        if (_state.value.sleepTimer.blocksAutoplay) return
+        val revision = autoplayRevision
         val fetcher = onFetchRadioQueue ?: return
         if (settings?.settings?.value?.dynamicQueue != true) return
         if (track.localUri != null) return
@@ -1242,8 +1389,10 @@ class PlayerConnection(
                     related = runCatching { fetcher(track) }.getOrDefault(emptyList())
                     next = related.filterNot { it.id == track.id || it.id in existingIds }.distinctBy { it.id }
                 }
-                if (next.isNotEmpty() && generation == myGeneration && _state.value.track?.id == track.id) {
-                    addTracksToQueue(next, expectedTrackId = track.id)
+                if (next.isNotEmpty() && generation == myGeneration && _state.value.track?.id == track.id &&
+                    revision == autoplayRevision && !_state.value.sleepTimer.blocksAutoplay
+                ) {
+                    addTracksToQueue(next, expectedTrackId = track.id, autoplayRevisionAtStart = revision)
                 }
             } finally {
                 dynamicQueueFetching = false
@@ -1264,8 +1413,10 @@ class PlayerConnection(
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
         }
+        preferredRepeatMode = next
         _state.update { it.copy(repeatMode = next) }
-        withController { it.repeatMode = next }
+        publishSleepTimerPolicy()
+        withController { it.repeatMode = _state.value.sleepTimer.effectiveRepeatMode(next) }
         persist(force = true)
     }
 
@@ -1301,40 +1452,51 @@ class PlayerConnection(
         }
         val myGeneration = generation
         scope.launch {
-            // A song may still be resolving when the listener adds another one.
-            // Wait for it to load instead of replacing the session with the
-            // newly added track.
-            if (c.mediaItemCount == 0) {
-                val currentId = _state.value.track?.id
-                val loaded = currentId != null && awaitLoadedMedia(c, currentId, myGeneration)
-                if (!loaded) {
-                    if (_state.value.track == null) playTracks(listOf(track), 0, "Queue")
-                    return@launch
+            loadingQueue {
+                // A song may still be resolving when the listener adds another one.
+                // Wait for it to load instead of replacing the session with the
+                // newly added track.
+                if (c.mediaItemCount == 0) {
+                    val currentId = _state.value.track?.id
+                    val loaded = currentId != null && awaitLoadedMedia(c, currentId, myGeneration)
+                    if (!loaded) {
+                        if (_state.value.track == null) playTracks(listOf(track), 0, "Queue")
+                        return@launch
+                    }
                 }
-            }
-            try {
-                val currentItem = c.currentMediaItem
-                val item = if (currentItem != null && currentItem.mediaId == track.id) {
-                    currentItem
-                } else {
-                    track.toMediaItem(resolveAudio(track))
+                try {
+                    val currentItem = c.currentMediaItem
+                    val item = if (currentItem != null && currentItem.mediaId == track.id) {
+                        currentItem.buildUpon().setMediaMetadata(
+                            currentItem.mediaMetadata.buildUpon().setExtras(
+                                Bundle(currentItem.mediaMetadata.extras ?: Bundle()).apply {
+                                    putString(SLEEP_TIMER_ITEM_TOKEN, java.util.UUID.randomUUID().toString())
+                                },
+                            ).build(),
+                        ).build()
+                    } else {
+                        track.toMediaItem(resolveAudio(track))
+                    }
+                    if (generation != myGeneration) return@launch
+                    if (playNext) {
+                        val controllerInsertAt = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
+                        c.addMediaItem(controllerInsertAt, item)
+                        val mutable = queue.toMutableList()
+                        val insertAt = (queueIndex + 1).coerceIn(0, mutable.size)
+                        mutable.add(insertAt, track)
+                        queue = mutable
+                    } else {
+                        c.addMediaItem(item)
+                        queue = queue + track
+                    }
+                    _state.update { it.copy(queue = queue) }
+                    persist(force = true)
+                    _events.tryEmit(PlaybackEvent.Message(if (playNext) "Playing next" else "Added to queue"))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _events.tryEmit(PlaybackEvent.Failure("Couldn't add “${track.title}” to the queue."))
                 }
-                if (playNext) {
-                    val controllerInsertAt = (c.currentMediaItemIndex + 1).coerceIn(0, c.mediaItemCount)
-                    c.addMediaItem(controllerInsertAt, item)
-                    val mutable = queue.toMutableList()
-                    val insertAt = (queueIndex + 1).coerceIn(0, mutable.size)
-                    mutable.add(insertAt, track)
-                    queue = mutable
-                } else {
-                    c.addMediaItem(item)
-                    queue = queue + track
-                }
-                _state.update { it.copy(queue = queue) }
-                persist(force = true)
-                _events.tryEmit(PlaybackEvent.Message(if (playNext) "Playing next" else "Added to queue"))
-            } catch (e: Exception) {
-                _events.tryEmit(PlaybackEvent.Failure("Couldn't add “${track.title}” to the queue."))
             }
         }
     }
@@ -1368,96 +1530,105 @@ class PlayerConnection(
         tracks: List<Track>,
         expectedTrackId: String? = null,
         playNext: Boolean = false,
+        autoplayRevisionAtStart: Long = autoplayRevision,
     ) {
+        fun canAppend(): Boolean = expectedTrackId == null ||
+            (_state.value.track?.id == expectedTrackId && !_state.value.sleepTimer.blocksAutoplay &&
+                autoplayRevisionAtStart == autoplayRevision)
+        if (!canAppend()) return
         val candidates = tracks.distinctBy { it.id }
         if (candidates.isEmpty()) return
         val myGeneration = generation
         scope.launch {
-            val c = try {
-                awaitController()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return@launch
-            }
-            if (expectedTrackId != null && _state.value.track?.id != expectedTrackId) {
-                return@launch
-            }
-            if (c.mediaItemCount == 0) {
-                if (expectedTrackId != null) {
-                    // The song the listener picked is still resolving. Wait for
-                    // it so the follow-up mix appends behind it instead of
-                    // replacing it (which played the wrong song).
-                    if (!awaitLoadedMedia(c, expectedTrackId, myGeneration)) return@launch
-                } else {
-                    // Nothing is loaded yet: starting the collection is more
-                    // useful than silently dropping it into an empty queue.
-                    playTracks(candidates, 0, "Queue")
+            loadingQueue {
+                val c = try {
+                    awaitController()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     return@launch
                 }
-            }
-
-            val pending = candidates.filter { candidate ->
-                queue.none { it.id == candidate.id }
-            }
-            if (pending.isEmpty()) return@launch
-
-            var added = 0
-            // Resolving a whole playlist one song at a time is what made
-            // "Add to queue" feel slow: every lookup is a network round trip.
-            // Resolve in small parallel batches, then insert in playlist order.
-            for (batch in pending.chunked(RESOLVE_BATCH)) {
-                if (generation != myGeneration) return@launch
-                if (expectedTrackId != null && _state.value.track?.id != expectedTrackId) {
+                if (!canAppend()) {
                     return@launch
                 }
-                val resolved = coroutineScope {
-                    batch.map { track ->
-                        async(Dispatchers.IO) {
-                            if (generation != myGeneration) return@async null
-                            runCatching { resolveAudio(track) }.getOrNull()?.let { track to it }
-                        }
-                    }
-                }
-                for (deferred in resolved) {
-                    if (generation != myGeneration) return@launch
-                    if (expectedTrackId != null && _state.value.track?.id != expectedTrackId) {
+                if (c.mediaItemCount == 0) {
+                    if (expectedTrackId != null) {
+                        // The song the listener picked is still resolving. Wait for
+                        // it so the follow-up mix appends behind it instead of
+                        // replacing it (which played the wrong song).
+                        if (!awaitLoadedMedia(c, expectedTrackId, myGeneration)) return@launch
+                    } else {
+                        // Nothing is loaded yet: starting the collection is more
+                        // useful than silently dropping it into an empty queue.
+                        playTracks(candidates, 0, "Queue")
                         return@launch
                     }
-                    val pair = deferred.await() ?: continue
-                    val track = pair.first
-                    val audio = pair.second
-                    if (queue.any { it.id == track.id }) continue
-                    try {
-                        val item = track.toMediaItem(audio)
-                        if (playNext) {
-                            val mediaAt = (c.currentMediaItemIndex + 1 + added)
-                                .coerceIn(0, c.mediaItemCount)
-                            c.addMediaItem(mediaAt, item)
-                            val mutable = queue.toMutableList()
-                            val queueAt = (queueIndex + 1 + added).coerceIn(0, mutable.size)
-                            mutable.add(queueAt, track)
-                            queue = mutable
-                        } else {
-                            c.addMediaItem(item)
-                            queue = queue + track
+                }
+
+                val pending = candidates.filter { candidate ->
+                    queue.none { it.id == candidate.id }
+                }
+                if (pending.isEmpty()) return@launch
+
+                var added = 0
+                // Resolving a whole playlist one song at a time is what made
+                // "Add to queue" feel slow: every lookup is a network round trip.
+                // Resolve in small parallel batches, then insert in playlist order.
+                for (batch in pending.chunked(RESOLVE_BATCH)) {
+                    if (generation != myGeneration) return@launch
+                    if (!canAppend()) {
+                        return@launch
+                    }
+                    val resolved = coroutineScope {
+                        batch.map { track ->
+                            async(Dispatchers.IO) {
+                                if (generation != myGeneration) return@async null
+                                runCatching { resolveAudio(track) }.getOrNull()?.let { track to it }
+                            }
                         }
-                        _state.update { it.copy(queue = queue) }
-                        added++
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // One unavailable song shouldn't drop the rest of the mix.
+                    }
+                    for (deferred in resolved) {
+                        if (generation != myGeneration) return@launch
+                        if (!canAppend()) {
+                            return@launch
+                        }
+                        val pair = deferred.await() ?: continue
+                        if (!canAppend() || generation != myGeneration) return@launch
+                        val track = pair.first
+                        val audio = pair.second
+                        if (queue.any { it.id == track.id }) continue
+                        try {
+                            val item = track.toMediaItem(audio)
+                            if (!canAppend() || generation != myGeneration) return@launch
+                            if (playNext) {
+                                val mediaAt = (c.currentMediaItemIndex + 1 + added)
+                                    .coerceIn(0, c.mediaItemCount)
+                                c.addMediaItem(mediaAt, item)
+                                val mutable = queue.toMutableList()
+                                val queueAt = (queueIndex + 1 + added).coerceIn(0, mutable.size)
+                                mutable.add(queueAt, track)
+                                queue = mutable
+                            } else {
+                                c.addMediaItem(item)
+                                queue = queue + track
+                            }
+                            _state.update { it.copy(queue = queue) }
+                            added++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // One unavailable song shouldn't drop the rest of the mix.
+                        }
                     }
                 }
-            }
-            if (added > 0) {
-                persist(force = true)
-                _events.tryEmit(
-                    PlaybackEvent.Message(
-                        if (playNext) "Playing $added songs next" else "Added $added songs to the queue",
-                    ),
-                )
+                if (added > 0) {
+                    persist(force = true)
+                    _events.tryEmit(
+                        PlaybackEvent.Message(
+                            if (playNext) "Playing $added songs next" else "Added $added songs to the queue",
+                        ),
+                    )
+                }
             }
         }
     }
@@ -1477,17 +1648,25 @@ class PlayerConnection(
 
     fun removeFromQueue(index: Int) {
         if (index !in queue.indices) return
+        if (index == queueIndex) sleepTimer.onTrackSkipped()
         val next = queue.toMutableList().apply { removeAt(index) }
         if (next.isEmpty()) {
             clearQueue()
             return
         }
-        resyncQueue(next, QueueMath.indexAfterRemove(queueIndex, index, next.size))
+        resyncQueue(
+            next,
+            QueueMath.indexAfterRemove(queueIndex, index, next.size),
+            preserveCurrent = index != queueIndex,
+        )
     }
 
     fun clearQueue() {
+        sleepTimer.onTrackReplaced()
         generation++
         appendJob?.cancel()
+        pendingItemToken = null
+        intendedItemToken = null
         retriedTrackId = null
         restored = false
         finishAndRecordListen(positionOverride = null, completed = false)
@@ -1520,16 +1699,17 @@ class PlayerConnection(
      */
     fun clearUpcoming() {
         if (queueIndex !in queue.indices) return
-        // Stop any late prefetch from adding items back after this clear.
-        generation++
+        // Keep an unresolved current item loading; its prefetch reads the trimmed queue.
+        if (pendingItemToken == null) generation++
         val c = controller
         if (c != null && c.isConnected && c.mediaItemCount > 0) {
             val index = c.currentMediaItemIndex
             val count = c.mediaItemCount - index - 1
-            if (count > 0) c.removeMediaItems(index + 1, count)
+            if (count > 0) c.removeMediaItems(index + 1, c.mediaItemCount)
         }
         queue = queue.take(queueIndex + 1)
         _state.update { it.copy(queue = queue) }
+        publishSleepTimerPolicy()
         persist(force = true)
         _events.tryEmit(PlaybackEvent.Message("Cleared upcoming songs"))
     }
@@ -1538,7 +1718,7 @@ class PlayerConnection(
      * Rebuilds the player's media items from an edited app queue. The current
      * song and its position are carried over so editing doesn't restart it.
      */
-    private fun resyncQueue(next: List<Track>, nextIndex: Int) {
+    private fun resyncQueue(next: List<Track>, nextIndex: Int, preserveCurrent: Boolean = true) {
         if (next.isEmpty()) {
             clearQueue()
             return
@@ -1550,8 +1730,9 @@ class PlayerConnection(
             tracks = next,
             startIndex = nextIndex,
             sourceTitle = sourceTitle,
-            startPositionMs = position,
-            preservePlayback = true,
+            startPositionMs = if (preserveCurrent) position else 0L,
+            preservePlayback = preserveCurrent,
+            keepSleepTimer = true,
         )
     }
 
@@ -1656,6 +1837,7 @@ class PlayerConnection(
     private fun refresh() {
         val c = controller ?: return
         if (!c.isConnected) return
+        if (pendingItemToken != null && c.currentMediaItem?.sleepItemToken() != pendingItemToken) return
         if (c.mediaItemCount == 0) {
             if (queue.isNotEmpty()) {
                 // The service is gone but the last session is still on screen.
@@ -1696,7 +1878,7 @@ class PlayerConnection(
                 positionMs = c.currentPosition.coerceAtLeast(0),
                 durationMs = safeDuration(c),
                 shuffle = c.shuffleModeEnabled,
-                repeatMode = c.repeatMode,
+                repeatMode = preferredRepeatMode,
                 queue = queue.ifEmpty { it.queue },
                 queueIndex = queueIndex,
                 sourceTitle = sourceTitle,
@@ -1732,7 +1914,12 @@ class PlayerConnection(
         return resolver.resolve(track, force = force)
     }
 
-    private suspend fun Track.toMediaItem(audio: ResolvedAudio): MediaItem {
+    private fun MediaItem.sleepItemToken(): String? = mediaMetadata.extras?.getString(SLEEP_TIMER_ITEM_TOKEN)
+
+    private suspend fun Track.toMediaItem(
+        audio: ResolvedAudio,
+        itemToken: String = java.util.UUID.randomUUID().toString(),
+    ): MediaItem {
         // A retained cover keeps offline songs recognizable; otherwise use the
         // Spotify -> Apple iTunes -> YouTube Music lookup, never a video frame.
         val artwork = downloads?.coverUri(this)
@@ -1747,6 +1934,7 @@ class PlayerConnection(
                 artwork?.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
                 setExtras(
                     Bundle().apply {
+                        putString(SLEEP_TIMER_ITEM_TOKEN, itemToken)
                         putStreamDetails(audio.asStreamDetails())
                     },
                 )

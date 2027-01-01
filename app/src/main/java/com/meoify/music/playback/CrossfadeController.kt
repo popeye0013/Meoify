@@ -33,6 +33,7 @@ internal class CrossfadeController(
     private val primary: ExoPlayer,
     private val createSecondary: () -> ExoPlayer,
     settings: StateFlow<AppSettings>,
+    private val sleepTimerPlayback: StateFlow<SleepTimerPlaybackPolicy>,
     private val scope: CoroutineScope,
 ) {
     @Volatile
@@ -44,32 +45,46 @@ internal class CrossfadeController(
     private var monitor: Job? = null
     private var fade: Job? = null
     private var secondary: ExoPlayer? = null
+    private var settingsJob: Job? = null
+    private var sleepTimerJob: Job? = null
+    private var disposed = false
+
+    private val boundaryArmed: Boolean get() = sleepTimerPlayback.value.timer.isBoundary
 
     /** Zero means no fade is running, so there is nothing to restore. */
     private var baseVolume = 0f
 
     init {
-        scope.launch {
+        settingsJob = scope.launch {
             settings.collect { state ->
                 val requested = state.crossfadeSeconds.coerceIn(0, 12) * 1_000L
                 if (requested == durationMs) return@collect
                 durationMs = requested
-                if (durationMs == 0L) {
-                    cancel()
-                } else {
-                    startMonitor()
-                }
+                if (durationMs == 0L) cancel()
+                startMonitor()
+            }
+        }
+        sleepTimerJob = scope.launch {
+            sleepTimerPlayback.collect { policy ->
+                if (policy.timer.isBoundary) cancel()
+                startMonitor()
             }
         }
     }
 
     private fun startMonitor() {
         monitor?.cancel()
+        monitor = null
+        // Cancelling a fade alone is insufficient: the monitor would start a
+        // fresh overlap on its next tick. Read policy synchronously as well so
+        // no overlap can slip in before the policy collector is dispatched.
+        if (disposed || boundaryArmed || durationMs <= 0L) return
         monitor = scope.launch {
             while (isActive) {
                 val overlap = durationMs
                 if (
                     overlap > 0L &&
+                    !boundaryArmed &&
                     !fading &&
                     primary.isPlaying &&
                     primary.repeatMode != Player.REPEAT_MODE_ONE &&
@@ -89,7 +104,7 @@ internal class CrossfadeController(
 
     private suspend fun runCrossfade() {
         val overlap = durationMs
-        if (overlap <= 0L || fading) return
+        if (overlap <= 0L || fading || disposed || boundaryArmed) return
         fading = true
 
         val fromIndex = primary.currentMediaItemIndex
@@ -124,7 +139,7 @@ internal class CrossfadeController(
             val steps = 40
             val stepDelay = (overlap.toFloat() / steps).roundToLong().coerceAtLeast(1L)
             repeat(steps + 1) { step ->
-                if (!coroutineContext.isActive) return@repeat
+                if (!coroutineContext.isActive || boundaryArmed) return
                 val progress = step.toFloat() / steps
                 primary.volume = baseVolume * (1f - progress)
                 incoming.volume = baseVolume * progress
@@ -133,7 +148,7 @@ internal class CrossfadeController(
 
             // The user may have skipped while the fade was warming up. Never
             // move the primary player if it is no longer on the outgoing song.
-            if (primary.currentMediaItemIndex == fromIndex) {
+            if (!boundaryArmed && primary.currentMediaItemIndex == fromIndex) {
                 val reached = incoming.currentPosition.coerceAtLeast(0L)
                 // Clearing the flag first stops our own discontinuity listener
                 // from treating the hand-off seek as a user seek.
@@ -191,6 +206,9 @@ internal class CrossfadeController(
     }
 
     fun dispose() {
+        disposed = true
+        settingsJob?.cancel()
+        sleepTimerJob?.cancel()
         monitor?.cancel()
         monitor = null
         cancel()
