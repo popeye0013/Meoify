@@ -2,8 +2,8 @@ package com.meoify.music.util
 
 /**
  * Lightweight offline transliterator for non-Latin lyrics (Devanagari/Hindi,
- * Hangul/Korean, Hiragana/Katakana, Cyrillic, and Greek) so users can read
- * lyrics in Latin script with zero network calls or heavy ML dependencies.
+ * Tamil, Malayalam, Hangul/Korean, Hiragana/Katakana, Cyrillic, and Greek) so
+ * users can read lyrics in Latin script with zero network calls or heavy ML dependencies.
  */
 object LyricRomanizer {
     private val cyrillic = mapOf(
@@ -40,6 +40,44 @@ object LyricRomanizer {
         'ा' to "aa", 'ि' to "i", 'ी' to "ee", 'ु' to "u", 'ू' to "oo",
         'ृ' to "ri", 'े' to "e", 'ै' to "ai", 'ो' to "o", 'ौ' to "au",
         'ं' to "n", 'ँ' to "n", 'ः' to "h", '्' to "",
+    )
+
+    private val tamilConsonants = mapOf(
+        '\u0B95' to "k", '\u0B99' to "ng", '\u0B9A' to "ch", '\u0B9C' to "j", '\u0B9E' to "ny",
+        '\u0B9F' to "t", '\u0BA3' to "n", '\u0BA4' to "th", '\u0BA8' to "n", '\u0BA9' to "n",
+        '\u0BAA' to "p", '\u0BAE' to "m", '\u0BAF' to "y", '\u0BB0' to "r", '\u0BB1' to "r",
+        '\u0BB2' to "l", '\u0BB3' to "l", '\u0BB4' to "zh", '\u0BB5' to "v", '\u0BB6' to "sh",
+        '\u0BB7' to "sh", '\u0BB8' to "s", '\u0BB9' to "h",
+    )
+
+    private val tamilVowels = mapOf(
+        '\u0B85' to "a", '\u0B86' to "aa", '\u0B87' to "i", '\u0B88' to "ee",
+        '\u0B89' to "u", '\u0B8A' to "oo", '\u0B8E' to "e", '\u0B8F' to "ee",
+        '\u0B90' to "ai", '\u0B92' to "o", '\u0B93' to "oo", '\u0B94' to "au",
+        '\u0BBE' to "aa", '\u0BBF' to "i", '\u0BC0' to "ee", '\u0BC1' to "u",
+        '\u0BC2' to "oo", '\u0BC6' to "e", '\u0BC7' to "ee", '\u0BC8' to "ai",
+        '\u0BCA' to "o", '\u0BCB' to "oo", '\u0BCC' to "au", '\u0BCD' to "",
+    )
+
+    private val malayalamConsonants = mapOf(
+        '\u0D15' to "k", '\u0D16' to "kh", '\u0D17' to "g", '\u0D18' to "gh", '\u0D19' to "ng",
+        '\u0D1A' to "ch", '\u0D1B' to "chh", '\u0D1C' to "j", '\u0D1D' to "jh", '\u0D1E' to "ny",
+        '\u0D1F' to "t", '\u0D20' to "th", '\u0D21' to "d", '\u0D22' to "dh", '\u0D23' to "n",
+        '\u0D24' to "th", '\u0D25' to "th", '\u0D26' to "d", '\u0D27' to "dh", '\u0D28' to "n",
+        '\u0D2A' to "p", '\u0D2B' to "ph", '\u0D2C' to "b", '\u0D2D' to "bh", '\u0D2E' to "m",
+        '\u0D2F' to "y", '\u0D30' to "r", '\u0D31' to "r", '\u0D32' to "l", '\u0D33' to "l",
+        '\u0D34' to "zh", '\u0D35' to "v", '\u0D36' to "sh", '\u0D37' to "sh", '\u0D38' to "s",
+        '\u0D39' to "h", '\u0D7A' to "n", '\u0D7B' to "n", '\u0D7C' to "r", '\u0D7D' to "l", '\u0D7E' to "l",
+    )
+
+    private val malayalamVowels = mapOf(
+        '\u0D05' to "a", '\u0D06' to "aa", '\u0D07' to "i", '\u0D08' to "ee",
+        '\u0D09' to "u", '\u0D0A' to "oo", '\u0D0B' to "ri", '\u0D0E' to "e",
+        '\u0D0F' to "ee", '\u0D10' to "ai", '\u0D12' to "o", '\u0D13' to "oo", '\u0D14' to "au",
+        '\u0D3E' to "aa", '\u0D3F' to "i", '\u0D40' to "ee", '\u0D41' to "u",
+        '\u0D42' to "oo", '\u0D43' to "ri", '\u0D46' to "e", '\u0D47' to "ee",
+        '\u0D48' to "ai", '\u0D4A' to "o", '\u0D4B' to "oo", '\u0D4C' to "au",
+        '\u0D4D' to "", '\u0D02' to "m", '\u0D03' to "h",
     )
 
     private val kana = mapOf(
@@ -106,6 +144,24 @@ object LyricRomanizer {
                     }
                 }
                 ch in devanagariVowels -> out.append(devanagariVowels[ch])
+                // Tamil consonant + optional vowel sign / pulli
+                ch in tamilConsonants -> {
+                    out.append(tamilConsonants[ch])
+                    val next = input.getOrNull(i + 1)
+                    if (next == null || next !in tamilVowels) {
+                        if (next != null && next in tamilConsonants) out.append('a')
+                    }
+                }
+                ch in tamilVowels -> out.append(tamilVowels[ch])
+                // Malayalam consonant + optional vowel sign / virama
+                ch in malayalamConsonants -> {
+                    out.append(malayalamConsonants[ch])
+                    val next = input.getOrNull(i + 1)
+                    if (next == null || next !in malayalamVowels) {
+                        if (next != null && next in malayalamConsonants) out.append('a')
+                    }
+                }
+                ch in malayalamVowels -> out.append(malayalamVowels[ch])
                 // Kana
                 ch in kana -> out.append(kana[ch])
                 // Cyrillic

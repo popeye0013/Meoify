@@ -225,11 +225,6 @@ data class LibraryData(
     fun isLiked(trackId: String): Boolean = liked.any { it.id == trackId }
 }
 
-enum class AppFont(val label: String) {
-    GOOGLE_SANS_FLEX("Google Sans Flex"),
-    GOOGLE_SANS_ROUNDED("Google Sans Rounded"),
-}
-
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
 enum class AudioQuality(
@@ -316,7 +311,6 @@ enum class ThemePreset(
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val appFont: AppFont = AppFont.GOOGLE_SANS_FLEX,
     /** Palette source for the app theme engine. */
     val themePreset: ThemePreset = ThemePreset.DYNAMIC,
     /** When enabled, the app theme follows the current album artwork colors. */

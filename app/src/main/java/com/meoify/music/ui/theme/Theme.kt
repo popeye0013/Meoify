@@ -127,18 +127,14 @@ fun MeoifyTheme(
 
     MeoifyStatusBarStyle(color = colorScheme.background)
 
-    val activeFontFamily = when (settings.appFont) {
-        com.meoify.music.data.model.AppFont.GOOGLE_SANS_FLEX -> GoogleSansFlex
-        com.meoify.music.data.model.AppFont.GOOGLE_SANS_ROUNDED -> GoogleSansRounded
-    }
     MaterialTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
-        typography = typographyFor(settings.appFont),
+        typography = MeoifyTypography,
         shapes = MeoifyShapes,
     ) {
         CompositionLocalProvider(
-            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = activeFontFamily),
+            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = GoogleSansFlex),
             content = content,
         )
     }

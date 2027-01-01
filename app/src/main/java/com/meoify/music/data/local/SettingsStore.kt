@@ -63,7 +63,6 @@ class SettingsStore(private val context: Context) {
 
     private object Keys {
         val theme = stringPreferencesKey("theme")
-        val appFont = stringPreferencesKey("app_font")
         val dynamic = booleanPreferencesKey("dynamic_color")
         val themePreset = stringPreferencesKey("theme_preset")
         val useAlbumArtTheme = booleanPreferencesKey("use_album_art_theme")
@@ -134,9 +133,6 @@ class SettingsStore(private val context: Context) {
             AppSettings(
                 themeMode = runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "") }
                     .getOrDefault(ThemeMode.SYSTEM),
-                appFont = runCatching {
-                    com.meoify.music.data.model.AppFont.valueOf(prefs[Keys.appFont] ?: "")
-                }.getOrDefault(com.meoify.music.data.model.AppFont.GOOGLE_SANS_FLEX),
                 themePreset = runCatching {
                     when (prefs[Keys.themePreset]) {
                         "SAGE" -> ThemePreset.GREEN
@@ -451,10 +447,6 @@ class SettingsStore(private val context: Context) {
 
     fun setPersistentShuffle(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.persistentShuffle] = enabled }
-    }
-
-    fun setAppFont(font: com.meoify.music.data.model.AppFont) = scope.launch {
-        context.settingsStore.edit { it[Keys.appFont] = font.name }
     }
 
     /** Remembers the release version whose home-screen update popup was skipped. */

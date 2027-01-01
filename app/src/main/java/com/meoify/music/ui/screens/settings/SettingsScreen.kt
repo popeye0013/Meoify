@@ -614,22 +614,55 @@ fun SettingsScreen(
                         }
                     }
                 }
-                val pages = buildList {
-                    add(Triple(SettingsPage.APPEARANCE, MeoifyIcons.ColorLens, appearanceSummary))
-                    add(Triple(SettingsPage.PLAYBACK, MeoifyIcons.GraphicEq, playbackSummary))
+                val generalPages = listOf(
+                    Triple(SettingsPage.APPEARANCE, MeoifyIcons.ColorLens, appearanceSummary),
+                    Triple(SettingsPage.PLAYBACK, MeoifyIcons.GraphicEq, playbackSummary),
+                )
+                val storagePages = buildList {
                     add(Triple(SettingsPage.OFFLINE, MeoifyIcons.Download, offlineSummary))
                     if (settings.ytCookies != null) {
                         add(Triple(SettingsPage.SYNC, MeoifyIcons.CloudSync, syncSummary))
                     }
                     add(Triple(SettingsPage.LIBRARY, MeoifyIcons.AutoAwesome, librarySummary))
-                    add(Triple(SettingsPage.BACKUP, MeoifyIcons.Backup, backupSummary))
-                    add(Triple(SettingsPage.ABOUT, MeoifyIcons.Badge, aboutSummary))
                 }
+                val infoPages = listOf(
+                    Triple(SettingsPage.BACKUP, MeoifyIcons.Backup, backupSummary),
+                    Triple(SettingsPage.ABOUT, MeoifyIcons.Badge, aboutSummary),
+                )
                 item {
                     Spacer(Modifier.height(6.dp))
+                    SettingsSectionLabel("General")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        pages.forEachIndexed { idx, (page, icon, summary) ->
-                            ConnectedSettingItem(idx, pages.size) {
+                        generalPages.forEachIndexed { idx, (page, icon, summary) ->
+                            ConnectedSettingItem(idx, generalPages.size) {
+                                ActionRow(
+                                    icon = icon,
+                                    title = page.title,
+                                    subtitle = summary,
+                                    onClick = { selectedPage = page },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Storage & Sync")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        storagePages.forEachIndexed { idx, (page, icon, summary) ->
+                            ConnectedSettingItem(idx, storagePages.size) {
+                                ActionRow(
+                                    icon = icon,
+                                    title = page.title,
+                                    subtitle = summary,
+                                    onClick = { selectedPage = page },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Data & Info")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        infoPages.forEachIndexed { idx, (page, icon, summary) ->
+                            ConnectedSettingItem(idx, infoPages.size) {
                                 ActionRow(
                                     icon = icon,
                                     title = page.title,
@@ -723,47 +756,9 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    SettingsSectionLabel("Typography & Display")
+                    SettingsSectionLabel("Display & Motion")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 5) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = "App font",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = if (settings.appFont == com.meoify.music.data.model.AppFont.GOOGLE_SANS_ROUNDED) {
-                                        "Rounded Pixel-style typography"
-                                    } else {
-                                        "Bundled Google Sans Flex"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    com.meoify.music.data.model.AppFont.entries.forEach { font ->
-                                        PillChip(
-                                            label = font.label.removePrefix("Google Sans "),
-                                            selected = settings.appFont == font,
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            onClick = { app.container.settings.setAppFont(font) },
-                                            modifier = Modifier.weight(1f),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        ConnectedSettingItem(1, 5) {
+                        ConnectedSettingItem(0, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.AutoAwesome,
                                 title = "Use Smooth Corners",
@@ -772,7 +767,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setSmoothCorners(it) },
                             )
                         }
-                        ConnectedSettingItem(2, 5) {
+                        ConnectedSettingItem(1, 4) {
                             ActionRow(
                                 icon = MeoifyIcons.BlurOn,
                                 title = "Frosted Glass (Beta)",
@@ -780,7 +775,7 @@ fun SettingsScreen(
                                 onClick = { showBlurSettingsDialog = true },
                             )
                         }
-                        ConnectedSettingItem(3, 5) {
+                        ConnectedSettingItem(2, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.Speed,
                                 title = "High refresh rate",
@@ -789,7 +784,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
                             )
                         }
-                        ConnectedSettingItem(4, 5) {
+                        ConnectedSettingItem(3, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.DarkMode,
                                 title = "Pure black",
@@ -995,7 +990,7 @@ fun SettingsScreen(
                             ToggleRow(
                                 icon = MeoifyIcons.Lyrics,
                                 title = "Romanize lyrics",
-                                subtitle = "Show non-Latin lyrics (Hindi, Korean, Japanese, Cyrillic, Greek) in Latin script",
+                                subtitle = "Show non-Latin lyrics (Hindi, Tamil, Malayalam, Korean, Japanese, Cyrillic, Greek) in Latin script",
                                 checked = settings.romanizeLyrics,
                                 onCheckedChange = { app.container.settings.setRomanizeLyrics(it) },
                             )
