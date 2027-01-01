@@ -1262,16 +1262,11 @@ private fun PlayerControls(
             }
 
             val isBt = !state.muted && state.outputType.isBluetoothAudio()
-            val outputActive = state.muted || isBt
             val outputShape = com.meoify.music.ui.components.connectedHorizontalItemShape(1, 3, outer = 24.dp, inner = 8.dp)
             Surface(
                 onClick = onShowVolume,
                 shape = outputShape,
-                color = if (outputActive) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                },
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp),
@@ -1281,7 +1276,7 @@ private fun PlayerControls(
                         Icon(
                             imageVector = MeoifyIcons.VolumeOff,
                             contentDescription = "Muted",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
                     } else {
@@ -1306,7 +1301,7 @@ private fun PlayerControls(
                                 imageVector = icon,
                                 contentDescription = "Volume and output device: ${outputLabel(state.outputType)}",
                                 tint = if (isBt) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                    MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
                                 },
