@@ -63,6 +63,7 @@ class SettingsStore(private val context: Context) {
 
     private object Keys {
         val theme = stringPreferencesKey("theme")
+        val appFont = stringPreferencesKey("app_font")
         val dynamic = booleanPreferencesKey("dynamic_color")
         val themePreset = stringPreferencesKey("theme_preset")
         val useAlbumArtTheme = booleanPreferencesKey("use_album_art_theme")
@@ -102,6 +103,9 @@ class SettingsStore(private val context: Context) {
         val libraryGrid = booleanPreferencesKey("library_grid")
         val librarySort = stringPreferencesKey("library_sort")
         val lyricsPreview = booleanPreferencesKey("lyrics_preview")
+        val romanizeLyrics = booleanPreferencesKey("romanize_lyrics")
+        val centerAlignedLyrics = booleanPreferencesKey("center_aligned_lyrics")
+        val persistentShuffle = booleanPreferencesKey("persistent_shuffle")
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
         val offlineMode = booleanPreferencesKey("offline_mode")
         val includePrereleases = booleanPreferencesKey("include_prereleases")
@@ -130,6 +134,9 @@ class SettingsStore(private val context: Context) {
             AppSettings(
                 themeMode = runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "") }
                     .getOrDefault(ThemeMode.SYSTEM),
+                appFont = runCatching {
+                    com.meoify.music.data.model.AppFont.valueOf(prefs[Keys.appFont] ?: "")
+                }.getOrDefault(com.meoify.music.data.model.AppFont.GOOGLE_SANS_FLEX),
                 themePreset = runCatching {
                     when (prefs[Keys.themePreset]) {
                         "SAGE" -> ThemePreset.GREEN
@@ -191,6 +198,9 @@ class SettingsStore(private val context: Context) {
                 libraryGridView = prefs[Keys.libraryGrid] ?: false,
                 librarySort = prefs[Keys.librarySort] ?: "RECENT",
                 lyricsPreview = prefs[Keys.lyricsPreview] ?: false,
+                romanizeLyrics = prefs[Keys.romanizeLyrics] ?: false,
+                centerAlignedLyrics = prefs[Keys.centerAlignedLyrics] ?: false,
+                persistentShuffle = prefs[Keys.persistentShuffle] ?: true,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
                 offlineMode = prefs[Keys.offlineMode] ?: false,
                 includePrereleases = prefs[Keys.includePrereleases] ?: false,
@@ -429,6 +439,22 @@ class SettingsStore(private val context: Context) {
     /** Remembers the synced-lyrics preview toggle on Now Playing. */
     fun setLyricsPreview(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.lyricsPreview] = enabled }
+    }
+
+    fun setRomanizeLyrics(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.romanizeLyrics] = enabled }
+    }
+
+    fun setCenterAlignedLyrics(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.centerAlignedLyrics] = enabled }
+    }
+
+    fun setPersistentShuffle(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.persistentShuffle] = enabled }
+    }
+
+    fun setAppFont(font: com.meoify.music.data.model.AppFont) = scope.launch {
+        context.settingsStore.edit { it[Keys.appFont] = font.name }
     }
 
     /** Remembers the release version whose home-screen update popup was skipped. */

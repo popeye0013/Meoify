@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -1097,14 +1098,36 @@ private fun HomeHeader(
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
                                 badgeDot = listenTogetherActive,
-                                shape = connectedVerticalItemShape(0, 4, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(0, 5, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenListenTogether()
                                 },
                             )
 
-                            // 2. Spatial & EQ
+                            // 2. Cast
+                            PreferencesMenuRow(
+                                icon = Icons.Rounded.Cast,
+                                title = "Cast",
+                                subtitle = "Cast audio to TV or speakers",
+                                iconBg = scheme.primaryContainer,
+                                iconTint = scheme.onPrimaryContainer,
+                                titleColor = modalText,
+                                subtitleColor = modalSubtext,
+                                shape = connectedVerticalItemShape(1, 5, outer = 20.dp, inner = 6.dp),
+                                onClick = {
+                                    profileMenuOpen = false
+                                    val castIntent = android.content.Intent(
+                                        android.provider.Settings.ACTION_CAST_SETTINGS,
+                                    )
+                                    val opened = runCatching { context.startActivity(castIntent) }.isSuccess
+                                    if (!opened) {
+                                        actions.showSnackbar("No cast settings available on this device")
+                                    }
+                                },
+                            )
+
+                            // 3. Spatial & EQ
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.GraphicEq,
                                 title = "Spatial & EQ",
@@ -1113,14 +1136,14 @@ private fun HomeHeader(
                                 iconTint = scheme.onSecondaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(1, 4, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(2, 5, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenEqualizer()
                                 },
                             )
 
-                            // 3. Offline mode (with working toggle switch)
+                            // 4. Offline mode (with working toggle switch)
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.CloudOff,
                                 title = "Offline mode",
@@ -1133,7 +1156,7 @@ private fun HomeHeader(
                                 iconTint = scheme.onTertiaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(2, 4, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(3, 5, outer = 20.dp, inner = 6.dp),
                                 trailing = {
                                     Switch(
                                         checked = offlineMode,
@@ -1143,7 +1166,7 @@ private fun HomeHeader(
                                 onClick = { onToggleOfflineMode(!offlineMode) },
                             )
 
-                            // 4. Settings
+                            // 5. Settings
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.Settings,
                                 title = "Settings",
@@ -1152,7 +1175,7 @@ private fun HomeHeader(
                                 iconTint = scheme.primary,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(4, 5, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenSettings()

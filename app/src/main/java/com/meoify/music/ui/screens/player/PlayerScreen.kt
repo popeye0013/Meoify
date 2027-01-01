@@ -1777,55 +1777,76 @@ private fun LyricsView(
                         )
                     }
 
-                    lyrics.synced && lyrics.lines.isNotEmpty() -> LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(vertical = 70.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(lyrics.lines.size) { index ->
-                            val line = lyrics.lines[index]
-                            val active = index == currentIndex
-                            Text(
-                                text = line.text.ifBlank { "♪" },
-                                style = if (active) {
-                                    MaterialTheme.typography.headlineSmall.copy(
-                                        shadow = androidx.compose.ui.graphics.Shadow(
-                                            color = accent.copy(alpha = 0.85f),
-                                            blurRadius = 22f,
-                                        ),
-                                    )
+                    lyrics.synced && lyrics.lines.isNotEmpty() -> {
+                        val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
+                        val centerAligned = com.meoify.music.ui.navigation.LocalSettings.current.centerAlignedLyrics
+                        val lineAlign = if (centerAligned) TextAlign.Center else TextAlign.Start
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(vertical = 70.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(lyrics.lines.size) { index ->
+                                val line = lyrics.lines[index]
+                                val active = index == currentIndex
+                                val rawText = line.text.ifBlank { "♪" }
+                                val shownText = if (romanize) {
+                                    com.meoify.music.util.LyricRomanizer.romanize(rawText)
                                 } else {
-                                    MaterialTheme.typography.titleMedium
-                                },
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = 0.38f
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = tapInteraction,
-                                        indication = null,
-                                    ) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSeek(line.timeMs)
-                                    }
-                                    .padding(vertical = 9.dp),
-                            )
+                                    rawText
+                                }
+                                Text(
+                                    text = shownText,
+                                    textAlign = lineAlign,
+                                    style = if (active) {
+                                        MaterialTheme.typography.headlineSmall.copy(
+                                            shadow = androidx.compose.ui.graphics.Shadow(
+                                                color = accent.copy(alpha = 0.85f),
+                                                blurRadius = 22f,
+                                            ),
+                                        )
+                                    } else {
+                                        MaterialTheme.typography.titleMedium
+                                    },
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(
+                                        alpha = 0.38f
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(
+                                            interactionSource = tapInteraction,
+                                            indication = null,
+                                        ) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSeek(line.timeMs)
+                                        }
+                                        .padding(vertical = 9.dp),
+                                )
+                            }
                         }
                     }
 
-                    else -> LazyColumn(
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        item {
-                            Text(
-                                text = lyrics.plain.orEmpty(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
-                            )
+                    else -> {
+                        val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
+                        val centerAligned = com.meoify.music.ui.navigation.LocalSettings.current.centerAlignedLyrics
+                        val plainText = lyrics.plain.orEmpty().let { raw ->
+                            if (romanize) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+                        }
+                        LazyColumn(
+                            contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            item {
+                                Text(
+                                    text = plainText,
+                                    textAlign = if (centerAligned) TextAlign.Center else TextAlign.Start,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight * 1.5f,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }

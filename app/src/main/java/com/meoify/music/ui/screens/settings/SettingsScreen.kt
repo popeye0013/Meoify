@@ -723,9 +723,47 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    SettingsSectionLabel("Visuals & Feedback")
+                    SettingsSectionLabel("Typography & Display")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 6) {
+                        ConnectedSettingItem(0, 5) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "App font",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (settings.appFont == com.meoify.music.data.model.AppFont.GOOGLE_SANS_ROUNDED) {
+                                        "Rounded Pixel-style typography"
+                                    } else {
+                                        "Bundled Google Sans Flex"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    com.meoify.music.data.model.AppFont.entries.forEach { font ->
+                                        PillChip(
+                                            label = font.label.removePrefix("Google Sans "),
+                                            selected = settings.appFont == font,
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            onClick = { app.container.settings.setAppFont(font) },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        ConnectedSettingItem(1, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.AutoAwesome,
                                 title = "Use Smooth Corners",
@@ -734,7 +772,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setSmoothCorners(it) },
                             )
                         }
-                        ConnectedSettingItem(1, 6) {
+                        ConnectedSettingItem(2, 5) {
                             ActionRow(
                                 icon = MeoifyIcons.BlurOn,
                                 title = "Frosted Glass (Beta)",
@@ -742,7 +780,7 @@ fun SettingsScreen(
                                 onClick = { showBlurSettingsDialog = true },
                             )
                         }
-                        ConnectedSettingItem(2, 6) {
+                        ConnectedSettingItem(3, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.Speed,
                                 title = "High refresh rate",
@@ -751,16 +789,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setHighRefreshRate(it) },
                             )
                         }
-                        ConnectedSettingItem(3, 6) {
-                            ToggleRow(
-                                icon = MeoifyIcons.Vibration,
-                                title = "Haptic feedback",
-                                subtitle = "Play light feedback for gestures and controls",
-                                checked = settings.hapticsEnabled,
-                                onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
-                            )
-                        }
-                        ConnectedSettingItem(4, 6) {
+                        ConnectedSettingItem(4, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.DarkMode,
                                 title = "Pure black",
@@ -769,7 +798,20 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setPureBlack(it) },
                             )
                         }
-                        ConnectedSettingItem(5, 6) {
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Interface & Feedback")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 2) {
+                            ToggleRow(
+                                icon = MeoifyIcons.Vibration,
+                                title = "Haptic feedback",
+                                subtitle = "Play light feedback for gestures and controls",
+                                checked = settings.hapticsEnabled,
+                                onCheckedChange = { app.container.settings.setHapticsEnabled(it) },
+                            )
+                        }
+                        ConnectedSettingItem(1, 2) {
                             ActionRow(
                                 icon = MeoifyIcons.Layers,
                                 title = "Settings layout",
@@ -863,7 +905,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Audio & Behavior")
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 8) {
+                        ConnectedSettingItem(0, 5) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -904,7 +946,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        ConnectedSettingItem(1, 8) {
+                        ConnectedSettingItem(1, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.Timeline,
                                 title = "Gapless playback",
@@ -918,7 +960,7 @@ fun SettingsScreen(
                                 enabled = crossfadeSeconds == 0,
                             )
                         }
-                        ConnectedSettingItem(2, 8) {
+                        ConnectedSettingItem(2, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.VolumeUp,
                                 title = "Enable ReplayGain",
@@ -927,7 +969,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setVolumeNormalization(it) },
                             )
                         }
-                        ConnectedSettingItem(3, 8) {
+                        ConnectedSettingItem(3, 5) {
                             ToggleRow(
                                 icon = MeoifyIcons.QueueMusic,
                                 title = "Dynamic queue",
@@ -936,7 +978,42 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setDynamicQueue(it) },
                             )
                         }
-                        ConnectedSettingItem(4, 8) {
+                        ConnectedSettingItem(4, 5) {
+                            ToggleRow(
+                                icon = MeoifyIcons.Shuffle,
+                                title = "Persistent shuffle",
+                                subtitle = "Remember shuffle mode when restarting Meoify",
+                                checked = settings.persistentShuffle,
+                                onCheckedChange = { app.container.settings.setPersistentShuffle(it) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Lyrics")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 2) {
+                            ToggleRow(
+                                icon = MeoifyIcons.Lyrics,
+                                title = "Romanize lyrics",
+                                subtitle = "Show non-Latin lyrics (Hindi, Korean, Japanese, Cyrillic, Greek) in Latin script",
+                                checked = settings.romanizeLyrics,
+                                onCheckedChange = { app.container.settings.setRomanizeLyrics(it) },
+                            )
+                        }
+                        ConnectedSettingItem(1, 2) {
+                            ToggleRow(
+                                icon = MeoifyIcons.ViewAgenda,
+                                title = "Center-aligned lyrics",
+                                subtitle = "Center lyrics text on the full-screen Lyrics view",
+                                checked = settings.centerAlignedLyrics,
+                                onCheckedChange = { app.container.settings.setCenterAlignedLyrics(it) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSectionLabel("Devices & Background")
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ConnectedSettingItem(0, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.MusicNote,
                                 title = "External playback",
@@ -945,7 +1022,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setAllowExternalDevicesPlayback(it) },
                             )
                         }
-                        ConnectedSettingItem(5, 8) {
+                        ConnectedSettingItem(1, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.CloudSync,
                                 title = "Connected devices",
@@ -954,7 +1031,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setContinueOnConnectedDevices(it) },
                             )
                         }
-                        ConnectedSettingItem(6, 8) {
+                        ConnectedSettingItem(2, 4) {
                             ToggleRow(
                                 icon = MeoifyIcons.PushPin,
                                 title = "Pin media player",
@@ -963,7 +1040,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setPinMediaPlayer(it) },
                             )
                         }
-                        ConnectedSettingItem(7, 8) {
+                        ConnectedSettingItem(3, 4) {
                             val powerManager = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                             val batteryOptimized = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
                             ActionRow(
