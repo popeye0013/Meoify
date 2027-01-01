@@ -1106,6 +1106,8 @@ private fun HomeHeader(
                             )
 
                             // 2. Cast
+                            val castContext = LocalContext.current
+                            val castActions = LocalAppActions.current
                             PreferencesMenuRow(
                                 icon = Icons.Rounded.Cast,
                                 title = "Cast",
@@ -1120,9 +1122,9 @@ private fun HomeHeader(
                                     val castIntent = android.content.Intent(
                                         android.provider.Settings.ACTION_CAST_SETTINGS,
                                     )
-                                    val opened = runCatching { context.startActivity(castIntent) }.isSuccess
+                                    val opened = runCatching { castContext.startActivity(castIntent) }.isSuccess
                                     if (!opened) {
-                                        actions.showSnackbar("No cast settings available on this device")
+                                        castActions.showSnackbar("No cast settings available on this device")
                                     }
                                 },
                             )
