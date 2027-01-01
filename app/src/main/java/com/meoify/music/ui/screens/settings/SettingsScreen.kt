@@ -1506,68 +1506,79 @@ fun SettingsScreen(
                         showHeader = activePage == null,
                         onToggle = { aboutExpanded = !aboutExpanded },
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val appIcon = remember {
-                                        runCatching {
-                                            context.packageManager
-                                                .getApplicationIcon(context.packageName)
-                                                .toBitmap(144, 144)
-                                                .asImageBitmap()
-                                        }.getOrNull()
-                                    }
-                                    if (appIcon != null) {
-                                        Image(
-                                            bitmap = appIcon,
-                                            contentDescription = "Meoify icon",
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(14.dp)),
-                                        )
-                                    } else {
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(48.dp),
-                                        ) {
-                                            Icon(
-                                                MeoifyIcons.Badge,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(12.dp),
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                shape = connectedVerticalItemShape(0, 2, outer = 20.dp, inner = 6.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        val appIcon = remember {
+                                            runCatching {
+                                                context.packageManager
+                                                    .getApplicationIcon(context.packageName)
+                                                    .toBitmap(144, 144)
+                                                    .asImageBitmap()
+                                            }.getOrNull()
+                                        }
+                                        if (appIcon != null) {
+                                            Image(
+                                                bitmap = appIcon,
+                                                contentDescription = "Meoify icon",
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(14.dp)),
+                                            )
+                                        } else {
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                modifier = Modifier.size(48.dp),
+                                            ) {
+                                                Icon(
+                                                    MeoifyIcons.Badge,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.padding(12.dp),
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                text = "Meoify",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                            Text(
+                                                text = "Version $versionName",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "Meoify",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        )
-                                        Text(
-                                            text = "Version $versionName",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "Purr-fectly tuned: Spotify’s flow, YouTube’s catalog, and Material 3 design.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            }
+                            ConnectedSettingItem(1, 2) {
+                                ActionRow(
+                                    icon = MeoifyIcons.Code,
+                                    title = "Source Code",
+                                    subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
+                                    onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
                                 )
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(14.dp))
+                        SettingsSectionLabel("Updates")
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ConnectedSettingItem(0, 4) {
+                            ConnectedSettingItem(0, 3) {
                                 ActionRow(
                                     icon = MeoifyIcons.Tune,
                                     title = "Update channel",
@@ -1579,7 +1590,7 @@ fun SettingsScreen(
                                     onClick = { showUpdateChannelSheet = true },
                                 )
                             }
-                            ConnectedSettingItem(1, 4) {
+                            ConnectedSettingItem(1, 3) {
                                 ActionRow(
                                     icon = MeoifyIcons.Refresh,
                                     title = "Check for updates",
@@ -1608,7 +1619,7 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            ConnectedSettingItem(2, 4) {
+                            ConnectedSettingItem(2, 3) {
                                 ActionRow(
                                     icon = MeoifyIcons.History,
                                     title = "Recent updates",
@@ -1618,14 +1629,6 @@ fun SettingsScreen(
                                         "Changelogs for the last 5 releases"
                                     },
                                     onClick = { showChangelog = true },
-                                )
-                            }
-                            ConnectedSettingItem(3, 4) {
-                                ActionRow(
-                                    icon = MeoifyIcons.Code,
-                                    title = "Source Code",
-                                    subtitle = "github.com/${DeveloperInfo.HANDLE}/Meoify",
-                                    onClick = { context.openUrl(DeveloperInfo.REPO_URL) },
                                 )
                             }
                         }

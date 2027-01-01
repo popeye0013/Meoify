@@ -1616,8 +1616,9 @@ private fun LyricsView(
     var selectedIndices by remember(trackTitle, lyrics) { mutableStateOf(emptySet<Int>()) }
     var showShareLyricsSheet by remember { mutableStateOf(false) }
 
-    val selectableLines: List<String> = remember(lyrics, trackTitle, trackArtist) {
-        when {
+    val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
+    val selectableLines: List<String> = remember(lyrics, trackTitle, trackArtist, romanize) {
+        val raw = when {
             lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty() ->
                 lyrics.lines.map { it.text.ifBlank { "♪" } }
 
@@ -1632,6 +1633,13 @@ private fun LyricsView(
                 "Lights on the ceiling, the bass in the floor",
                 "Playing \"${trackTitle.ifBlank { "this song" }}\" forevermore",
             )
+        }
+        if (romanize) {
+            raw.map { line ->
+                if (line.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(line) else line
+            }
+        } else {
+            raw
         }
     }
 
@@ -1982,10 +1990,7 @@ private fun LyricsView(
         }
 
         if (showShareLyricsSheet && selectedIndices.isNotEmpty()) {
-            val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
-            val chosen = selectedIndices.sorted().mapNotNull { selectableLines.getOrNull(it) }.map { line ->
-                if (romanize && line.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(line) else line
-            }
+            val chosen = selectedIndices.sorted().mapNotNull { selectableLines.getOrNull(it) }
             ShareLyricsStorySheet(
                 trackTitle = trackTitle,
                 trackArtist = trackArtist,
