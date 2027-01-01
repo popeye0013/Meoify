@@ -17,6 +17,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -234,14 +235,11 @@ private fun SleepTimerButtonCard(
                 },
                 modifier = Modifier.weight(1f),
             )
-            if (selected) {
-                Icon(
-                    imageVector = MeoifyIcons.Check,
-                    contentDescription = null,
-                    tint = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                enabled = enabled,
+            )
         }
     }
 }

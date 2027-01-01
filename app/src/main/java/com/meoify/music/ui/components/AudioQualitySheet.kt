@@ -14,6 +14,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -96,13 +97,10 @@ fun AudioQualitySheet(
                                 },
                             )
                         }
-                        if (selected) {
-                            Icon(
-                                imageVector = MeoifyIcons.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        RadioButton(
+                            selected = selected,
+                            onClick = null,
+                        )
                     }
                 }
             }
@@ -181,13 +179,10 @@ fun VideoQualitySheet(
                                 },
                             )
                         }
-                        if (selected) {
-                            Icon(
-                                imageVector = MeoifyIcons.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        RadioButton(
+                            selected = selected,
+                            onClick = null,
+                        )
                     }
                 }
             }

@@ -70,6 +70,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -1411,13 +1412,10 @@ fun LibraryScreen(
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }

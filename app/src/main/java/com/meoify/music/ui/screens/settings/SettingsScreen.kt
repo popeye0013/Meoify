@@ -1824,13 +1824,10 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }
@@ -1913,14 +1910,10 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    imageVector = MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }
@@ -2000,14 +1993,10 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    imageVector = MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }
@@ -2090,13 +2079,10 @@ fun SettingsScreen(
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }

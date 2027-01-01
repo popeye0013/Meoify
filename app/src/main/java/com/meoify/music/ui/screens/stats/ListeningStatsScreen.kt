@@ -43,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -1042,14 +1043,10 @@ fun ListeningStatsScreen() {
                                     },
                                 )
                             }
-                            if (selected) {
-                                Icon(
-                                    imageVector = MeoifyIcons.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
                         }
                     }
                 }
