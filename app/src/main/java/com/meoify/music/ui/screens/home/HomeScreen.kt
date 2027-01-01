@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -1098,41 +1097,14 @@ private fun HomeHeader(
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
                                 badgeDot = listenTogetherActive,
-                                shape = connectedVerticalItemShape(0, 5, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(0, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenListenTogether()
                                 },
                             )
 
-                            // 2. Cast
-                            var showCastSheet by remember { mutableStateOf(false) }
-                            val castActions = LocalAppActions.current
-                            val castPlayerState = LocalPlayerState.current
-                            val castApp = LocalContext.current.applicationContext as MeoifyApplication
-                            PreferencesMenuRow(
-                                icon = Icons.Rounded.Cast,
-                                title = "Cast & Devices",
-                                subtitle = "Switch output or pair a new device",
-                                iconBg = scheme.primaryContainer,
-                                iconTint = scheme.onPrimaryContainer,
-                                titleColor = modalText,
-                                subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(1, 5, outer = 20.dp, inner = 6.dp),
-                                onClick = { showCastSheet = true },
-                            )
-                            if (showCastSheet) {
-                                com.meoify.music.ui.components.CastSheet(
-                                    selectedOutputDeviceId = castPlayerState.outputDeviceId,
-                                    onSelectOutputDevice = { device ->
-                                        castApp.container.player.selectAudioDevice(device)
-                                    },
-                                    onFeedback = castActions.showSnackbar,
-                                    onDismiss = { showCastSheet = false },
-                                )
-                            }
-
-                            // 3. Spatial & EQ
+                            // 2. Spatial & EQ
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.GraphicEq,
                                 title = "Spatial & EQ",
@@ -1141,14 +1113,14 @@ private fun HomeHeader(
                                 iconTint = scheme.onSecondaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(2, 5, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(1, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenEqualizer()
                                 },
                             )
 
-                            // 4. Offline mode (with working toggle switch)
+                            // 3. Offline mode (with working toggle switch)
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.CloudOff,
                                 title = "Offline mode",
@@ -1161,7 +1133,7 @@ private fun HomeHeader(
                                 iconTint = scheme.onTertiaryContainer,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(3, 5, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(2, 4, outer = 20.dp, inner = 6.dp),
                                 trailing = {
                                     Switch(
                                         checked = offlineMode,
@@ -1171,7 +1143,7 @@ private fun HomeHeader(
                                 onClick = { onToggleOfflineMode(!offlineMode) },
                             )
 
-                            // 5. Settings
+                            // 4. Settings
                             PreferencesMenuRow(
                                 icon = MeoifyIcons.Settings,
                                 title = "Settings",
@@ -1180,7 +1152,7 @@ private fun HomeHeader(
                                 iconTint = scheme.primary,
                                 titleColor = modalText,
                                 subtitleColor = modalSubtext,
-                                shape = connectedVerticalItemShape(4, 5, outer = 20.dp, inner = 6.dp),
+                                shape = connectedVerticalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
                                 onClick = {
                                     profileMenuOpen = false
                                     onOpenSettings()

@@ -1,8 +1,15 @@
 package com.meoify.music.ui.components
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -18,21 +25,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Headset
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.VolumeDown
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -43,9 +47,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,10 +63,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.meoify.music.playback.isBluetoothAudio
 
+/**
+ * Redesigned Material 3 Expressive Output, Volume & Cast bottom sheet for the
+ * Now Playing screen.
+ *
+ * Combines:
+ * - Active output hero card with battery readout and live volume slider
+ * - Connected output switcher (speaker, wired, USB, Bluetooth)
+ * - In-app nearby Bluetooth discovery & pairing (`createBond`)
+ * - System Cast / Wireless display launcher for Chromecast / Miracast TVs
+ */
+@SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VolumeSheet(
@@ -72,13 +91,24 @@ fun VolumeSheet(
 ) {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val bluetoothAdapter: BluetoothAdapter? = remember {
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    }
     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)) }
     var lastVolume by remember { mutableStateOf(volume.coerceAtLeast(1)) }
+    var devices by remember { mutableStateOf(outputDevices(context, audio)) }
+    val discovered = remember { mutableStateListOf<BluetoothDevice>() }
+    var scanning by remember { mutableStateOf(false) }
+    var pairingAddress by remember { mutableStateOf<String?>(null) }
+    var castStatus by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(selectedOutputDeviceId, selectedOutputType) {
         volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
         if (volume > 0) lastVolume = volume
+        devices = outputDevices(context, audio)
     }
+
     val isBluetooth = selectedOutputType.isBluetoothAudio()
     val batteryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onRefreshBattery(null)
@@ -89,6 +119,121 @@ fun VolumeSheet(
         ) batteryPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
     }
 
+    fun hasScanPermission(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) ==
+            PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+    } else {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    fun startDiscovery() {
+        val adapter = bluetoothAdapter ?: run {
+            castStatus = "Bluetooth isn't available on this device"
+            return
+        }
+        if (!adapter.isEnabled) {
+            castStatus = "Turn on Bluetooth to scan for nearby devices"
+            runCatching { context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+            return
+        }
+        runCatching {
+            discovered.clear()
+            castStatus = null
+            adapter.cancelDiscovery()
+            adapter.startDiscovery()
+            scanning = true
+        }.onFailure {
+            scanning = false
+            castStatus = "Couldn't start Bluetooth scan"
+        }
+    }
+
+    val scanPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.all { it }) {
+            startDiscovery()
+        } else {
+            castStatus = "Bluetooth permission is needed to find nearby devices"
+        }
+    }
+
+    fun requestScan() {
+        if (hasScanPermission()) {
+            startDiscovery()
+        } else {
+            val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            scanPermissionLauncher.launch(perms)
+        }
+    }
+
+    DisposableEffect(context, bluetoothAdapter) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }
+                        if (device != null && discovered.none { it.address == device.address }) {
+                            val hasName = runCatching { !device.name.isNullOrBlank() }.getOrDefault(false)
+                            if (hasName) discovered.add(device)
+                        }
+                    }
+                    BluetoothAdapter.ACTION_DISCOVERY_STARTED -> scanning = true
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> scanning = false
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        }
+                        val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+                        if (device != null && device.address == pairingAddress) {
+                            when (state) {
+                                BluetoothDevice.BOND_BONDED -> {
+                                    pairingAddress = null
+                                    castStatus = "Paired with ${device.safeName()}"
+                                }
+                                BluetoothDevice.BOND_NONE -> {
+                                    pairingAddress = null
+                                    castStatus = "Pairing cancelled or failed"
+                                }
+                            }
+                        }
+                        devices = outputDevices(context, audio)
+                    }
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
+        onDispose {
+            runCatching { bluetoothAdapter?.cancelDiscovery() }
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
     fun setVolume(value: Int) {
         val level = value.coerceIn(0, max)
         volume = level
@@ -96,92 +241,409 @@ fun VolumeSheet(
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
     }
 
-    val devices = remember(selectedOutputType, selectedOutputDeviceId) { outputDevices(context, audio) }
     val current = devices.firstOrNull { it.device.id == selectedOutputDeviceId } ?: devices.firstOrNull()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-            Text("Output & volume", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Choose where audio plays and adjust volume", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .heightIn(max = 620.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 22.dp),
+        ) {
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cast,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Output & Cast",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Adjust volume, switch output, or pair a device",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
-            Spacer(Modifier.height(18.dp))
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Spacer(Modifier.height(16.dp))
+
+            // Active output & volume hero card
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(44.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(42.dp),
+                        ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(current?.icon ?: MeoifyIcons.Speaker, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Icon(
+                                    imageVector = current?.icon ?: MeoifyIcons.Speaker,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(21.dp),
+                                )
                             }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(current?.title ?: "Phone speaker", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(if (isBluetooth && bluetoothBattery != null) "${current?.subtitle ?: "Bluetooth"} · $bluetoothBattery%" else current?.subtitle ?: "Built-in speaker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = current?.title ?: "Phone speaker",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (isBluetooth && bluetoothBattery != null) {
+                                    "${current?.subtitle ?: "Bluetooth"} · $bluetoothBattery%"
+                                } else {
+                                    current?.subtitle ?: "Built-in speaker"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Text("${volume * 100 / max}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Text(
+                                text = "${volume * 100 / max}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { setVolume(if (volume == 0) lastVolume else 0) }, modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                            Icon(if (volume == 0) MeoifyIcons.VolumeOff else MeoifyIcons.VolumeDown, contentDescription = if (volume == 0) "Unmute" else "Mute")
+                        IconButton(
+                            onClick = { setVolume(if (volume == 0) lastVolume else 0) },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        ) {
+                            Icon(
+                                if (volume == 0) MeoifyIcons.VolumeOff else MeoifyIcons.VolumeDown,
+                                contentDescription = if (volume == 0) "Unmute" else "Mute",
+                            )
                         }
                         Slider(
                             value = volume.toFloat(),
                             onValueChange = { setVolume(it.toInt()) },
                             valueRange = 0f..max.toFloat(),
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary)
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                            ),
                         )
-                        IconButton(onClick = { setVolume((volume + 1).coerceAtMost(max)) }, modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                        IconButton(
+                            onClick = { setVolume((volume + 1).coerceAtMost(max)) },
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        ) {
                             Icon(MeoifyIcons.VolumeUp, contentDescription = "Volume up")
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
-            Text("Devices", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
-            devices.forEach { output ->
-                val selected = output.device.id == selectedOutputDeviceId || (selectedOutputDeviceId == null && output.isBuiltIn)
-                Surface(
-                    onClick = { onSelectDevice(output.device) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = CircleShape, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.size(40.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Icon(output.icon, null, tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) }
+            // Connected devices
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Connected outputs",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                devices.forEachIndexed { idx, output ->
+                    val selected = output.device.id == selectedOutputDeviceId ||
+                        (selectedOutputDeviceId == null && output.isBuiltIn)
+                    Surface(
+                        onClick = {
+                            onSelectDevice(output.device)
+                            castStatus = null
+                        },
+                        shape = connectedVerticalItemShape(idx, devices.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        output.icon,
+                                        contentDescription = null,
+                                        tint = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    output.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    output.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    MeoifyIcons.Check,
+                                    contentDescription = "Active output",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(output.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
-                            Text(output.subtitle, style = MaterialTheme.typography.bodySmall, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (selected) Icon(MeoifyIcons.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-            FilledTonalButton(onClick = {
-                runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Icon(MeoifyIcons.Bluetooth, null, Modifier.size(18.dp))
+            // In-app Bluetooth discovery & pairing
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Pair new device",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledTonalButton(
+                    onClick = {
+                        if (scanning) {
+                            runCatching { bluetoothAdapter?.cancelDiscovery() }
+                            scanning = false
+                        } else {
+                            requestScan()
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                ) {
+                    if (scanning) {
+                        ExpressiveLoadingIndicator(modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Stop", fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Icon(MeoifyIcons.Bluetooth, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Scan", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            if (discovered.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = castStatus ?: if (scanning) {
+                            "Scanning for nearby Bluetooth speakers and headsets…"
+                        } else {
+                            "Tap Scan to discover and pair nearby Bluetooth devices right here."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            } else {
+                if (castStatus != null) {
+                    Text(
+                        text = castStatus!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    discovered.forEachIndexed { idx, device ->
+                        val isBonded = runCatching { device.bondState == BluetoothDevice.BOND_BONDED }.getOrDefault(false)
+                        val isPairing = pairingAddress == device.address
+                        Surface(
+                            onClick = {
+                                if (!hasScanPermission()) {
+                                    requestScan()
+                                    return@Surface
+                                }
+                                if (isBonded) {
+                                    castStatus = "${device.safeName()} is already paired"
+                                    return@Surface
+                                }
+                                runCatching {
+                                    bluetoothAdapter?.cancelDiscovery()
+                                    scanning = false
+                                    pairingAddress = device.address
+                                    val started = device.createBond()
+                                    castStatus = if (started) {
+                                        "Pairing with ${device.safeName()}…"
+                                    } else {
+                                        pairingAddress = null
+                                        "Couldn't start pairing with ${device.safeName()}"
+                                    }
+                                }.onFailure {
+                                    pairingAddress = null
+                                    castStatus = "Couldn't pair with ${device.safeName()}"
+                                }
+                            },
+                            shape = connectedVerticalItemShape(idx, discovered.size, outer = 20.dp, inner = 6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(38.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = device.classIcon(),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(19.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = device.safeName(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = when {
+                                            isPairing -> "Pairing…"
+                                            isBonded -> "Paired"
+                                            else -> "Tap to pair"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = {
+                    val opened = runCatching {
+                        context.startActivity(Intent(Settings.ACTION_CAST_SETTINGS))
+                    }.isSuccess
+                    if (!opened) {
+                        castStatus = "No cast settings available on this device"
+                    }
+                },
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(Icons.Rounded.Cast, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Pair new device")
+                Text("Cast to TV / Wireless display", fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
-private data class AudioOutput(val key: String, val title: String, val subtitle: String, val device: AudioDeviceInfo, val icon: ImageVector, val isBuiltIn: Boolean)
+private data class AudioOutput(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val device: AudioDeviceInfo,
+    val icon: ImageVector,
+    val isBuiltIn: Boolean,
+)
 
 private fun outputDevices(context: Context, audio: AudioManager): List<AudioOutput> {
     val devices = runCatching { audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
@@ -200,7 +662,9 @@ private fun outputDevices(context: Context, audio: AudioManager): List<AudioOutp
         .fold(mutableListOf<AudioDeviceInfo>()) { acc, device ->
             val dominated = acc.any { existing -> samePhysicalOutput(existing, device) }
             if (!dominated) {
-                val replaceIndex = acc.indexOfFirst { existing -> samePhysicalOutput(device, existing) && device.bluetoothPriority() < existing.bluetoothPriority() }
+                val replaceIndex = acc.indexOfFirst { existing ->
+                    samePhysicalOutput(device, existing) && device.bluetoothPriority() < existing.bluetoothPriority()
+                }
                 if (replaceIndex >= 0) acc[replaceIndex] = device else acc += device
             }
             acc
@@ -210,8 +674,6 @@ private fun outputDevices(context: Context, audio: AudioManager): List<AudioOutp
             if (bt.size <= 1) deduped else {
                 val a2dp = bt.filter { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
                 if (a2dp.isNotEmpty()) {
-                    // Prefer classic A2DP media endpoints; BLE/SCO duplicates often
-                    // appear as a second entry for the same earbuds.
                     deduped.filter { !it.type.isBluetoothAudio() } + a2dp
                 } else {
                     deduped
@@ -222,7 +684,14 @@ private fun outputDevices(context: Context, audio: AudioManager): List<AudioOutp
         AudioOutput("builtin-speaker", "Phone speaker", "Built-in speaker", device, MeoifyIcons.Speaker, true)
     }) + others.map { device ->
         val name = device.productName()
-        AudioOutput(device.outputKey(), name.ifBlank { outputLabel(device.type) }, outputLabel(device.type), device, outputIcon(device.type), false)
+        AudioOutput(
+            device.outputKey(),
+            name.ifBlank { outputLabel(device.type) },
+            outputLabel(device.type),
+            device,
+            outputIcon(device.type),
+            false,
+        )
     }
 }
 
@@ -260,34 +729,42 @@ private fun AudioDeviceInfo.isKnownOutputType(): Boolean = when (type) {
     AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_LINE_DIGITAL -> true
     else -> if (Build.VERSION.SDK_INT >= 31) type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER else false
 }
+
 private fun AudioDeviceInfo.isBuiltInSpeaker(): Boolean =
     type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER || type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE
-private fun AudioDeviceInfo.bluetoothKey(): String { val addr = runCatching { address }.getOrNull()?.trim().orEmpty(); return if (type.isBluetoothAudio() && addr.isNotBlank()) "bt|$addr" else outputKey() }
+
 private fun localBluetoothAddress(context: Context): String? = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val mgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+        val mgr = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return null
         mgr?.adapter?.address
     } else {
         @Suppress("DEPRECATION")
-        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.address
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.address
     }
-} catch (_: Exception) { null }
+} catch (_: Exception) {
+    null
+}
+
 private fun AudioDeviceInfo.outputKey(): String = "${type}|${productName().lowercase()}"
 private fun AudioDeviceInfo.productName(): String = runCatching { productName?.toString()?.trim() }.getOrNull().orEmpty()
+
 fun outputIcon(type: Int): ImageVector = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> MeoifyIcons.Bluetooth
     AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> MeoifyIcons.Headset
     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> MeoifyIcons.Usb
     else -> MeoifyIcons.Speaker
 }
+
 fun batteryIcon(level: Int?): ImageVector = MeoifyIcons.battery(level)
+
 fun batteryColor(level: Int?): Color = when {
     level == null -> Color.Gray
     level < 20 -> Color(0xFFEF4444)
     level < 50 -> Color(0xFFF59E0B)
     else -> Color(0xFF22C55E)
 }
+
 fun outputLabel(type: Int): String = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth device"
     AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
@@ -296,3 +773,14 @@ fun outputLabel(type: Int): String = when (type) {
     AudioDeviceInfo.TYPE_HDMI -> "HDMI output"
     else -> "Phone speaker"
 }
+
+@SuppressLint("MissingPermission")
+private fun BluetoothDevice.safeName(): String =
+    runCatching { name?.takeIf { it.isNotBlank() } }.getOrNull() ?: address
+
+@SuppressLint("MissingPermission")
+private fun BluetoothDevice.classIcon(): ImageVector =
+    when (runCatching { bluetoothClass?.majorDeviceClass }.getOrNull()) {
+        BluetoothClass.Device.Major.AUDIO_VIDEO -> MeoifyIcons.Headphones
+        else -> MeoifyIcons.Bluetooth
+    }

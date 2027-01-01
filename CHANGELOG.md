@@ -4,9 +4,11 @@
 - ✨ **Smooth transitions**: Slide transitions across Home, Playlists, Search, and Settings, plus smoother player/lyrics animations and an animated **Time listened** card.
 - 🎨 **Icons & Chips**: Rounded icons throughout, outline-free filter **Chips**, and a redesigned Library **Sort** pill.
 - 🧊 **Frosted Glass & Monochrome**: Renamed Liquid glass to **Frosted Glass (Beta)** with an **Enable all** toggle, 3 new toggles, and a **Monochrome theme** option.
-- 🎵 **Now Playing**: Expressive playback bar with a dynamic **Play/Pause** pill and round **Previous/Next** buttons.
+- 🎵 **Now Playing & Lyrics**: Expressive playback bar with a dynamic **Play/Pause** pill and round **Previous/Next** buttons; added **Romanize lyrics** (incl. Hindi, Tamil & Malayalam), **Center-aligned lyrics**, larger lyrics view, and **Persistent shuffle**.
+- 📡 **Output & Cast**: Redesigned the Now Playing **Output & Cast** sheet with live volume, output switching, and in-app Bluetooth discovery/pairing.
 - 🎙️ **Podcasts**: Added **Podcasts** in Home, Search, and Library; fixed empty lists, artwork, and saving podcasts.
 - 📂 **Search, Library & Offline**: Search mood pills open playlist pages; added **Local folders & scan**; and fixed downloaded playlists in offline mode.
+- ⚙️ **Onboarding, Sign-in & Settings**: Added a 4-page **Welcome** screen, redesigned **YouTube Music** sign-in with **Browser cookies** import, split Settings with titles, and added **Schedule** & **Update channel** (**Latest** / **Pre-releases**) bottom sheets.
 
 ## 3.8.1
 - **Library fix**: Fixed **Liked Songs** not appearing under the **All** pill when using a local profile.
