@@ -249,17 +249,20 @@ fun MeoifyScaffold(
     var showChangelog by remember { mutableStateOf(false) }
     var updateCheckTick by remember { mutableIntStateOf(0) }
     var lastUpdateCheckAt by remember { mutableLongStateOf(0L) }
+    var lastCheckedPrereleases by remember { mutableStateOf(settings.includePrereleases) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         updateCheckTick++
     }
 
-    LaunchedEffect(settings.onboardingCompleted, updateCheckTick) {
+    LaunchedEffect(settings.onboardingCompleted, settings.includePrereleases, updateCheckTick) {
         if (!settings.onboardingCompleted) return@LaunchedEffect
         val now = System.currentTimeMillis()
-        if (lastUpdateCheckAt != 0L && now - lastUpdateCheckAt < 60_000L) {
+        val channelChanged = settings.includePrereleases != lastCheckedPrereleases
+        if (!channelChanged && lastUpdateCheckAt != 0L && now - lastUpdateCheckAt < 60_000L) {
             return@LaunchedEffect
         }
+        lastCheckedPrereleases = settings.includePrereleases
         // Record the attempt only after it finishes. If an ON_RESUME tick cancels
         // this effect mid-check, the restarted effect must still be allowed to
         // run; otherwise the auto popup is silently skipped on cold start.

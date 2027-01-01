@@ -63,11 +63,14 @@ object UpdateChecker {
 
     suspend fun latest(includePrereleases: Boolean = false): Release? = withContext(Dispatchers.IO) {
         if (includePrereleases) {
-            fromGitHubReleases(limit = 10, includePrereleases = true).firstOrNull()
-                ?: fromAtomFeed(limit = 1).firstOrNull()
+            val releases = fromGitHubReleases(limit = 10, includePrereleases = true)
+            releases.firstOrNull { it.isPrerelease } ?: releases.firstOrNull()
+                ?: fromAtomFeed(limit = 10).let { feed ->
+                    feed.firstOrNull { it.isPrerelease } ?: feed.firstOrNull()
+                }
         } else {
             fromGitHubApi() ?: fromAtomFeed(limit = 10)
-                .firstOrNull { !it.version.equals("nightly", ignoreCase = true) }
+                .firstOrNull { !it.isPrerelease }
         }
     }
 
@@ -157,11 +160,20 @@ object UpdateChecker {
         val updated = entry.substringAfter("<updated>", "").substringBefore("</updated>").trim()
         val content = entry.substringAfter("<content type=\"html\">", "")
             .substringBefore("</content>")
+        val isPrerelease = version.equals("nightly", ignoreCase = true) ||
+            version.contains("nightly", ignoreCase = true) ||
+            version.contains("pre", ignoreCase = true) ||
+            version.contains("beta", ignoreCase = true) ||
+            version.contains("alpha", ignoreCase = true)
+        val unescapedContent = unescapeHtml(stripTags(unescapeHtml(content)))
+        val sha = Regex("""\(`?([0-9a-fA-F]{7,40})`?\)""").find(unescapedContent)?.groupValues?.get(1)
         return Release(
             version = version,
             url = link.ifBlank { "$RELEASES_URL/tag/v$version" },
             notes = parseAtomNotes(content),
             published = updated.ifBlank { null },
+            isPrerelease = isPrerelease,
+            buildSha = sha,
         )
     }
 
