@@ -106,6 +106,7 @@ class SettingsStore(private val context: Context) {
         val translateLyrics = booleanPreferencesKey("translate_lyrics")
         val translateProvider = stringPreferencesKey("translate_provider")
         val translateLanguage = stringPreferencesKey("translate_language")
+        val lyricsProvider = stringPreferencesKey("lyrics_provider")
         val centerAlignedLyrics = booleanPreferencesKey("center_aligned_lyrics")
         val persistentShuffle = booleanPreferencesKey("persistent_shuffle")
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
@@ -202,6 +203,7 @@ class SettingsStore(private val context: Context) {
                 translateLyrics = prefs[Keys.translateLyrics] ?: false,
                 translateProvider = prefs[Keys.translateProvider] ?: "GOOGLE",
                 translateLanguage = prefs[Keys.translateLanguage] ?: "en",
+                lyricsProvider = prefs[Keys.lyricsProvider] ?: "AUTO",
                 centerAlignedLyrics = prefs[Keys.centerAlignedLyrics] ?: false,
                 persistentShuffle = prefs[Keys.persistentShuffle] ?: true,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
@@ -459,6 +461,10 @@ class SettingsStore(private val context: Context) {
 
     fun setTranslateLanguage(languageCode: String) = scope.launch {
         context.settingsStore.edit { it[Keys.translateLanguage] = languageCode }
+    }
+
+    fun setLyricsProvider(provider: String) = scope.launch {
+        context.settingsStore.edit { it[Keys.lyricsProvider] = provider }
     }
 
     fun setCenterAlignedLyrics(enabled: Boolean) = scope.launch {

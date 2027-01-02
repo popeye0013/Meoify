@@ -49,21 +49,114 @@ internal data class LyricsCandidate(
  * results are scored with the same title/artist/duration rules used for
  * artwork, and the closest recording wins.
  */
+enum class LyricsProvider(val label: String, val subtitle: String) {
+    AUTO("Auto", "Try BetterLyrics, then LRCLIB automatically"),
+    BETTER_LYRICS("BetterLyrics", "Time-synced TTML lyrics from BetterLyrics"),
+    LRCLIB("LRCLIB", "Community synced & plain lyrics"),
+    YOUTUBE_MUSIC("YouTube Music", "Prefer YouTube Music metadata / LRCLIB fallback"),
+}
+
 class LyricsApi(private val client: OkHttpClient) {
 
     private val cache = ConcurrentHashMap<String, TrackLyrics>()
 
-    suspend fun load(track: Track): TrackLyrics = withContext(Dispatchers.IO) {
-        cache[track.id]?.let { return@withContext it }
+    suspend fun load(
+        track: Track,
+        provider: LyricsProvider = LyricsProvider.AUTO,
+    ): TrackLyrics = withContext(Dispatchers.IO) {
+        val cacheKey = "${provider.name}|${track.id}"
+        cache[cacheKey]?.let { return@withContext it }
 
-        val result = runCatching { fetchLrcLib(track) }.getOrNull() ?: TrackLyrics()
+        val result = when (provider) {
+            LyricsProvider.AUTO ->
+                runCatching { fetchBetterLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
+                    ?: runCatching { fetchLrcLib(track) }.getOrNull()
+                    ?: TrackLyrics()
+            LyricsProvider.BETTER_LYRICS ->
+                runCatching { fetchBetterLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
+                    ?: TrackLyrics()
+            LyricsProvider.LRCLIB ->
+                runCatching { fetchLrcLib(track) }.getOrNull() ?: TrackLyrics()
+            LyricsProvider.YOUTUBE_MUSIC ->
+                runCatching { fetchLrcLib(track) }.getOrNull()
+                    ?: runCatching { fetchBetterLyrics(track) }.getOrNull()
+                    ?: TrackLyrics()
+        }
         // Don't cache a miss: a timeout must not hide lyrics for the rest of
         // the session. Reopening the lyrics view retries.
         if (!result.isEmpty) {
             if (cache.size > 80) cache.clear()
-            cache[track.id] = result
+            cache[cacheKey] = result
         }
         result
+    }
+
+    private fun fetchBetterLyrics(track: Track): TrackLyrics? {
+        val title = titlesFor(track).firstOrNull() ?: return null
+        val artist = artistFor(track)
+        val url = "https://lyrics-api.boidu.dev/getLyrics".toHttpUrl().newBuilder()
+            .addQueryParameter("s", title)
+            .apply {
+                if (artist.isNotBlank()) addQueryParameter("a", artist)
+                track.album?.takeIf { it.isNotBlank() }?.let { addQueryParameter("al", it) }
+                if (track.durationMs > 0) addQueryParameter("d", (track.durationMs / 1000).toString())
+            }
+            .build()
+        val body = get(url.toString()) ?: return null
+        val ttml = runCatching {
+            Json.parseToJsonElement(body).jsonObject["ttml"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull() ?: return null
+        val lines = parseTtml(ttml)
+        return if (lines.isNotEmpty()) {
+            TrackLyrics(
+                lines = lines,
+                plain = lines.joinToString("\n") { it.text },
+                synced = true,
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun parseTtml(ttml: String): List<LyricLine> {
+        val pRegex = Regex("""<p[^>]*begin="([^"]+)"[^>]*>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val tagRegex = Regex("<[^>]+>")
+        val out = mutableListOf<LyricLine>()
+        pRegex.findAll(ttml).forEach { match ->
+            val timeMs = parseTtmlTime(match.groupValues[1]) ?: return@forEach
+            val text = match.groupValues[2]
+                .replace(tagRegex, "")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&apos;", "'")
+                .trim()
+            if (text.isNotEmpty()) out.add(LyricLine(timeMs, text))
+        }
+        return out.sortedBy { it.timeMs }
+    }
+
+    private fun parseTtmlTime(raw: String): Long? {
+        val s = raw.trim()
+        if (s.endsWith("ms")) return s.removeSuffix("ms").toDoubleOrNull()?.toLong()
+        if (s.endsWith("s")) return s.removeSuffix("s").toDoubleOrNull()?.times(1_000)?.toLong()
+        val parts = s.split(":")
+        return when (parts.size) {
+            2 -> {
+                val m = parts[0].toLongOrNull() ?: return null
+                val sec = parts[1].toDoubleOrNull() ?: return null
+                m * 60_000L + (sec * 1_000.0).toLong()
+            }
+            3 -> {
+                val h = parts[0].toLongOrNull() ?: return null
+                val m = parts[1].toLongOrNull() ?: return null
+                val sec = parts[2].toDoubleOrNull() ?: return null
+                h * 3_600_000L + m * 60_000L + (sec * 1_000.0).toLong()
+            }
+            else -> s.toDoubleOrNull()?.times(1_000)?.toLong()
+        }
     }
 
     private fun fetchLrcLib(track: Track): TrackLyrics? {

@@ -8,25 +8,31 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
  * Lightweight, cached lyrics translator supporting free public endpoints.
- * Falls back to the original text if offline or if a provider fails.
+ * Falls back cleanly to alternate providers and finally to the original text.
  */
 object LyricTranslator {
 
     enum class Provider(val label: String, val subtitle: String) {
         GOOGLE("Google Translate", "Fast automatic translation via Google"),
+        LINGVA("Lingva Translate", "Privacy-friendly open-source Google proxy"),
+        LIBRETRANSLATE("LibreTranslate", "Free open-source machine translation"),
         MYMEMORY("MyMemory", "Free community translation fallback"),
     }
 
@@ -37,13 +43,13 @@ object LyricTranslator {
         Language("hi", "Hindi"),
         Language("ta", "Tamil"),
         Language("ml", "Malayalam"),
+        Language("ar", "Arabic"),
         Language("es", "Spanish"),
         Language("fr", "French"),
         Language("de", "German"),
         Language("ja", "Japanese"),
         Language("ko", "Korean"),
         Language("pt", "Portuguese"),
-        Language("ar", "Arabic"),
         Language("id", "Indonesian"),
     )
 
@@ -59,6 +65,7 @@ object LyricTranslator {
         .build()
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val cache = ConcurrentHashMap<String, String>()
 
     suspend fun translateLines(
@@ -81,40 +88,43 @@ object LyricTranslator {
         }
         if (missing.isEmpty()) return@withContext result
 
-        val chunkSize = if (provider == Provider.MYMEMORY) 8 else 18
+        val chunkSize = when (provider) {
+            Provider.MYMEMORY -> 6
+            Provider.LINGVA -> 10
+            Provider.LIBRETRANSLATE -> 10
+            Provider.GOOGLE -> 18
+        }
         val chunkResults = coroutineScope {
             missing.chunked(chunkSize).map { chunk ->
                 async {
                     val joined = chunk.joinToString("\n")
-                    val translatedJoined = when (provider) {
-                        Provider.GOOGLE -> translateWithGoogle(joined, targetLanguage)
-                            ?: translateWithMyMemory(joined, targetLanguage)
-                        Provider.MYMEMORY -> translateWithMyMemory(joined, targetLanguage)
-                    }
+                    val translatedJoined = translateWithFallback(joined, provider, targetLanguage)
+                    val split = translatedJoined?.split("\n")?.map { it.trim() }
                     val pairs = mutableListOf<Pair<String, String>>()
-                    val split = translatedJoined?.split("\n")
                     if (split != null && split.size == chunk.size) {
                         chunk.forEachIndexed { idx, original ->
-                            val candidate = split[idx].trim()
-                            val translated = if (isInvalidTranslation(candidate)) original else candidate.ifEmpty { original }
-                            if (!isInvalidTranslation(candidate) && candidate.isNotEmpty()) {
-                                cache["${provider.name}|$targetLanguage|$original"] = translated
-                            }
+                            val candidate = split[idx]
+                            val valid = candidate.isNotEmpty() && !isInvalidTranslation(candidate)
+                            val translated = if (valid) candidate else original
+                            if (valid) cache["${provider.name}|$targetLanguage|$original"] = translated
                             pairs.add(original to translated)
                         }
                     } else {
-                        chunk.forEach { original ->
-                            val single = when (provider) {
-                                Provider.GOOGLE -> translateWithGoogle(original, targetLanguage)
-                                    ?: translateWithMyMemory(original, targetLanguage)
-                                Provider.MYMEMORY -> translateWithMyMemory(original, targetLanguage)
-                            }?.trim().orEmpty()
-                            val translated = if (isInvalidTranslation(single)) original else single.ifEmpty { original }
-                            if (!isInvalidTranslation(single) && single.isNotEmpty()) {
-                                cache["${provider.name}|$targetLanguage|$original"] = translated
-                            }
-                            pairs.add(original to translated)
+                        // Line-break count drifted — translate each line in parallel so no song loses lines.
+                        val perLine = coroutineScope {
+                            chunk.map { original ->
+                                async {
+                                    val candidate = translateWithFallback(original, provider, targetLanguage)
+                                        ?.trim()
+                                        .orEmpty()
+                                    val valid = candidate.isNotEmpty() && !isInvalidTranslation(candidate)
+                                    val translated = if (valid) candidate else original
+                                    if (valid) cache["${provider.name}|$targetLanguage|$original"] = translated
+                                    original to translated
+                                }
+                            }.awaitAll()
                         }
+                        pairs.addAll(perLine)
                     }
                     pairs
                 }
@@ -126,6 +136,29 @@ object LyricTranslator {
             }
         }
         result
+    }
+
+    private fun translateWithFallback(
+        text: String,
+        preferred: Provider,
+        targetLang: String,
+    ): String? {
+        val order = when (preferred) {
+            Provider.GOOGLE -> listOf(Provider.GOOGLE, Provider.LINGVA, Provider.LIBRETRANSLATE, Provider.MYMEMORY)
+            Provider.LINGVA -> listOf(Provider.LINGVA, Provider.GOOGLE, Provider.LIBRETRANSLATE, Provider.MYMEMORY)
+            Provider.LIBRETRANSLATE -> listOf(Provider.LIBRETRANSLATE, Provider.GOOGLE, Provider.LINGVA, Provider.MYMEMORY)
+            Provider.MYMEMORY -> listOf(Provider.MYMEMORY, Provider.GOOGLE, Provider.LINGVA)
+        }
+        for (p in order) {
+            val out = when (p) {
+                Provider.GOOGLE -> translateWithGoogle(text, targetLang)
+                Provider.LINGVA -> translateWithLingva(text, targetLang)
+                Provider.LIBRETRANSLATE -> translateWithLibreTranslate(text, targetLang)
+                Provider.MYMEMORY -> translateWithMyMemory(text, targetLang)
+            }
+            if (!out.isNullOrBlank() && !isInvalidTranslation(out)) return out
+        }
+        return null
     }
 
     private fun isInvalidTranslation(text: String): Boolean {
@@ -192,6 +225,55 @@ object LyricTranslator {
             }
         }
     }.getOrNull()
+
+    private fun translateWithLingva(text: String, targetLang: String): String? {
+        val encoded = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+        val hosts = listOf("https://lingva.ml", "https://lingva.lunar.icu")
+        for (host in hosts) {
+            val out = runCatching {
+                val req = Request.Builder()
+                    .url("$host/api/v1/auto/$targetLang/$encoded")
+                    .header("User-Agent", "Meoify-Android")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    val obj = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                    obj["translation"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                }
+            }.getOrNull()
+            if (out != null) return out
+        }
+        return null
+    }
+
+    private fun translateWithLibreTranslate(text: String, targetLang: String): String? {
+        val payload = buildJsonObject {
+            put("q", text)
+            put("source", "auto")
+            put("target", targetLang)
+            put("format", "text")
+        }.toString()
+        val endpoints = listOf(
+            "https://libretranslate.de/translate",
+            "https://translate.argosopentech.com/translate",
+        )
+        for (endpoint in endpoints) {
+            val out = runCatching {
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .header("User-Agent", "Meoify-Android")
+                    .post(payload.toRequestBody(jsonMediaType))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    val obj = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                    obj["translatedText"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                }
+            }.getOrNull()
+            if (out != null) return out
+        }
+        return null
+    }
 
     private fun translateWithMyMemory(text: String, targetLang: String): String? = runCatching {
         val encoded = URLEncoder.encode(text, "UTF-8")

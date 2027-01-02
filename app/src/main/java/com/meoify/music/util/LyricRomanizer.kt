@@ -2,7 +2,7 @@ package com.meoify.music.util
 
 /**
  * Lightweight offline transliterator for non-Latin lyrics (Devanagari/Hindi,
- * Tamil, Malayalam, Hangul/Korean, Hiragana/Katakana, Cyrillic, and Greek) so
+ * Tamil, Malayalam, Arabic, Hangul/Korean, Hiragana/Katakana, Cyrillic, and Greek) so
  * users can read lyrics in Latin script with zero network calls or heavy ML dependencies.
  */
 object LyricRomanizer {
@@ -115,6 +115,24 @@ object LyricRomanizer {
         'ッ' to "", 'ー' to "-",
     )
 
+    private val arabic = mapOf(
+        '\u0621' to "'", '\u0622' to "aa", '\u0623' to "a", '\u0624' to "u", '\u0625' to "i",
+        '\u0626' to "y", '\u0627' to "a", '\u0628' to "b", '\u0629' to "a", '\u062A' to "t",
+        '\u062B' to "th", '\u062C' to "j", '\u062D' to "h", '\u062E' to "kh", '\u062F' to "d",
+        '\u0630' to "dh", '\u0631' to "r", '\u0632' to "z", '\u0633' to "s", '\u0634' to "sh",
+        '\u0635' to "s", '\u0636' to "d", '\u0637' to "t", '\u0638' to "z", '\u0639' to "'",
+        '\u063A' to "gh", '\u0640' to "", '\u0641' to "f", '\u0642' to "q", '\u0643' to "k",
+        '\u0644' to "l", '\u0645' to "m", '\u0646' to "n", '\u0647' to "h", '\u0648' to "w",
+        '\u0649' to "a", '\u064A' to "y",
+        // Persian/Urdu/extended Arabic letters commonly used in songs
+        '\u067E' to "p", '\u0686' to "ch", '\u0698' to "zh", '\u06AF' to "g", '\u06A9' to "k",
+        '\u06CC' to "y",
+        // Arabic short vowel diacritics (harakat)
+        '\u064B' to "an", '\u064C' to "un", '\u064D' to "in", '\u064E' to "a",
+        '\u064F' to "u", '\u0650' to "i", '\u0651' to "", '\u0652' to "",
+        '\u0670' to "a",
+    )
+
     private val hangulLead = arrayOf("g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h")
     private val hangulVowel = arrayOf("a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i")
     private val hangulTail = arrayOf("", "k", "k", "k", "n", "n", "n", "t", "l", "l", "l", "l", "l", "l", "l", "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t")
@@ -162,6 +180,8 @@ object LyricRomanizer {
                     }
                 }
                 ch in malayalamVowels -> out.append(malayalamVowels[ch])
+                // Arabic script
+                ch in arabic -> out.append(arabic[ch])
                 // Kana
                 ch in kana -> out.append(kana[ch])
                 // Cyrillic

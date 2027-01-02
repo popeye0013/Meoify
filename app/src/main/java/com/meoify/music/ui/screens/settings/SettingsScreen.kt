@@ -257,6 +257,7 @@ fun SettingsScreen(
     var showUpdateChannelSheet by remember { mutableStateOf(false) }
     var showTranslateProviderSheet by remember { mutableStateOf(false) }
     var showTranslateLanguageSheet by remember { mutableStateOf(false) }
+    var showLyricsProviderSheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1059,18 +1060,29 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Lyrics")
-                    val lyricsItemCount = if (settings.translateLyrics) 5 else 3
+                    val activeLyricsProvider = runCatching {
+                        com.meoify.music.data.remote.LyricsProvider.valueOf(settings.lyricsProvider)
+                    }.getOrDefault(com.meoify.music.data.remote.LyricsProvider.AUTO)
+                    val lyricsItemCount = if (settings.translateLyrics) 6 else 4
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, lyricsItemCount) {
+                            ActionRow(
+                                icon = MeoifyIcons.Lyrics,
+                                title = "Lyrics provider",
+                                subtitle = "${activeLyricsProvider.label} • ${activeLyricsProvider.subtitle}",
+                                onClick = { showLyricsProviderSheet = true },
+                            )
+                        }
+                        ConnectedSettingItem(1, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.Lyrics,
                                 title = "Romanize lyrics",
-                                subtitle = "Show non-Latin lyrics (Hindi, Tamil, Malayalam, Korean, Japanese, Cyrillic, Greek) in Latin script",
+                                subtitle = "Show non-Latin lyrics (Hindi, Tamil, Malayalam, Arabic, Korean, Japanese, Cyrillic, Greek) in Latin script",
                                 checked = settings.romanizeLyrics,
                                 onCheckedChange = { app.container.settings.setRomanizeLyrics(it) },
                             )
                         }
-                        ConnectedSettingItem(1, lyricsItemCount) {
+                        ConnectedSettingItem(2, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.ViewAgenda,
                                 title = "Center-aligned lyrics",
@@ -1079,7 +1091,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setCenterAlignedLyrics(it) },
                             )
                         }
-                        ConnectedSettingItem(2, lyricsItemCount) {
+                        ConnectedSettingItem(3, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.Public,
                                 title = "Translate lyrics",
@@ -1091,7 +1103,7 @@ fun SettingsScreen(
                         if (settings.translateLyrics) {
                             val activeProvider = com.meoify.music.util.LyricTranslator.providerFromName(settings.translateProvider)
                             val activeLang = com.meoify.music.util.LyricTranslator.languageLabel(settings.translateLanguage)
-                            ConnectedSettingItem(3, lyricsItemCount) {
+                            ConnectedSettingItem(4, lyricsItemCount) {
                                 ActionRow(
                                     icon = MeoifyIcons.CloudSync,
                                     title = "Translation provider",
@@ -1099,7 +1111,7 @@ fun SettingsScreen(
                                     onClick = { showTranslateProviderSheet = true },
                                 )
                             }
-                            ConnectedSettingItem(4, lyricsItemCount) {
+                            ConnectedSettingItem(5, lyricsItemCount) {
                                 ActionRow(
                                     icon = MeoifyIcons.Tune,
                                     title = "Target language",
@@ -1900,6 +1912,86 @@ fun SettingsScreen(
         ChangelogSheet(onDismiss = { showChangelog = false })
     }
 
+    if (showLyricsProviderSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showLyricsProviderSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Lyrics provider",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose where synced lyrics are loaded from",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val providers = com.meoify.music.data.remote.LyricsProvider.entries
+                providers.forEachIndexed { idx, provider ->
+                    val selected = settings.lyricsProvider == provider.name
+                    Surface(
+                        onClick = {
+                            app.container.settings.setLyricsProvider(provider.name)
+                            showLyricsProviderSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = provider.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = provider.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (showTranslateProviderSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -1935,7 +2027,11 @@ fun SettingsScreen(
                             showTranslateProviderSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -1949,12 +2045,20 @@ fun SettingsScreen(
                                     text = provider.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = provider.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(
@@ -2010,7 +2114,11 @@ fun SettingsScreen(
                                 showTranslateLanguageSheet = false
                             },
                             shape = connectedVerticalItemShape(idx, languages.size, outer = 20.dp, inner = 6.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -2023,7 +2131,11 @@ fun SettingsScreen(
                                     text = "${lang.label} (${lang.code.uppercase()})",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                                 RadioButton(
@@ -2095,7 +2207,11 @@ fun SettingsScreen(
                             showDownloadQualitySheet = false
                         },
                         shape = connectedVerticalItemShape(idx, options.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2109,12 +2225,20 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(
@@ -2169,7 +2293,11 @@ fun SettingsScreen(
                             showScheduleSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, freqs.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2183,12 +2311,20 @@ fun SettingsScreen(
                                     text = freq.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(
@@ -2240,7 +2376,11 @@ fun SettingsScreen(
                             showUpdateChannelSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, channelOptions.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2254,12 +2394,20 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(
@@ -2314,7 +2462,11 @@ fun SettingsScreen(
                             showSettingsLayoutSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, layoutOptions.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2328,12 +2480,20 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(

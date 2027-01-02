@@ -200,10 +200,10 @@ private fun SleepTimerButtonCard(
         onClick = { onSelect(option) },
         enabled = enabled,
         shape = connectedVerticalItemShape(index, count, outer = 20.dp, inner = 6.dp),
-        color = if (!enabled) {
-            scheme.surfaceContainerHigh.copy(alpha = 0.5f)
-        } else {
-            scheme.surfaceContainerHigh
+        color = when {
+            !enabled -> scheme.surfaceContainerHigh.copy(alpha = 0.5f)
+            selected -> scheme.primaryContainer
+            else -> scheme.surfaceContainerHigh
         },
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -221,7 +221,11 @@ private fun SleepTimerButtonCard(
                     is SleepTimerOption.AfterMinutes -> MeoifyIcons.Timer
                 },
                 contentDescription = null,
-                tint = if (!enabled) scheme.onSurface.copy(alpha = 0.38f) else scheme.primary,
+                tint = when {
+                    !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+                    selected -> scheme.onPrimaryContainer
+                    else -> scheme.primary
+                },
                 modifier = Modifier.size(19.dp),
             )
             Spacer(Modifier.width(12.dp))
@@ -229,7 +233,11 @@ private fun SleepTimerButtonCard(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (!enabled) scheme.onSurface.copy(alpha = 0.38f) else scheme.onSurface,
+                color = when {
+                    !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+                    selected -> scheme.onPrimaryContainer
+                    else -> scheme.onSurface
+                },
                 modifier = Modifier.weight(1f),
             )
             RadioButton(

@@ -377,6 +377,8 @@ data class AppSettings(
     val translateLyrics: Boolean = false,
     val translateProvider: String = "GOOGLE",
     val translateLanguage: String = "en",
+    /** Preferred lyrics source (LyricsProvider.name). */
+    val lyricsProvider: String = "AUTO",
     /** Centers lyrics lines inside the full-screen Lyrics view. */
     val centerAlignedLyrics: Boolean = false,
     /** Keeps shuffle mode enabled across app restarts. */

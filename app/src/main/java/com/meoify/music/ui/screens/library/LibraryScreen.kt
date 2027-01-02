@@ -1378,7 +1378,11 @@ fun LibraryScreen(
                             showSortSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, sorts.size, outer = 20.dp, inner = 6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -1392,12 +1396,20 @@ fun LibraryScreen(
                                     text = option.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                 )
                                 Text(
                                     text = option.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                             RadioButton(
