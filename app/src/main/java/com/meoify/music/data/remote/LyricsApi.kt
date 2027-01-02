@@ -73,9 +73,9 @@ class LyricsApi(private val client: OkHttpClient) {
         // continuing to look for properly time-synced lyrics.
         val order = when (provider) {
             LyricsProvider.AUTO -> listOf(
+                LyricsProvider.YOUTUBE_MUSIC,
                 LyricsProvider.LRCLIB,
                 LyricsProvider.BETTER_LYRICS,
-                LyricsProvider.YOUTUBE_MUSIC,
             )
             LyricsProvider.BETTER_LYRICS -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
             LyricsProvider.LRCLIB -> listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTER_LYRICS, LyricsProvider.YOUTUBE_MUSIC)
