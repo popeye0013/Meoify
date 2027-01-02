@@ -1264,8 +1264,9 @@ class MusicRepository(
 
     suspend fun trackLyrics(track: Track): com.meoify.music.data.remote.TrackLyrics {
         val provider = runCatching {
-            com.meoify.music.data.remote.LyricsProvider.valueOf(settings.settings.value.lyricsProvider)
-        }.getOrDefault(com.meoify.music.data.remote.LyricsProvider.AUTO)
+            settings?.settings?.value?.lyricsProvider
+                ?.let { com.meoify.music.data.remote.LyricsProvider.valueOf(it) }
+        }.getOrNull() ?: com.meoify.music.data.remote.LyricsProvider.AUTO
         val lrc = runCatching { lyricsApi.load(track, provider) }.getOrDefault(com.meoify.music.data.remote.TrackLyrics())
         if (!lrc.isEmpty) {
             saveOfflineLyrics(track.id, lrc)
