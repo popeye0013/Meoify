@@ -258,7 +258,6 @@ internal fun NowPlayingSheet(
                     icon = MeoifyIcons.Timer,
                     label = sleepLabel,
                     active = sleepTimer.isActive,
-                    progress = if (sleepTimed != null && endsAt != null) sleepProgress else null,
                     accent = accent,
                     iconBg = tertiaryBg,
                     shape = connectedHorizontalItemShape(3, 4, outer = 20.dp, inner = 6.dp),
@@ -551,7 +550,6 @@ private fun QuickAction(
     icon: ImageVector,
     label: String,
     active: Boolean = false,
-    progress: Float? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
     iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(16.dp),
@@ -559,11 +557,6 @@ private fun QuickAction(
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 600),
-        label = "sleep_ring_progress",
-    )
     Column(
         modifier = modifier
             .clip(shape)
@@ -579,49 +572,15 @@ private fun QuickAction(
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(
-                    if (active) {
-                        if (progress != null) accent.copy(alpha = 0.16f) else accent
-                    } else {
-                        iconBg
-                    },
+                    if (active) accent else iconBg,
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (progress != null) {
-                val trackColor = accent.copy(alpha = 0.25f)
-                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 3.5.dp.toPx()
-                    val inset = stroke / 2f
-                    val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-                    val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-                    drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke),
-                    )
-                    drawArc(
-                        color = accent,
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = stroke,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        ),
-                    )
-                }
-            }
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (active) {
-                    if (progress != null) accent else MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },

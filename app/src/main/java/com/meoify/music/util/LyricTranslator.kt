@@ -1,6 +1,9 @@
 package com.meoify.music.util
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -47,8 +50,8 @@ object LyricTranslator {
         runCatching { Provider.valueOf(name) }.getOrDefault(Provider.GOOGLE)
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
         .build()
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -74,33 +77,44 @@ object LyricTranslator {
         }
         if (missing.isEmpty()) return@withContext result
 
-        // Translate in small chunks to reduce HTTP requests and keep responses snappy.
-        missing.chunked(12).forEach { chunk ->
-            val joined = chunk.joinToString("\n")
-            val translatedJoined = when (provider) {
-                Provider.GOOGLE -> translateWithGoogle(joined, targetLanguage)
-                Provider.MYMEMORY -> translateWithMyMemory(joined, targetLanguage)
-            } ?: if (provider == Provider.GOOGLE) {
-                translateWithMyMemory(joined, targetLanguage)
-            } else {
-                null
-            }
-            val split = translatedJoined?.split("\n")
-            if (split != null && split.size == chunk.size) {
-                chunk.forEachIndexed { idx, original ->
-                    val translated = split[idx].trim().ifEmpty { original }
-                    cache["${provider.name}|$targetLanguage|$original"] = translated
-                    result[original] = translated
+        // Translate larger chunks in parallel so an entire song loads quickly.
+        val chunkResults = coroutineScope {
+            missing.chunked(24).map { chunk ->
+                async {
+                    val joined = chunk.joinToString("\n")
+                    val translatedJoined = when (provider) {
+                        Provider.GOOGLE -> translateWithGoogle(joined, targetLanguage)
+                        Provider.MYMEMORY -> translateWithMyMemory(joined, targetLanguage)
+                    } ?: if (provider == Provider.GOOGLE) {
+                        translateWithMyMemory(joined, targetLanguage)
+                    } else {
+                        null
+                    }
+                    val pairs = mutableListOf<Pair<String, String>>()
+                    val split = translatedJoined?.split("\n")
+                    if (split != null && split.size == chunk.size) {
+                        chunk.forEachIndexed { idx, original ->
+                            val translated = split[idx].trim().ifEmpty { original }
+                            cache["${provider.name}|$targetLanguage|$original"] = translated
+                            pairs.add(original to translated)
+                        }
+                    } else {
+                        chunk.forEach { original ->
+                            val single = when (provider) {
+                                Provider.GOOGLE -> translateWithGoogle(original, targetLanguage)
+                                Provider.MYMEMORY -> translateWithMyMemory(original, targetLanguage)
+                            }?.trim().orEmpty().ifEmpty { original }
+                            cache["${provider.name}|$targetLanguage|$original"] = single
+                            pairs.add(original to single)
+                        }
+                    }
+                    pairs
                 }
-            } else {
-                chunk.forEach { original ->
-                    val single = when (provider) {
-                        Provider.GOOGLE -> translateWithGoogle(original, targetLanguage)
-                        Provider.MYMEMORY -> translateWithMyMemory(original, targetLanguage)
-                    }?.trim().orEmpty().ifEmpty { original }
-                    cache["${provider.name}|$targetLanguage|$original"] = single
-                    result[original] = single
-                }
+            }.awaitAll()
+        }
+        chunkResults.forEach { pairs ->
+            pairs.forEach { (original, translated) ->
+                result[original] = translated
             }
         }
         result
