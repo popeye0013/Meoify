@@ -61,10 +61,10 @@ fun ChangelogSheet(onDismiss: () -> Unit) {
     LaunchedEffect(settings.includePrereleases) {
         loading = true
         val remote = UpdateChecker.history(includePrereleases = settings.includePrereleases)
-        val combined = if (remote.any { it.version == "3.8.2" }) {
+        val combined = if (remote.any { it.version == "3.8.3" }) {
             remote
         } else {
-            listOf(LOCAL_3_8_2_RELEASE) + remote
+            listOf(LOCAL_3_8_3_RELEASE) + remote
         }
         // Always show pre-releases first when included, preserving order within each group.
         val sorted = combined.sortedByDescending { it.isPrerelease }
@@ -279,16 +279,17 @@ private fun VersionBadge(text: String, filled: Boolean) {
     )
 }
 
-private val LOCAL_3_8_2_RELEASE = UpdateChecker.Release(
-    version = "3.8.2",
-    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.8.2",
+private val LOCAL_3_8_3_RELEASE = UpdateChecker.Release(
+    version = "3.8.3",
+    url = "https://github.com/popeye0013/Meoify/releases/tag/v3.8.3",
     notes = listOf(
-        "✨ Smoother UI: Slide transitions across Home, Playlists, Search, and Settings, plus an animated Time listened card.",
-        "🎨 Icons & Chips: Rounded icons, clean outline-free Chips, and a refreshed Library Sort pill.",
-        "🧊 Frosted Glass & Monochrome: Renamed Liquid glass to Frosted Glass (Beta) with Enable all and 3 new toggles, plus a Monochrome theme.",
-        "🎵 Now Playing & Lyrics: Expressive Play/Pause pill with round Previous/Next buttons, Romanize lyrics (Hindi, Tamil, Malayalam & more), Center-aligned lyrics, larger lyrics view, and Persistent shuffle.",
-        "📡 Output & Cast: Redesigned Now Playing sheet with a Bluetooth | Cast switcher, live volume, and in-app device pairing.",
-        "🎙️ Podcasts & Offline: Added Podcasts across the app, Local folders & scan, Search mood playlist pages, and fixed offline playlists.",
-        "⚙️ Welcome, Sign-in & Settings: 4-page Welcome screen, redesigned YouTube Music sign-in with Browser cookies, split Settings titles, and Schedule / Update channel bottom sheets.",
+        "🌐 Lyrics & Translation: Automatic lyrics fallback (BetterLyrics, LRCLIB, YouTube Music, SimpMusic, Textyl, Lyrics.ovh), Translate lyrics below original with auto-fallback, line-by-line highlighting & tap-to-seek for plain lyrics, and Arabic support in Romanize lyrics.",
+        "✍️ Share Lyrics: Cleaner, tightly spaced Share Lyrics card with Romanize lyrics working across the selector, preview, and exported image.",
+        "🌙 Sleep Timer: Redesigned as a bottom sheet with connected button cards, distinct track/queue icons, and live m:ss countdown on the Sleep button.",
+        "🎧 Smoother Playback: Instant 350ms start with 5x queue prefetch, deeper 45s–120s buffering, 15s back buffer, and faster retries.",
+        "📊 Listening Stats: Hours & minutes formatting, Time listened / Scrobbles overview card switch, Play count default rank order, and cleaner Stats options.",
+        "📻 MeoJam & Search: Connected button-card design for MeoJam and Podcasts restored under Browse in Search.",
+        "🎛️ Sliders & Controls: Thick-pill Crossfade and Offline storage limit sliders, simpler Audio quality descriptions, Radio button option sheets with active highlights, pill dialog buttons, restored Show Collage toggle (off by default), and improved Bluetooth reconnect.",
+        "⚙️ Updates & Backups: Per-build Nightly pre-release tracking and Installed badge, cleaner Update available popup, single-file meoify-auto-backup.json auto backups, conditional Schedule visibility, and cleaner About layout.",
     ),
 )

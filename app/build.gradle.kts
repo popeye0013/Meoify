@@ -15,8 +15,8 @@ android {
         applicationId = "com.meoify.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 95
-        versionName = "3.8.2"
+        versionCode = 96
+        versionName = "3.8.3"
         val isPrerelease = (project.findProperty("prerelease")?.toString() ?: "false").toBoolean()
         val buildSha = (project.findProperty("nightlySha")?.toString() ?: "").trim()
         buildConfigField("boolean", "IS_PRERELEASE", isPrerelease.toString())

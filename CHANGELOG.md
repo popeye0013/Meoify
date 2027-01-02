@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.8.3
+- 🌐 **Lyrics & Translation**: Added automatic lyrics fallback across **BetterLyrics**, **LRCLIB**, **YouTube Music**, **SimpMusic**, and **Lyrics.ovh**, **Translate lyrics** below original lines with multi-provider auto-fallback, line-by-line highlighting & tap-to-seek for plain lyrics, and **Arabic** support in **Romanize lyrics**.
+- ✍️ **Share Lyrics**: Cleaner, tightly spaced **Share Lyrics** card, with **Romanize lyrics** working across the selector, preview, and exported image.
+- 🌙 **Sleep Timer**: Redesigned **Sleep timer** as a bottom sheet with connected button cards, distinct track/queue icons, and live `m:ss` countdown on the **Sleep** button.
+- 🎧 **Smoother Playback**: Deeper audio buffering with a `15s` back buffer and faster retries to reduce stalls and buffering.
+- 📊 **Listening Stats**: Hours & minutes formatting, **Time listened** / **Scrobbles** overview card switch, **Play count** default rank order, and cleaner **Stats options**.
+- 📻 **MeoJam & Search**: Connected button-card design for **MeoJam** and **Podcasts** restored under **Browse** in Search.
+- 🎛️ **Sliders & Controls**: Thick-pill **Crossfade** and **Offline storage limit** sliders, simpler **Audio quality** descriptions, **Radio button** option sheets with active highlights, pill dialog buttons (**Skip**, **Download**, **Cancel**, etc.), restored **Show Collage** toggle (off by default), and improved Bluetooth reconnect.
+- ⚙️ **Updates & Backups**: Per-build **Nightly pre-release** tracking and **Installed** badge, cleaner **Update available** popup, single-file `meoify-auto-backup.json` auto backups, conditional **Schedule** visibility, and cleaner **About** layout.
+
 ## 3.8.2
 - ✨ **Smoother UI**: Slide transitions across Home, Playlists, Search, and Settings, plus an animated **Time listened** card.
 - 🎨 **Icons & Chips**: Rounded icons, clean outline-free **Chips**, and a refreshed Library **Sort** pill.
