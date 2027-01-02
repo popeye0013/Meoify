@@ -229,27 +229,33 @@ fun MeoifyApp(
             clearQueue = { container.player.clearQueue() },
             clearUpcoming = { container.player.clearUpcoming() },
             toggleLike = { track ->
-                val inLikedContext = trackMenuPlaylistId == "liked" ||
-                    trackMenuPlaylistId?.removePrefix("VL") == "LM"
-                val wasLiked = library.liked.any { it.id == track.id } || inLikedContext
-                if (wasLiked) {
+                val wasLiked = library.liked.any { it.id == track.id }
+                val newLiked = !wasLiked
+                if (!newLiked) {
+                    container.repository.removeTrackFromCachedPlaylist("LM", track.id)
+                    container.repository.removeTrackFromCachedPlaylist("VLLM", track.id)
                     container.playlistTrackRemovals.tryEmit("liked" to track.id)
                     container.playlistTrackRemovals.tryEmit("LM" to track.id)
+                    container.playlistTrackRemovals.tryEmit("VLLM" to track.id)
                 }
                 if (container.repository.signedIn) {
                     scope.launch {
-                        val ok = container.ytLibrary.setLiked(track, !wasLiked)
+                        val ok = container.ytLibrary.setLiked(track, newLiked)
                         if (!ok) {
                             showTimedSnackbar(
                                 "Couldn't update Liked Music on YouTube Music",
                             )
                         } else {
-                            container.downloadManager.onLikeChanged(track, !wasLiked)
+                            container.playlistChanges.tryEmit("LM")
+                            container.playlistChanges.tryEmit("VLLM")
+                            container.playlistChanges.tryEmit("liked")
+                            container.downloadManager.onLikeChanged(track, newLiked)
                         }
                     }
                 } else {
                     container.library.toggleLike(track)
-                    container.downloadManager.onLikeChanged(track, !wasLiked)
+                    container.playlistChanges.tryEmit("liked")
+                    container.downloadManager.onLikeChanged(track, newLiked)
                 }
             },
             togglePlayPause = { container.player.togglePlayPause() },
@@ -317,26 +323,55 @@ fun MeoifyApp(
                 }
             },
             removeFromPlaylist = { id, track ->
-                container.repository.removeTrackFromCachedPlaylist(id, track.id)
-                container.playlistTrackRemovals.tryEmit(id to track.id)
-                if (id.startsWith("local_")) {
-                    container.library.removeFromPlaylist(id, track.id)
-                    container.playlistChanges.tryEmit(id)
-                    showTimedSnackbar("Removed from playlist")
+                val isLikedTarget = id == "liked" || id.removePrefix("VL") == "LM"
+                if (isLikedTarget) {
+                    container.repository.removeTrackFromCachedPlaylist("LM", track.id)
+                    container.repository.removeTrackFromCachedPlaylist("VLLM", track.id)
+                    container.playlistTrackRemovals.tryEmit("liked" to track.id)
+                    container.playlistTrackRemovals.tryEmit("LM" to track.id)
+                    container.playlistTrackRemovals.tryEmit("VLLM" to track.id)
+                    if (container.repository.signedIn) {
+                        scope.launch {
+                            val ok = container.ytLibrary.setLiked(track, false)
+                            if (ok) {
+                                container.playlistChanges.tryEmit("LM")
+                                container.playlistChanges.tryEmit("VLLM")
+                                container.playlistChanges.tryEmit("liked")
+                                container.downloadManager.onLikeChanged(track, false)
+                                showTimedSnackbar("Removed from Liked Music")
+                            } else {
+                                showTimedSnackbar("Couldn't remove from Liked Music on YouTube Music")
+                                container.playlistChanges.tryEmit("LM")
+                            }
+                        }
+                    } else {
+                        container.library.toggleLike(track)
+                        container.playlistChanges.tryEmit("liked")
+                        container.downloadManager.onLikeChanged(track, false)
+                        showTimedSnackbar("Removed from Liked Songs")
+                    }
                 } else {
-                    scope.launch {
+                    container.repository.removeTrackFromCachedPlaylist(id, track.id)
+                    container.playlistTrackRemovals.tryEmit(id to track.id)
+                    if (id.startsWith("local_")) {
+                        container.library.removeFromPlaylist(id, track.id)
+                        container.playlistChanges.tryEmit(id)
                         showTimedSnackbar("Removed from playlist")
-                        val (ok, _) = container.repository.removeSongFromPlaylist(
-                            id,
-                            track.id,
-                            track.setVideoId,
-                        )
-                        if (ok) {
-                            container.playlistChanges.tryEmit(id)
-                            container.ytLibrary.refresh()
-                        } else {
-                            showTimedSnackbar("Couldn't remove from YouTube Music playlist")
-                            container.playlistChanges.tryEmit(id)
+                    } else {
+                        scope.launch {
+                            showTimedSnackbar("Removed from playlist")
+                            val (ok, _) = container.repository.removeSongFromPlaylist(
+                                id,
+                                track.id,
+                                track.setVideoId,
+                            )
+                            if (ok) {
+                                container.playlistChanges.tryEmit(id)
+                                container.ytLibrary.refresh()
+                            } else {
+                                showTimedSnackbar("Couldn't remove from YouTube Music playlist")
+                                container.playlistChanges.tryEmit(id)
+                            }
                         }
                     }
                 }

@@ -310,6 +310,17 @@ private fun DetailContent(
             }
         }
     }
+    LaunchedEffect(isLikedPage, library.liked) {
+        if (isLikedPage) {
+            val merged = (library.liked + page.tracks.filter { pt ->
+                library.liked.any { it.id == pt.id }
+            }).distinctBy { it.id }
+            page = page.copy(
+                tracks = merged,
+                subtitle = "${merged.size} song${if (merged.size == 1) "" else "s"}",
+            )
+        }
+    }
     // Downloading a playlist tracks its future additions; liked songs and albums
     // stay one-off bulk downloads.
     val downloadPlaylistId = localPlaylistId
