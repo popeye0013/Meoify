@@ -72,12 +72,17 @@ class LyricsApi(private val client: OkHttpClient) {
         // Always fall back across all providers so tracks present on YouTube Music
         // still load lyrics even when BetterLyrics / LRCLIB miss.
         val order = when (provider) {
-            LyricsProvider.AUTO -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
+            LyricsProvider.AUTO -> listOf(
+                LyricsProvider.BETTER_LYRICS,
+                LyricsProvider.LRCLIB,
+                LyricsProvider.YOUTUBE_MUSIC,
+            )
             LyricsProvider.BETTER_LYRICS -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
             LyricsProvider.LRCLIB -> listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTER_LYRICS, LyricsProvider.YOUTUBE_MUSIC)
             LyricsProvider.YOUTUBE_MUSIC -> listOf(LyricsProvider.YOUTUBE_MUSIC, LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB)
         }
         var result: TrackLyrics? = null
+        // Try SimpMusic (videoId-indexed synced LRC) as an extra fast fallback before giving up.
         for (p in order) {
             val attempt = runCatching {
                 when (p) {
@@ -92,6 +97,10 @@ class LyricsApi(private val client: OkHttpClient) {
                 break
             }
         }
+        if (result == null || result.isEmpty) {
+            result = runCatching { fetchSimpMusicLyrics(track.id) }.getOrNull()?.takeIf { !it.isEmpty }
+                ?: runCatching { fetchLyricsOvh(track) }.getOrNull()?.takeIf { !it.isEmpty }
+        }
         val finalResult = result ?: TrackLyrics()
         // Don't cache a miss: a timeout must not hide lyrics for the rest of
         // the session. Reopening the lyrics view retries.
@@ -100,6 +109,38 @@ class LyricsApi(private val client: OkHttpClient) {
             cache[cacheKey] = finalResult
         }
         finalResult
+    }
+
+    private fun fetchSimpMusicLyrics(videoId: String): TrackLyrics? {
+        if (videoId.isBlank() || videoId.startsWith("local_") || videoId.startsWith("device_")) return null
+        val body = get("https://api-lyrics.simpmusic.org/v1/$videoId") ?: return null
+        return runCatching {
+            val root = Json.parseToJsonElement(body).jsonObject
+            val data = root["data"] as? JsonObject ?: root
+            val synced = data["syncedLyrics"]?.jsonPrimitive?.contentOrNull
+                ?: data["lrc"]?.jsonPrimitive?.contentOrNull
+            val plain = data["plainLyrics"]?.jsonPrimitive?.contentOrNull
+                ?: data["plain"]?.jsonPrimitive?.contentOrNull
+            if (!synced.isNullOrBlank()) {
+                val lines = parseLrc(synced)
+                if (lines.isNotEmpty()) return@runCatching TrackLyrics(lines = lines, plain = plain, synced = true)
+            }
+            if (!plain.isNullOrBlank()) TrackLyrics(plain = plain, synced = false) else null
+        }.getOrNull()
+    }
+
+    private fun fetchLyricsOvh(track: Track): TrackLyrics? {
+        val artist = artistFor(track).takeIf { it.isNotBlank() } ?: return null
+        val title = titlesFor(track).firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val url = "https://api.lyrics.ovh/v1".toHttpUrl().newBuilder()
+            .addPathSegment(artist)
+            .addPathSegment(title)
+            .build()
+        val body = get(url.toString()) ?: return null
+        return runCatching {
+            val lyrics = Json.parseToJsonElement(body).jsonObject["lyrics"]?.jsonPrimitive?.contentOrNull?.trim()
+            if (!lyrics.isNullOrBlank()) TrackLyrics(plain = lyrics, synced = false) else null
+        }.getOrNull()
     }
 
     private fun fetchYouTubeMusicLyrics(videoId: String): TrackLyrics? {
@@ -277,8 +318,23 @@ class LyricsApi(private val client: OkHttpClient) {
             val synced = candidates.filter { it.lyrics.synced }
             if (bestLyrics(track, synced) != null) break
         }
-        return bestLyrics(track, candidates.filter { it.lyrics.synced })?.lyrics
+        val best = bestLyrics(track, candidates.filter { it.lyrics.synced })?.lyrics
             ?: bestLyrics(track, candidates)?.lyrics
+        if (best != null && !best.isEmpty) return best
+
+        // Broad query fallback for featuring artists / alternate titles.
+        val qTitle = titlesFor(track).lastOrNull() ?: return null
+        val q = listOf(qTitle, artist).filter { it.isNotBlank() }.joinToString(" ")
+        val broadUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
+            .addQueryParameter("q", q)
+            .build()
+        val broadBody = get(broadUrl.toString()) ?: return null
+        val broadArr = runCatching { Json.parseToJsonElement(broadBody).jsonArray }.getOrNull() ?: return null
+        val broadCandidates = broadArr.mapNotNull { runCatching { candidate(it.jsonObject) }.getOrNull() }
+        return bestLyrics(track, broadCandidates.filter { it.lyrics.synced })?.lyrics
+            ?: bestLyrics(track, broadCandidates)?.lyrics
+            ?: broadCandidates.firstOrNull { it.lyrics.synced }?.lyrics
+            ?: broadCandidates.firstOrNull()?.lyrics
     }
 
     /** Full title plus the cleaned song name, e.g. without "Official Video". */
