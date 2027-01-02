@@ -237,25 +237,25 @@ enum class AudioQuality(
         title = "Low",
         tag = "48 kbps",
         shortLabel = "Low",
-        description = "Uses the least mobile data and storage space. Best for weak connections or tight data limits, with noticeable compression in sound detail.",
+        description = "Saves data and storage with basic sound quality.",
     ),
     NORMAL(
         title = "Normal",
         tag = "128 kbps",
         shortLabel = "Normal",
-        description = "The default setting. Balances everyday sound quality with moderate data and storage usage.",
+        description = "Balanced sound quality for everyday listening.",
     ),
     HIGH(
         title = "High",
         tag = "256 kbps",
         shortLabel = "High",
-        description = "Aims for the highest bitrate available on YouTube Music, using more data and storage. It can dynamically lower the bitrate if your connection becomes unstable to keep playback smooth.",
+        description = "Best quality on good connections; adapts when slow.",
     ),
     ALWAYS_HIGH(
         title = "Always High",
         tag = "256 kbps",
         shortLabel = "Always High",
-        description = "Pushes 256 kbps even when your internet connection is weak or fluctuating. This uses high data (around 115 MB per hour) and can cause buffering or stuttering on poor connections rather than dropping quality.",
+        description = "Always streams at 256 kbps. Uses more data.",
     ),
 }
 

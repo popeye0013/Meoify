@@ -922,18 +922,65 @@ fun SettingsScreen(
                                 SettingsIconTile(icon = MeoifyIcons.Tune)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Crossfade",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "Crossfade",
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (crossfadeSeconds == 0) {
+                                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                            } else {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            },
+                                        ) {
+                                            Text(
+                                                text = if (crossfadeSeconds == 0) "Off" else "$crossfadeSeconds s",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (crossfadeSeconds == 0) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                },
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                    }
                                     Text(
                                         text = "Overlap the end of a song with the start of the next",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Spacer(Modifier.height(10.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Spacer(Modifier.height(8.dp))
+                                    val crossfadeFraction = (crossfadeDraft / 12f).coerceIn(0f, 1f)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(34.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(10.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(crossfadeFraction)
+                                                    .height(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
+                                            )
+                                        }
                                         Slider(
                                             value = crossfadeDraft,
                                             onValueChange = { crossfadeDraft = it },
@@ -944,12 +991,14 @@ fun SettingsScreen(
                                             },
                                             valueRange = 0f..12f,
                                             steps = 11,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = if (crossfadeSeconds == 0) "Off" else "$crossfadeSeconds s",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                                thumbColor = MaterialTheme.colorScheme.primary,
+                                                activeTrackColor = Color.Transparent,
+                                                inactiveTrackColor = Color.Transparent,
+                                                activeTickColor = Color.Transparent,
+                                                inactiveTickColor = Color.Transparent,
+                                            ),
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
                                 }
@@ -1189,34 +1238,97 @@ fun SettingsScreen(
                                 )
                             }
                             ConnectedSettingItem(5, 6) {
-                                Column(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 4.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        "Offline storage limit",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        if (downloadPrefs.maxOfflineMiB == 0) {
-                                            "Unlimited • ${formatDownloadBytes(offlineBytes)} saved"
-                                        } else {
-                                            "${downloadPrefs.maxOfflineMiB} MiB • ${formatDownloadBytes(offlineBytes)} saved"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Slider(
-                                        value = offlineLimitDraft,
-                                        onValueChange = { offlineLimitDraft = it },
-                                        onValueChangeFinished = {
-                                            app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
-                                        },
-                                        valueRange = 0f..4096f,
-                                        steps = 15,
-                                    )
+                                    SettingsIconTile(icon = MeoifyIcons.Download)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                "Offline storage limit",
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (downloadPrefs.maxOfflineMiB == 0) {
+                                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                                } else {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                },
+                                            ) {
+                                                Text(
+                                                    text = if (downloadPrefs.maxOfflineMiB == 0) {
+                                                        "Unlimited"
+                                                    } else {
+                                                        "${downloadPrefs.maxOfflineMiB} MiB"
+                                                    },
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (downloadPrefs.maxOfflineMiB == 0) {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            "${formatDownloadBytes(offlineBytes)} saved offline",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        val offlineFraction = (offlineLimitDraft / 4096f).coerceIn(0f, 1f)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(34.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(offlineFraction)
+                                                        .height(10.dp)
+                                                        .clip(CircleShape)
+                                                        .background(MaterialTheme.colorScheme.primary),
+                                                )
+                                            }
+                                            Slider(
+                                                value = offlineLimitDraft,
+                                                onValueChange = { offlineLimitDraft = it },
+                                                onValueChangeFinished = {
+                                                    app.container.downloadManager.setMaxOfflineMiB(offlineLimitDraft.toInt())
+                                                },
+                                                valueRange = 0f..4096f,
+                                                steps = 15,
+                                                colors = androidx.compose.material3.SliderDefaults.colors(
+                                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                                    activeTrackColor = Color.Transparent,
+                                                    inactiveTrackColor = Color.Transparent,
+                                                    activeTickColor = Color.Transparent,
+                                                    inactiveTickColor = Color.Transparent,
+                                                ),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1801,11 +1913,7 @@ fun SettingsScreen(
                             showTranslateProviderSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -1819,20 +1927,12 @@ fun SettingsScreen(
                                     text = provider.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = provider.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             RadioButton(
@@ -1888,11 +1988,7 @@ fun SettingsScreen(
                                 showTranslateLanguageSheet = false
                             },
                             shape = connectedVerticalItemShape(idx, languages.size, outer = 20.dp, inner = 6.dp),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -1905,11 +2001,7 @@ fun SettingsScreen(
                                     text = "${lang.label} (${lang.code.uppercase()})",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f),
                                 )
                                 RadioButton(
@@ -1981,11 +2073,7 @@ fun SettingsScreen(
                             showDownloadQualitySheet = false
                         },
                         shape = connectedVerticalItemShape(idx, options.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -1999,20 +2087,12 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             RadioButton(
@@ -2067,11 +2147,7 @@ fun SettingsScreen(
                             showScheduleSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, freqs.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2085,20 +2161,12 @@ fun SettingsScreen(
                                     text = freq.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             RadioButton(
@@ -2150,11 +2218,7 @@ fun SettingsScreen(
                             showUpdateChannelSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, channelOptions.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2168,20 +2232,12 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = desc,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             RadioButton(
@@ -2236,11 +2292,7 @@ fun SettingsScreen(
                             showSettingsLayoutSheet = false
                         },
                         shape = connectedVerticalItemShape(idx, layoutOptions.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -2254,20 +2306,12 @@ fun SettingsScreen(
                                     text = title,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             RadioButton(
