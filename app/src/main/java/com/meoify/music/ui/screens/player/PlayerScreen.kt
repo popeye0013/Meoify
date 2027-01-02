@@ -842,6 +842,7 @@ private fun PlayerMainContent(
                 LyricsPreview(
                     lyrics = lyrics,
                     positionMs = state.positionMs,
+                    durationMs = state.durationMs,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -893,6 +894,7 @@ private fun PlayerMainContent(
                 LyricsPreview(
                     lyrics = lyrics,
                     positionMs = state.positionMs,
+                    durationMs = state.durationMs,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
@@ -1536,18 +1538,51 @@ private fun CircleAction(
 private fun LyricsPreview(
     lyrics: TrackLyrics?,
     positionMs: Long,
+    durationMs: Long,
     modifier: Modifier = Modifier,
 ) {
-    val currentIndex = remember(lyrics, positionMs) {
-        if (lyrics == null || !lyrics.synced || lyrics.lines.isEmpty()) -1
-        else lyrics.lines.indexOfLast { it.timeMs <= positionMs }
+    val hasSynced = lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty()
+    val plainLines = remember(lyrics, hasSynced) {
+        if (hasSynced || lyrics?.plain.isNullOrBlank()) {
+            emptyList()
+        } else {
+            lyrics.plain.lines().map { it.trim() }.filter { it.isNotBlank() }
+        }
+    }
+    val currentIndex = remember(lyrics, hasSynced, plainLines, positionMs, durationMs) {
+        when {
+            hasSynced -> lyrics!!.lines.indexOfLast { it.timeMs <= positionMs }
+            plainLines.isNotEmpty() -> {
+                if (durationMs > 0L) {
+                    val progress = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    (progress * plainLines.size).toInt().coerceIn(0, plainLines.lastIndex)
+                } else {
+                    0
+                }
+            }
+            else -> -1
+        }
+    }
+    val rawCurrent = when {
+        hasSynced -> lyrics!!.lines.getOrNull(currentIndex)?.text?.trim().orEmpty()
+        plainLines.isNotEmpty() -> plainLines.getOrNull(currentIndex).orEmpty()
+        else -> ""
+    }
+    val rawNext = when {
+        hasSynced -> lyrics!!.lines.getOrNull(currentIndex + 1)?.text?.trim().orEmpty()
+        plainLines.isNotEmpty() -> plainLines.getOrNull(currentIndex + 1).orEmpty()
+        else -> ""
     }
     val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
-    val current = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty().let { raw ->
-        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    val current = if (romanize && rawCurrent.isNotBlank()) {
+        com.meoify.music.util.LyricRomanizer.romanize(rawCurrent)
+    } else {
+        rawCurrent
     }
-    val next = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty().let { raw ->
-        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    val next = if (romanize && rawNext.isNotBlank()) {
+        com.meoify.music.util.LyricRomanizer.romanize(rawNext)
+    } else {
+        rawNext
     }
 
     Box(
