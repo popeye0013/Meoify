@@ -1060,20 +1060,9 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Lyrics")
-                    val activeLyricsProvider = runCatching {
-                        com.meoify.music.data.remote.LyricsProvider.valueOf(settings.lyricsProvider)
-                    }.getOrDefault(com.meoify.music.data.remote.LyricsProvider.AUTO)
-                    val lyricsItemCount = if (settings.translateLyrics) 6 else 4
+                    val lyricsItemCount = if (settings.translateLyrics) 4 else 3
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         ConnectedSettingItem(0, lyricsItemCount) {
-                            ActionRow(
-                                icon = MeoifyIcons.Lyrics,
-                                title = "Lyrics provider",
-                                subtitle = "${activeLyricsProvider.label} • ${activeLyricsProvider.subtitle}",
-                                onClick = { showLyricsProviderSheet = true },
-                            )
-                        }
-                        ConnectedSettingItem(1, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.Lyrics,
                                 title = "Romanize lyrics",
@@ -1082,7 +1071,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setRomanizeLyrics(it) },
                             )
                         }
-                        ConnectedSettingItem(2, lyricsItemCount) {
+                        ConnectedSettingItem(1, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.ViewAgenda,
                                 title = "Center-aligned lyrics",
@@ -1091,27 +1080,18 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setCenterAlignedLyrics(it) },
                             )
                         }
-                        ConnectedSettingItem(3, lyricsItemCount) {
+                        ConnectedSettingItem(2, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.Public,
                                 title = "Translate lyrics",
-                                subtitle = "Translate visible lyrics with Google. Choose the provider and languages.",
+                                subtitle = "Automatically translate visible lyrics using the best available provider",
                                 checked = settings.translateLyrics,
                                 onCheckedChange = { app.container.settings.setTranslateLyrics(it) },
                             )
                         }
                         if (settings.translateLyrics) {
-                            val activeProvider = com.meoify.music.util.LyricTranslator.providerFromName(settings.translateProvider)
                             val activeLang = com.meoify.music.util.LyricTranslator.languageLabel(settings.translateLanguage)
-                            ConnectedSettingItem(4, lyricsItemCount) {
-                                ActionRow(
-                                    icon = MeoifyIcons.CloudSync,
-                                    title = "Translation provider",
-                                    subtitle = "${activeProvider.label} • ${activeProvider.subtitle}",
-                                    onClick = { showTranslateProviderSheet = true },
-                                )
-                            }
-                            ConnectedSettingItem(5, lyricsItemCount) {
+                            ConnectedSettingItem(3, lyricsItemCount) {
                                 ActionRow(
                                     icon = MeoifyIcons.Tune,
                                     title = "Target language",

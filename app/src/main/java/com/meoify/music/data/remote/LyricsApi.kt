@@ -11,8 +11,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
@@ -67,28 +69,100 @@ class LyricsApi(private val client: OkHttpClient) {
         val cacheKey = "${provider.name}|${track.id}"
         cache[cacheKey]?.let { return@withContext it }
 
-        val result = when (provider) {
-            LyricsProvider.AUTO ->
-                runCatching { fetchBetterLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
-                    ?: runCatching { fetchLrcLib(track) }.getOrNull()
-                    ?: TrackLyrics()
-            LyricsProvider.BETTER_LYRICS ->
-                runCatching { fetchBetterLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
-                    ?: TrackLyrics()
-            LyricsProvider.LRCLIB ->
-                runCatching { fetchLrcLib(track) }.getOrNull() ?: TrackLyrics()
-            LyricsProvider.YOUTUBE_MUSIC ->
-                runCatching { fetchLrcLib(track) }.getOrNull()
-                    ?: runCatching { fetchBetterLyrics(track) }.getOrNull()
-                    ?: TrackLyrics()
+        // Always fall back across all providers so tracks present on YouTube Music
+        // still load lyrics even when BetterLyrics / LRCLIB miss.
+        val order = when (provider) {
+            LyricsProvider.AUTO -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
+            LyricsProvider.BETTER_LYRICS -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
+            LyricsProvider.LRCLIB -> listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTER_LYRICS, LyricsProvider.YOUTUBE_MUSIC)
+            LyricsProvider.YOUTUBE_MUSIC -> listOf(LyricsProvider.YOUTUBE_MUSIC, LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB)
         }
+        var result: TrackLyrics? = null
+        for (p in order) {
+            val attempt = runCatching {
+                when (p) {
+                    LyricsProvider.BETTER_LYRICS -> fetchBetterLyrics(track)
+                    LyricsProvider.LRCLIB -> fetchLrcLib(track)
+                    LyricsProvider.YOUTUBE_MUSIC -> fetchYouTubeMusicLyrics(track.id)
+                    LyricsProvider.AUTO -> null
+                }
+            }.getOrNull()
+            if (attempt != null && !attempt.isEmpty) {
+                result = attempt
+                break
+            }
+        }
+        val finalResult = result ?: TrackLyrics()
         // Don't cache a miss: a timeout must not hide lyrics for the rest of
         // the session. Reopening the lyrics view retries.
-        if (!result.isEmpty) {
+        if (!finalResult.isEmpty) {
             if (cache.size > 80) cache.clear()
-            cache[cacheKey] = result
+            cache[cacheKey] = finalResult
         }
-        result
+        finalResult
+    }
+
+    private fun fetchYouTubeMusicLyrics(videoId: String): TrackLyrics? {
+        if (videoId.isBlank() || videoId.startsWith("local_") || videoId.startsWith("device_")) return null
+        val jsonMedia = "application/json; charset=utf-8".toMediaType()
+        val clientCtx = """{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20250101.01.00","hl":"en","gl":"US"}}"""
+        val nextReq = Request.Builder()
+            .url("https://music.youtube.com/youtubei/v1/next")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            .header("Origin", "https://music.youtube.com")
+            .post("""{"videoId":"$videoId","context":$clientCtx}""".toRequestBody(jsonMedia))
+            .build()
+        val nextBody = client.newCall(nextReq).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            resp.body?.string().orEmpty()
+        }
+        // Locate the lyrics tab browseId (always starts with MPLYt_ on YouTube Music).
+        val browseId = Regex(""""browseId"\s*:\s*"(MPLYt_[^"]+)"""").find(nextBody)?.groupValues?.get(1)
+            ?: return null
+
+        val browseReq = Request.Builder()
+            .url("https://music.youtube.com/youtubei/v1/browse")
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            .header("Origin", "https://music.youtube.com")
+            .post("""{"browseId":"$browseId","context":$clientCtx}""".toRequestBody(jsonMedia))
+            .build()
+        val browseBody = client.newCall(browseReq).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            resp.body?.string().orEmpty()
+        }
+        val root = runCatching { Json.parseToJsonElement(browseBody) }.getOrNull() ?: return null
+        val text = findYtLyricsText(root)?.trim().orEmpty()
+        if (text.isBlank()) return null
+        return TrackLyrics(plain = text, synced = false)
+    }
+
+    private fun findYtLyricsText(element: kotlinx.serialization.json.JsonElement): String? {
+        when (element) {
+            is JsonObject -> {
+                val shelf = element["musicDescriptionShelfRenderer"] as? JsonObject
+                if (shelf != null) {
+                    val runs = (shelf["description"] as? JsonObject)?.get("runs")
+                    if (runs != null) {
+                        val joined = runCatching {
+                            runs.jsonArray.joinToString("") {
+                                it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            }
+                        }.getOrNull()
+                        if (!joined.isNullOrBlank()) return joined
+                    }
+                }
+                for ((_, value) in element) {
+                    findYtLyricsText(value)?.let { return it }
+                }
+            }
+            is kotlinx.serialization.json.JsonArray -> {
+                for (item in element) {
+                    findYtLyricsText(item)?.let { return it }
+                }
+            }
+            else -> Unit
+        }
+        return null
     }
 
     private fun fetchBetterLyrics(track: Track): TrackLyrics? {
