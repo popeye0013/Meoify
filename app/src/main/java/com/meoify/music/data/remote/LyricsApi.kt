@@ -103,8 +103,13 @@ class LyricsApi(private val client: OkHttpClient) {
         }
         if (result == null) {
             val extras = listOf(
+                { fetchLyricsPlus(track, source = null) },
+                { fetchLyricsPlus(track, source = "apple") },
+                { fetchLyricsPlus(track, source = "spotify") },
+                { fetchKuGouLyrics(track) },
                 { fetchSimpMusicLyrics(track.id) },
                 { fetchTextylLyrics(track) },
+                { fetchGeniusLyrics(track) },
                 { fetchLyricsOvh(track) },
             )
             for (fetcher in extras) {
@@ -127,6 +132,143 @@ class LyricsApi(private val client: OkHttpClient) {
             cache[cacheKey] = finalResult
         }
         finalResult
+    }
+
+    /**
+     * Queries LyricsPlus v2, which aggregates Apple Music, Spotify, and Musixmatch
+     * time-synced lyrics. Pass [source] = "apple" or "spotify" to bias the upstream.
+     */
+    private fun fetchLyricsPlus(track: Track, source: String?): TrackLyrics? {
+        val title = titlesFor(track).firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val artist = artistFor(track)
+        val hosts = listOf(
+            "https://lyricsplus.prjktla.workers.dev",
+            "https://lyricsplus-seven.vercel.app",
+        )
+        for (host in hosts) {
+            val url = "$host/v2/lyrics/get".toHttpUrl().newBuilder()
+                .addQueryParameter("title", title)
+                .apply {
+                    if (artist.isNotBlank()) addQueryParameter("artist", artist)
+                    track.album?.takeIf { it.isNotBlank() }?.let { addQueryParameter("album", it) }
+                    if (track.durationMs > 0) addQueryParameter("duration", (track.durationMs / 1000).toString())
+                    if (!source.isNullOrBlank()) addQueryParameter("source", source)
+                }
+                .build()
+            val body = get(url.toString()) ?: continue
+            val parsed = runCatching {
+                val root = Json.parseToJsonElement(body).jsonObject
+                val arr = root["lyrics"]?.jsonArray ?: return@runCatching null
+                val lines = arr.mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val timeMs = obj["time"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@mapNotNull null
+                    val text = obj["text"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    if (text.isEmpty()) null else LyricLine(timeMs.coerceAtLeast(0L), text)
+                }.sortedBy { it.timeMs }
+                if (lines.isNotEmpty()) {
+                    val synced = root["type"]?.jsonPrimitive?.contentOrNull?.equals("Plain", ignoreCase = true) != true
+                    TrackLyrics(
+                        lines = if (synced) lines else emptyList(),
+                        plain = lines.joinToString("\n") { it.text },
+                        synced = synced,
+                    )
+                } else {
+                    null
+                }
+            }.getOrNull()
+            if (parsed != null && !parsed.isEmpty) return parsed
+        }
+        return null
+    }
+
+    /** Fetches synced LRC lyrics from KuGou's public search & download API. */
+    private fun fetchKuGouLyrics(track: Track): TrackLyrics? {
+        val title = titlesFor(track).firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val artist = artistFor(track)
+        val keyword = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" - ")
+        val searchUrl = "https://lyrics.kugou.com/search".toHttpUrl().newBuilder()
+            .addQueryParameter("ver", "1")
+            .addQueryParameter("man", "yes")
+            .addQueryParameter("client", "pc")
+            .addQueryParameter("keyword", keyword)
+            .apply {
+                if (track.durationMs > 0) addQueryParameter("duration", track.durationMs.toString())
+            }
+            .build()
+        val searchBody = get(searchUrl.toString()) ?: return null
+        return runCatching {
+            val candidates = Json.parseToJsonElement(searchBody).jsonObject["candidates"]?.jsonArray
+                ?: return@runCatching null
+            val first = candidates.firstOrNull()?.jsonObject ?: return@runCatching null
+            val id = first["id"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val accessKey = first["accesskey"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val dlUrl = "https://lyrics.kugou.com/download".toHttpUrl().newBuilder()
+                .addQueryParameter("ver", "1")
+                .addQueryParameter("client", "pc")
+                .addQueryParameter("id", id)
+                .addQueryParameter("accesskey", accessKey)
+                .addQueryParameter("fmt", "lrc")
+                .addQueryParameter("charset", "utf8")
+                .build()
+            val dlBody = get(dlUrl.toString()) ?: return@runCatching null
+            val b64 = Json.parseToJsonElement(dlBody).jsonObject["content"]?.jsonPrimitive?.contentOrNull
+                ?: return@runCatching null
+            val lrc = String(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), Charsets.UTF_8)
+            val lines = parseLrc(lrc)
+            if (lines.isNotEmpty()) {
+                TrackLyrics(lines = lines, plain = lines.joinToString("\n") { it.text }, synced = true)
+            } else {
+                val plain = lrc.lineSequence()
+                    .map { it.replace(STAMP, "").trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("[") }
+                    .joinToString("\n")
+                if (plain.isNotBlank()) TrackLyrics(plain = plain, synced = false) else null
+            }
+        }.getOrNull()
+    }
+
+    /** Searches Genius and extracts public plain lyrics text from the song page. */
+    private fun fetchGeniusLyrics(track: Track): TrackLyrics? {
+        val title = titlesFor(track).lastOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val artist = artistFor(track)
+        val q = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ")
+        val searchUrl = "https://genius.com/api/search/multi".toHttpUrl().newBuilder()
+            .addQueryParameter("q", q)
+            .build()
+        val searchBody = get(searchUrl.toString()) ?: return null
+        val songUrl = runCatching {
+            val sections = Json.parseToJsonElement(searchBody).jsonObject["response"]
+                ?.jsonObject?.get("sections")?.jsonArray ?: return@runCatching null
+            val songSection = sections.firstOrNull {
+                it.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "song"
+            }?.jsonObject ?: return@runCatching null
+            songSection["hits"]?.jsonArray?.firstOrNull()?.jsonObject
+                ?.get("result")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+        }.getOrNull() ?: return null
+        val html = runCatching {
+            val req = Request.Builder()
+                .url(songUrl)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                resp.body?.string()
+            }
+        }.getOrNull() ?: return null
+        val containerRegex = Regex("""<div[^>]*data-lyrics-container="true"[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+        val text = containerRegex.findAll(html).joinToString("\n") { m ->
+            m.groupValues[1]
+                .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
+                .replace(Regex("""<[^>]+>"""), "")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#x27;", "'")
+                .replace("&#39;", "'")
+                .trim()
+        }.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+        return if (text.isNotBlank()) TrackLyrics(plain = text, synced = false) else null
     }
 
     private fun fetchSimpMusicLyrics(videoId: String): TrackLyrics? {
