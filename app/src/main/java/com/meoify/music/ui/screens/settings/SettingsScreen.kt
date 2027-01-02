@@ -77,7 +77,6 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocalCafe
@@ -255,9 +254,7 @@ fun SettingsScreen(
     var showSettingsLayoutSheet by remember { mutableStateOf(false) }
     var showScheduleSheet by remember { mutableStateOf(false) }
     var showUpdateChannelSheet by remember { mutableStateOf(false) }
-    var showTranslateProviderSheet by remember { mutableStateOf(false) }
     var showTranslateLanguageSheet by remember { mutableStateOf(false) }
-    var showLyricsProviderSheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -1890,166 +1887,6 @@ fun SettingsScreen(
 
     if (showChangelog) {
         ChangelogSheet(onDismiss = { showChangelog = false })
-    }
-
-    if (showLyricsProviderSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showLyricsProviderSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "Lyrics provider",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    text = "Choose where synced lyrics are loaded from",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                val providers = com.meoify.music.data.remote.LyricsProvider.entries
-                providers.forEachIndexed { idx, provider ->
-                    val selected = settings.lyricsProvider == provider.name
-                    Surface(
-                        onClick = {
-                            app.container.settings.setLyricsProvider(provider.name)
-                            showLyricsProviderSheet = false
-                        },
-                        shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = provider.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                )
-                                Text(
-                                    text = provider.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                            RadioButton(
-                                selected = selected,
-                                onClick = null,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showTranslateProviderSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showTranslateProviderSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "Translation provider",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    text = "Choose which service translates visible lyrics",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                val providers = com.meoify.music.util.LyricTranslator.Provider.entries
-                providers.forEachIndexed { idx, provider ->
-                    val selected = settings.translateProvider == provider.name
-                    Surface(
-                        onClick = {
-                            app.container.settings.setTranslateProvider(provider.name)
-                            showTranslateProviderSheet = false
-                        },
-                        shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = provider.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    },
-                                )
-                                Text(
-                                    text = provider.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                            RadioButton(
-                                selected = selected,
-                                onClick = null,
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
     if (showTranslateLanguageSheet) {

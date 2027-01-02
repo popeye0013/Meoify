@@ -1821,7 +1821,6 @@ private fun LyricsView(
                     }
 
                     lyrics.synced && lyrics.lines.isNotEmpty() -> {
-                        val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
                         val centerAligned = com.meoify.music.ui.navigation.LocalSettings.current.centerAlignedLyrics
                         val lineAlign = if (centerAligned) TextAlign.Center else TextAlign.Start
                         LazyColumn(
