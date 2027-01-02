@@ -199,9 +199,22 @@ class LyricsApi(private val client: OkHttpClient) {
         return runCatching {
             val candidates = Json.parseToJsonElement(searchBody).jsonObject["candidates"]?.jsonArray
                 ?: return@runCatching null
-            val first = candidates.firstOrNull()?.jsonObject ?: return@runCatching null
-            val id = first["id"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
-            val accessKey = first["accesskey"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val normTitle = MusicArtworkMatch.normalize(title)
+            val normArtist = MusicArtworkMatch.normalize(artist)
+            val matched = candidates.mapNotNull { el ->
+                val obj = el.jsonObject
+                val song = obj["song"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val singer = obj["singer"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val durMs = obj["duration"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                val songNorm = MusicArtworkMatch.normalize(song)
+                val singerNorm = MusicArtworkMatch.normalize(singer)
+                val titleOk = songNorm == normTitle || songNorm.contains(normTitle) || normTitle.contains(songNorm)
+                val artistOk = normArtist.isBlank() || singerNorm.contains(normArtist) || normArtist.contains(singerNorm)
+                val durOk = track.durationMs <= 0L || durMs <= 0L || kotlin.math.abs(durMs - track.durationMs) <= 15_000L
+                if (titleOk && artistOk && durOk) obj else null
+            }.firstOrNull() ?: return@runCatching null
+            val id = matched["id"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
+            val accessKey = matched["accesskey"]?.jsonPrimitive?.contentOrNull ?: return@runCatching null
             val dlUrl = "https://lyrics.kugou.com/download".toHttpUrl().newBuilder()
                 .addQueryParameter("ver", "1")
                 .addQueryParameter("client", "pc")
@@ -242,8 +255,16 @@ class LyricsApi(private val client: OkHttpClient) {
             val songSection = sections.firstOrNull {
                 it.jsonObject["type"]?.jsonPrimitive?.contentOrNull == "song"
             }?.jsonObject ?: return@runCatching null
-            songSection["hits"]?.jsonArray?.firstOrNull()?.jsonObject
-                ?.get("result")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+            val normTitle = MusicArtworkMatch.normalize(title)
+            val normArtist = MusicArtworkMatch.normalize(artist)
+            songSection["hits"]?.jsonArray?.firstOrNull { hit ->
+                val res = hit.jsonObject["result"]?.jsonObject ?: return@firstOrNull false
+                val hitTitle = MusicArtworkMatch.normalize(res["title"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                val hitArtist = MusicArtworkMatch.normalize(res["primary_artist"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull.orEmpty())
+                val titleOk = hitTitle == normTitle || hitTitle.contains(normTitle) || normTitle.contains(hitTitle)
+                val artistOk = normArtist.isBlank() || hitArtist.contains(normArtist) || normArtist.contains(hitArtist)
+                titleOk && artistOk
+            }?.jsonObject?.get("result")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
         }.getOrNull() ?: return null
         val html = runCatching {
             val req = Request.Builder()
@@ -535,8 +556,6 @@ class LyricsApi(private val client: OkHttpClient) {
             val broadCandidates = broadArr.mapNotNull { runCatching { candidate(it.jsonObject) }.getOrNull() }
             val picked = bestLyrics(track, broadCandidates.filter { it.lyrics.synced })?.lyrics
                 ?: bestLyrics(track, broadCandidates)?.lyrics
-                ?: broadCandidates.firstOrNull { it.lyrics.synced }?.lyrics
-                ?: broadCandidates.firstOrNull()?.lyrics
             if (picked != null && !picked.isEmpty) return picked
         }
         return null
