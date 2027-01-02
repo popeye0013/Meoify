@@ -146,7 +146,7 @@
 
 ## <img src="docs/icons/build-from-source.svg" width="24" height="24" alt="" />&nbsp;Build from source
 
-**Requirements:** JDK 17 and Android SDK 36.
+**Requirements:** JDK 17, Gradle 9.9.4, and Android SDK 37.
 
 ```bash
 git clone https://github.com/popeye0013/Meoify.git
@@ -164,6 +164,12 @@ For a debug build:
 
 ```bash
 gradle assembleDebug
+```
+
+To build a nightly pre-release APK with commit SHA tracking:
+
+```bash
+gradle assembleRelease -Pprerelease=true -PnightlySha="$(git rev-parse --short HEAD)"
 ```
 
 ### <img src="docs/icons/patched-extractor.svg" width="21" height="21" alt="" />&nbsp;Patched NewPipeExtractor
@@ -192,24 +198,27 @@ gradle testDebugUnitTest
 |---|---|
 | Language | Kotlin 2.4 |
 | UI | Jetpack Compose 1.9.5, Material 3 1.5.0 (Expressive) |
-| Playback &amp; DSP | Media3 / ExoPlayer 1.8.0, Android `DynamicsProcessing` / EQ |
+| Playback &amp; DSP | Media3 / ExoPlayer 1.8.0 (45s–120s buffer, 15s back buffer, 350ms start), Android `DynamicsProcessing` / EQ |
 | Networking | OkHttp 4.12, InnerTube (`WEB_REMIX`) |
 | Live Sync (MeoJam) | `ntfy.sh` WebSocket + HTTP POST pub/sub relay |
 | Streaming | NewPipeExtractor 0.27.1 (patched for Android 8–12) |
 | Images | Coil 3.3.0 |
 | Storage | DataStore 1.1.7, `kotlinx.serialization` 1.13.0 |
-| Lyrics | LRCLIB |
+| Lyrics | Auto-fallback: BetterLyrics (TTML), LRCLIB, YouTube Music (InnerTube), SimpMusic, Textyl, Lyrics.ovh |
+| Translation | Auto-fallback: Google Translate, Lingva, LibreTranslate, MyMemory |
+| Romanization | Built-in offline transliterator (Hindi, Tamil, Malayalam, Arabic, Korean, Japanese, Cyrillic, Greek) |
 | Artwork | Spotify, Apple iTunes, YouTube Music |
+| CI / Releases | GitHub Actions (`ci.yml`, `nightly.yml`, `release.yml`) with APK signing verification &amp; SHA-256 checksums |
 
 ### <img src="docs/icons/project-layout.svg" width="21" height="21" alt="" />&nbsp;Project layout
 
 ```text
 app/src/main/java/com/meoify/music/
-├── data/        # InnerTube, Spotify/YTM playlist import, stream resolution, artwork, settings, backup
-├── download/    # Offline download manager, queue, storage & tracked playlists
-├── playback/    # Media3 service, audio engine/EQ, player connection & MeoJam sync
-├── ui/          # Compose screens (home, search, library, detail, player, stats, equalizer, settings), components, theme
-├── util/        # Intents, formatting and small helpers
+├── data/        # InnerTube, multi-provider lyrics, Spotify/YTM playlist import, stream resolution, artwork, settings, auto-backup
+├── download/    # Offline download manager, queue, storage limit & tracked playlists
+├── playback/    # Media3 service, audio engine/EQ, sleep timer, player connection & MeoJam sync
+├── ui/          # Compose screens (home, search, library, detail, player, stats, equalizer, settings, welcome, login), components, theme
+├── util/        # LyricRomanizer, LyricTranslator, intents, formatting and helpers
 └── widget/      # Home-screen widgets (Pixel, Expressive, Compact Dark, Responsive Grid)
 ```
 
@@ -227,35 +236,42 @@ No. Meoify is an independent, unofficial project. It is not endorsed by or spons
 <details>
 <summary><strong>Do I need a YouTube Music account?</strong></summary>
 
-No. Meoify works with a local profile and local library. Signing in is optional and only needed for a personalised home feed, account playlists and history sync.
+No. Meoify works offline and locally with a custom profile name and avatar. Signing in (via in-app login or browser cookies) is optional and only needed for a personalised home feed, account playlists, and history sync.
 
 </details>
 
 <details>
 <summary><strong>Does Meoify play lossless audio?</strong></summary>
 
-No. All four tiers stream YouTube Music AAC/Opus, with bitrate ceilings of 48, 128 and 256 kbps. Meoify does not host, store or redistribute audio, and it never upsamples or claims a lossless source it does not have.
+No. All four tiers (**Low**, **Normal**, **High**, **Always High**) stream YouTube Music AAC/Opus with bitrate ceilings of 48, 128 and 256 kbps. Meoify does not host, store or redistribute audio, and it never upsamples or claims a lossless source it does not have.
+
+</details>
+
+<details>
+<summary><strong>Where do lyrics and translations come from?</strong></summary>
+
+Meoify automatically falls back across **BetterLyrics**, **LRCLIB**, **YouTube Music**, **SimpMusic**, **Textyl**, and **Lyrics.ovh** so songs play with lyrics whenever available. **Romanize lyrics** runs 100% offline on-device, and **Translate lyrics** automatically falls back across **Google Translate**, **Lingva**, **LibreTranslate**, and **MyMemory**.
 
 </details>
 
 <details>
 <summary><strong>Where does the audio come from?</strong></summary>
 
-Audio is streamed from YouTube Music through NewPipeExtractor. Meoify does not host, store or redistribute any audio.
+Audio is streamed directly from YouTube Music through NewPipeExtractor. Meoify does not host, store or redistribute any audio.
 
 </details>
 
 <details>
 <summary><strong>Is my data collected?</strong></summary>
 
-No analytics or tracking SDKs. Settings, playlists and history live on your device. Optional YouTube Music sign-in talks directly to YouTube Music.
+No analytics or tracking SDKs. Settings, playlists, listening stats (time listened / scrobbles), and history live on your device. Optional YouTube Music sign-in and optional GitHub Gist stats backup talk directly to their respective services.
 
 </details>
 
 <details>
 <summary><strong>Why is the APK not on the Play Store?</strong></summary>
 
-A third-party YouTube Music client is not permitted there. Releases are published on GitHub instead.
+A third-party YouTube Music client is not permitted there. Stable and nightly pre-release APKs are published on GitHub Releases instead.
 
 </details>
 
@@ -267,9 +283,9 @@ MeoJam does not run a custom Meoify backend. It uses `https://ntfy.sh` as a ligh
 </details>
 
 <details>
-<summary><strong>How do I update?</strong></summary>
+<summary><strong>How do I update (and get nightly builds)?</strong></summary>
 
-Use **Settings → About → Check for updates**, or install the newer APK over the current one. Your data is kept.
+Use **Settings → About → Check for updates**, or install the newer APK over the current one — your data is kept. To receive daily rolling **Nightly pre-release** updates inside the app, set **Settings → About → Update channel** to **Pre-releases**.
 
 </details>
 
@@ -279,8 +295,9 @@ Use **Settings → About → Check for updates**, or install the newer APK over 
 
 Issues and pull requests are welcome!
 
-- Keep changes focused and match the existing Kotlin / Jetpack Compose style.
-- Run `gradle testDebugUnitTest` and `gradle assembleDebug` before opening a PR.
+- Use the **Bug report** or **Feature request** issue forms on GitHub for structured reports.
+- Keep changes focused and match the existing Kotlin / Jetpack Compose &amp; Material 3 Expressive style.
+- Run `gradle testDebugUnitTest` and `gradle assembleDebug` before opening a PR (GitHub Actions **Android CI** also builds and verifies every PR).
 - For bug reports, include your Android version, Meoify version, and clear steps to reproduce.
 
 ---
