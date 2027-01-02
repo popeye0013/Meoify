@@ -1647,12 +1647,25 @@ private fun LyricsView(
             translatedLyrics = emptyMap()
             return@LaunchedEffect
         }
+        val targetLines = rawSelectableLines.map { it.trim() }.filter { it.isNotEmpty() && it != "♪" }.distinct()
+        if (targetLines.isEmpty()) {
+            translatedLyrics = emptyMap()
+            return@LaunchedEffect
+        }
         val provider = com.meoify.music.util.LyricTranslator.providerFromName(translateProvider)
-        translatedLyrics = com.meoify.music.util.LyricTranslator.translateLines(
-            lines = rawSelectableLines,
-            provider = provider,
-            targetLanguage = translateLanguage,
-        )
+        val accumulated = mutableMapOf<String, String>()
+        // Stream translations in small chunks so the first visible lines appear immediately.
+        for (chunk in targetLines.chunked(12)) {
+            val partial = com.meoify.music.util.LyricTranslator.translateLines(
+                lines = chunk,
+                provider = provider,
+                targetLanguage = translateLanguage,
+            )
+            if (partial.isNotEmpty()) {
+                accumulated.putAll(partial)
+                translatedLyrics = accumulated.toMap()
+            }
+        }
     }
     val selectableLines: List<String> = remember(rawSelectableLines, romanize) {
         rawSelectableLines.map { raw ->

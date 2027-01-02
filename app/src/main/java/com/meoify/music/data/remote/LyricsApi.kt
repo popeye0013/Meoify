@@ -69,20 +69,20 @@ class LyricsApi(private val client: OkHttpClient) {
         val cacheKey = "${provider.name}|${track.id}"
         cache[cacheKey]?.let { return@withContext it }
 
-        // Always fall back across all providers so tracks present on YouTube Music
-        // still load lyrics even when BetterLyrics / LRCLIB miss.
+        // Try all providers, keeping the first plain result as a fallback while
+        // continuing to look for properly time-synced lyrics.
         val order = when (provider) {
             LyricsProvider.AUTO -> listOf(
-                LyricsProvider.BETTER_LYRICS,
                 LyricsProvider.LRCLIB,
+                LyricsProvider.BETTER_LYRICS,
                 LyricsProvider.YOUTUBE_MUSIC,
             )
             LyricsProvider.BETTER_LYRICS -> listOf(LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE_MUSIC)
             LyricsProvider.LRCLIB -> listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTER_LYRICS, LyricsProvider.YOUTUBE_MUSIC)
-            LyricsProvider.YOUTUBE_MUSIC -> listOf(LyricsProvider.YOUTUBE_MUSIC, LyricsProvider.BETTER_LYRICS, LyricsProvider.LRCLIB)
+            LyricsProvider.YOUTUBE_MUSIC -> listOf(LyricsProvider.YOUTUBE_MUSIC, LyricsProvider.LRCLIB, LyricsProvider.BETTER_LYRICS)
         }
         var result: TrackLyrics? = null
-        // Try SimpMusic (videoId-indexed synced LRC) as an extra fast fallback before giving up.
+        var plainFallback: TrackLyrics? = null
         for (p in order) {
             val attempt = runCatching {
                 when (p) {
@@ -93,16 +93,33 @@ class LyricsApi(private val client: OkHttpClient) {
                 }
             }.getOrNull()
             if (attempt != null && !attempt.isEmpty) {
-                result = attempt
-                break
+                if (attempt.synced && attempt.lines.isNotEmpty()) {
+                    result = attempt
+                    break
+                } else if (plainFallback == null) {
+                    plainFallback = attempt
+                }
             }
         }
-        if (result == null || result.isEmpty) {
-            result = runCatching { fetchSimpMusicLyrics(track.id) }.getOrNull()?.takeIf { !it.isEmpty }
-                ?: runCatching { fetchTextylLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
-                ?: runCatching { fetchLyricsOvh(track) }.getOrNull()?.takeIf { !it.isEmpty }
+        if (result == null) {
+            val extras = listOf(
+                { fetchSimpMusicLyrics(track.id) },
+                { fetchTextylLyrics(track) },
+                { fetchLyricsOvh(track) },
+            )
+            for (fetcher in extras) {
+                val attempt = runCatching { fetcher() }.getOrNull()
+                if (attempt != null && !attempt.isEmpty) {
+                    if (attempt.synced && attempt.lines.isNotEmpty()) {
+                        result = attempt
+                        break
+                    } else if (plainFallback == null) {
+                        plainFallback = attempt
+                    }
+                }
+            }
         }
-        val finalResult = result ?: TrackLyrics()
+        val finalResult = result ?: plainFallback ?: TrackLyrics()
         // Don't cache a miss: a timeout must not hide lyrics for the rest of
         // the session. Reopening the lyrics view retries.
         if (!finalResult.isEmpty) {
