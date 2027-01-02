@@ -112,13 +112,14 @@ class PlaybackService : MediaSessionService() {
         // resolved URL keeps working when playback starts.
         val dataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(InnerTube.USER_AGENT)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(25_000)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(
                 mapOf(
                     "Referer" to "https://music.youtube.com/",
                     "Origin" to "https://music.youtube.com",
+                    "Accept-Encoding" to "identity",
                 ),
             )
 
@@ -133,15 +134,16 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // Start playback fast (600ms) while keeping a deep rolling buffer
-        // (35s-90s) and disk cache so network hiccups don't stall playback.
+        // Deeper rolling buffer + 15s back buffer + slightly safer start/rebuffer
+        // cushions so mobile/Wi-Fi hiccups and scrubbing don't stall playback.
         fun newLoadControl() = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                35_000, // min buffer
-                90_000, // max buffer
-                600,    // start playback quickly
-                1_500,  // after a rebuffer
+                45_000, // min buffer
+                120_000, // max buffer
+                1_000,  // start playback with a steady cushion
+                2_500,  // rebuild cushion after a rebuffer
             )
+            .setBackBuffer(15_000, true)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
