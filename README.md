@@ -166,12 +166,6 @@ For a debug build:
 gradle assembleDebug
 ```
 
-To build a nightly pre-release APK with commit SHA tracking:
-
-```bash
-gradle assembleRelease -Pprerelease=true -PnightlySha="$(git rev-parse --short HEAD)"
-```
-
 ### <img src="docs/icons/patched-extractor.svg" width="21" height="21" alt="" />&nbsp;Patched NewPipeExtractor
 
 Streaming uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) `v0.27.1`, patched for Android 8–12. The upstream jar calls APIs that only exist on Android 13+; without the patch, playback crashes with `NoSuchMethodError`.
@@ -208,7 +202,6 @@ gradle testDebugUnitTest
 | Translation | Auto-fallback: Google Translate, Lingva, LibreTranslate, MyMemory |
 | Romanization | Built-in offline transliterator (Hindi, Tamil, Malayalam, Arabic, Korean, Japanese, Cyrillic, Greek) |
 | Artwork | Spotify, Apple iTunes, YouTube Music |
-| CI / Releases | GitHub Actions (`ci.yml`, `nightly.yml`, `release.yml`) with APK signing verification &amp; SHA-256 checksums |
 
 ### <img src="docs/icons/project-layout.svg" width="21" height="21" alt="" />&nbsp;Project layout
 
@@ -236,7 +229,7 @@ No. Meoify is an independent, unofficial project. It is not endorsed by or spons
 <details>
 <summary><strong>Do I need a YouTube Music account?</strong></summary>
 
-No. Meoify works offline and locally with a custom profile name and avatar. Signing in (via in-app login or browser cookies) is optional and only needed for a personalised home feed, account playlists, and history sync.
+No. Meoify works with a local profile and local library. Signing in is optional and only needed for a personalised home feed, account playlists and history sync.
 
 </details>
 
@@ -271,7 +264,7 @@ No analytics or tracking SDKs. Settings, playlists, listening stats (time listen
 <details>
 <summary><strong>Why is the APK not on the Play Store?</strong></summary>
 
-A third-party YouTube Music client is not permitted there. Stable and nightly pre-release APKs are published on GitHub Releases instead.
+A third-party YouTube Music client is not permitted there. Releases are published on GitHub instead.
 
 </details>
 
@@ -283,7 +276,7 @@ MeoJam does not run a custom Meoify backend. It uses `https://ntfy.sh` as a ligh
 </details>
 
 <details>
-<summary><strong>How do I update (and get nightly builds)?</strong></summary>
+<summary><strong>How do I update?</strong></summary>
 
 Use **Settings → About → Check for updates**, or install the newer APK over the current one — your data is kept. To receive daily rolling **Nightly pre-release** updates inside the app, set **Settings → About → Update channel** to **Pre-releases**.
 
