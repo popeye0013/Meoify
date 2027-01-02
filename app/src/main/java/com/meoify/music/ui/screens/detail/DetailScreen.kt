@@ -310,10 +310,11 @@ private fun DetailContent(
             }
         }
     }
-    LaunchedEffect(isLikedPage, library.liked) {
+    val likedTracks = com.meoify.music.ui.navigation.LocalLibrary.current.liked
+    LaunchedEffect(isLikedPage, likedTracks) {
         if (isLikedPage) {
-            val merged = (library.liked + page.tracks.filter { pt ->
-                library.liked.any { it.id == pt.id }
+            val merged = (likedTracks + page.tracks.filter { pt ->
+                likedTracks.any { it.id == pt.id }
             }).distinctBy { it.id }
             page = page.copy(
                 tracks = merged,
