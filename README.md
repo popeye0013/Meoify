@@ -295,6 +295,19 @@ Issues and pull requests are welcome!
 
 ---
 
+## Acknowledgements
+
+Meoify is built on the shoulders of many great open-source projects and community services:
+
+- **[InnerTubeX](https://github.com/MetrolistGroup/innertubex)** &amp; **[QuackJS](https://github.com/MetrolistGroup/quackjs)** — YouTube / YouTube Music stream extraction, cipher deobfuscation, and PO token support.
+- **[Media3 / ExoPlayer](https://github.com/androidx/media)** — Reliable background playback, caching, and audio/video pipelines.
+- **[Jetpack Compose](https://developer.android.com/compose)** &amp; **[Material 3](https://m3.material.io/)** — Expressive UI components and dynamic color theming.
+- **[Coil](https://github.com/coil-kt/coil)** &amp; **[OkHttp](https://square.github.io/okhttp/)** — Fast artwork loading and networking.
+- **[LRCLIB](https://lrclib.net/)**, **[BetterLyrics](https://github.com/boidushya/better-lyrics)**, **[LyricsPlus](https://github.com/ibratabian17/LyricsPlus)**, **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)**, **KuGou**, **Textyl**, **Genius**, and **Lyrics.ovh** — Synced and plain lyrics providers.
+- **[ntfy.sh](https://ntfy.sh/)** — Lightweight pub/sub relay powering **MeoJam** live listening rooms.
+
+---
+
 ## <img src="docs/icons/legal-disclaimer.svg" width="24" height="24" alt="" />&nbsp;Legal disclaimer
 
 Meoify is an **unofficial, independent open-source project**. It is not affiliated with, endorsed by, or sponsored by YouTube, Google, Spotify, Apple, or any music catalogue provider.
