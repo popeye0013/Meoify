@@ -136,13 +136,14 @@ dependencies {
 
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // InnerTubeX replaces NewPipeExtractor with native Kotlin cipher deobfuscation,
     // PO token minting, and unified YouTube / YouTube Music stream extraction.
     implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.15.0")
     implementation("io.ktor:ktor-client-core:3.6.3")
     implementation("io.ktor:ktor-client-okhttp:3.6.3")
+    implementation("io.ktor:ktor-client-encoding:3.6.3")
     implementation("io.ktor:ktor-client-content-negotiation:3.6.3")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.3")
 
