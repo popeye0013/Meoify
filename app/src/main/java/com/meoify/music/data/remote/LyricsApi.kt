@@ -99,6 +99,7 @@ class LyricsApi(private val client: OkHttpClient) {
         }
         if (result == null || result.isEmpty) {
             result = runCatching { fetchSimpMusicLyrics(track.id) }.getOrNull()?.takeIf { !it.isEmpty }
+                ?: runCatching { fetchTextylLyrics(track) }.getOrNull()?.takeIf { !it.isEmpty }
                 ?: runCatching { fetchLyricsOvh(track) }.getOrNull()?.takeIf { !it.isEmpty }
         }
         val finalResult = result ?: TrackLyrics()
@@ -126,6 +127,31 @@ class LyricsApi(private val client: OkHttpClient) {
                 if (lines.isNotEmpty()) return@runCatching TrackLyrics(lines = lines, plain = plain, synced = true)
             }
             if (!plain.isNullOrBlank()) TrackLyrics(plain = plain, synced = false) else null
+        }.getOrNull()
+    }
+
+    private fun fetchTextylLyrics(track: Track): TrackLyrics? {
+        val title = titlesFor(track).lastOrNull() ?: return null
+        val artist = artistFor(track)
+        val q = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
+        if (q.isBlank()) return null
+        val url = "https://api.textyl.co/api/lyrics".toHttpUrl().newBuilder()
+            .addQueryParameter("q", q)
+            .build()
+        val body = get(url.toString()) ?: return null
+        return runCatching {
+            val arr = Json.parseToJsonElement(body).jsonArray
+            val lines = arr.mapNotNull { el ->
+                val obj = el.jsonObject
+                val seconds = obj["seconds"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: return@mapNotNull null
+                val text = obj["lyrics"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                if (text.isEmpty()) null else LyricLine((seconds * 1_000.0).toLong().coerceAtLeast(0L), text)
+            }.sortedBy { it.timeMs }
+            if (lines.isNotEmpty()) {
+                TrackLyrics(lines = lines, plain = lines.joinToString("\n") { it.text }, synced = true)
+            } else {
+                null
+            }
         }.getOrNull()
     }
 
@@ -207,17 +233,30 @@ class LyricsApi(private val client: OkHttpClient) {
     }
 
     private fun fetchBetterLyrics(track: Track): TrackLyrics? {
-        val title = titlesFor(track).firstOrNull() ?: return null
         val artist = artistFor(track)
-        val url = "https://lyrics-api.boidu.dev/getLyrics".toHttpUrl().newBuilder()
-            .addQueryParameter("s", title)
-            .apply {
-                if (artist.isNotBlank()) addQueryParameter("a", artist)
-                track.album?.takeIf { it.isNotBlank() }?.let { addQueryParameter("al", it) }
-                if (track.durationMs > 0) addQueryParameter("d", (track.durationMs / 1000).toString())
-            }
-            .build()
-        val body = get(url.toString()) ?: return null
+        for (title in titlesFor(track)) {
+            val exactUrl = "https://lyrics-api.boidu.dev/getLyrics".toHttpUrl().newBuilder()
+                .addQueryParameter("s", title)
+                .apply {
+                    if (artist.isNotBlank()) addQueryParameter("a", artist)
+                    track.album?.takeIf { it.isNotBlank() }?.let { addQueryParameter("al", it) }
+                    if (track.durationMs > 0) addQueryParameter("d", (track.durationMs / 1000).toString())
+                }
+                .build()
+            parseBetterLyricsBody(get(exactUrl.toString()))?.let { return it }
+
+            // Retry without album/duration when exact metadata misses.
+            val looseUrl = "https://lyrics-api.boidu.dev/getLyrics".toHttpUrl().newBuilder()
+                .addQueryParameter("s", title)
+                .apply { if (artist.isNotBlank()) addQueryParameter("a", artist) }
+                .build()
+            parseBetterLyricsBody(get(looseUrl.toString()))?.let { return it }
+        }
+        return null
+    }
+
+    private fun parseBetterLyricsBody(body: String?): TrackLyrics? {
+        if (body.isNullOrBlank()) return null
         val ttml = runCatching {
             Json.parseToJsonElement(body).jsonObject["ttml"]?.jsonPrimitive?.contentOrNull
         }.getOrNull() ?: return null
@@ -324,17 +363,24 @@ class LyricsApi(private val client: OkHttpClient) {
 
         // Broad query fallback for featuring artists / alternate titles.
         val qTitle = titlesFor(track).lastOrNull() ?: return null
-        val q = listOf(qTitle, artist).filter { it.isNotBlank() }.joinToString(" ")
-        val broadUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
-            .addQueryParameter("q", q)
-            .build()
-        val broadBody = get(broadUrl.toString()) ?: return null
-        val broadArr = runCatching { Json.parseToJsonElement(broadBody).jsonArray }.getOrNull() ?: return null
-        val broadCandidates = broadArr.mapNotNull { runCatching { candidate(it.jsonObject) }.getOrNull() }
-        return bestLyrics(track, broadCandidates.filter { it.lyrics.synced })?.lyrics
-            ?: bestLyrics(track, broadCandidates)?.lyrics
-            ?: broadCandidates.firstOrNull { it.lyrics.synced }?.lyrics
-            ?: broadCandidates.firstOrNull()?.lyrics
+        val queries = listOfNotNull(
+            listOf(qTitle, artist).filter { it.isNotBlank() }.joinToString(" ").takeIf { it.isNotBlank() },
+            qTitle.takeIf { it.isNotBlank() && artist.isNotBlank() },
+        ).distinct()
+        for (q in queries) {
+            val broadUrl = "https://lrclib.net/api/search".toHttpUrl().newBuilder()
+                .addQueryParameter("q", q)
+                .build()
+            val broadBody = get(broadUrl.toString()) ?: continue
+            val broadArr = runCatching { Json.parseToJsonElement(broadBody).jsonArray }.getOrNull() ?: continue
+            val broadCandidates = broadArr.mapNotNull { runCatching { candidate(it.jsonObject) }.getOrNull() }
+            val picked = bestLyrics(track, broadCandidates.filter { it.lyrics.synced })?.lyrics
+                ?: bestLyrics(track, broadCandidates)?.lyrics
+                ?: broadCandidates.firstOrNull { it.lyrics.synced }?.lyrics
+                ?: broadCandidates.firstOrNull()?.lyrics
+            if (picked != null && !picked.isEmpty) return picked
+        }
+        return null
     }
 
     /** Full title plus the cleaned song name, e.g. without "Official Video". */

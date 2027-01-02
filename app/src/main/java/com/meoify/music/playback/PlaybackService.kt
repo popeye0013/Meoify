@@ -134,14 +134,14 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        // Deeper rolling buffer + 15s back buffer + slightly safer start/rebuffer
-        // cushions so mobile/Wi-Fi hiccups and scrubbing don't stall playback.
+        // Instant start cushion (350ms) paired with a deep rolling buffer (45s–120s),
+        // 15s back buffer, and 2s rebuffer cushion for smooth playback without stalls.
         fun newLoadControl() = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 45_000, // min buffer
                 120_000, // max buffer
-                1_000,  // start playback with a steady cushion
-                2_500,  // rebuild cushion after a rebuffer
+                350,    // start playback almost instantly on tap
+                2_000,  // rebuild cushion after a rebuffer
             )
             .setBackBuffer(15_000, true)
             .setPrioritizeTimeOverSizeThresholds(true)

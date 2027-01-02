@@ -2000,7 +2000,7 @@ class PlayerConnection(
         const val EXTRA_STREAM_NOTE = "meoify.stream.note"
 
         /** How many following tracks are resolved at the same time. */
-        const val PARALLEL_PREFETCH = 3
+        const val PARALLEL_PREFETCH = 5
 
         /** How many songs a bulk queue add resolves at once. */
         const val RESOLVE_BATCH = 6
