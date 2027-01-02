@@ -255,6 +255,8 @@ fun SettingsScreen(
     var showSettingsLayoutSheet by remember { mutableStateOf(false) }
     var showScheduleSheet by remember { mutableStateOf(false) }
     var showUpdateChannelSheet by remember { mutableStateOf(false) }
+    var showTranslateProviderSheet by remember { mutableStateOf(false) }
+    var showTranslateLanguageSheet by remember { mutableStateOf(false) }
     var showThemePresetDialog by remember { mutableStateOf(false) }
     var showBlurSettingsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
@@ -997,8 +999,9 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     SettingsSectionLabel("Lyrics")
+                    val lyricsItemCount = if (settings.translateLyrics) 5 else 3
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ConnectedSettingItem(0, 2) {
+                        ConnectedSettingItem(0, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.Lyrics,
                                 title = "Romanize lyrics",
@@ -1007,7 +1010,7 @@ fun SettingsScreen(
                                 onCheckedChange = { app.container.settings.setRomanizeLyrics(it) },
                             )
                         }
-                        ConnectedSettingItem(1, 2) {
+                        ConnectedSettingItem(1, lyricsItemCount) {
                             ToggleRow(
                                 icon = MeoifyIcons.ViewAgenda,
                                 title = "Center-aligned lyrics",
@@ -1015,6 +1018,35 @@ fun SettingsScreen(
                                 checked = settings.centerAlignedLyrics,
                                 onCheckedChange = { app.container.settings.setCenterAlignedLyrics(it) },
                             )
+                        }
+                        ConnectedSettingItem(2, lyricsItemCount) {
+                            ToggleRow(
+                                icon = MeoifyIcons.Public,
+                                title = "Translate lyrics",
+                                subtitle = "Translate visible lyrics with Google. Choose the provider and languages.",
+                                checked = settings.translateLyrics,
+                                onCheckedChange = { app.container.settings.setTranslateLyrics(it) },
+                            )
+                        }
+                        if (settings.translateLyrics) {
+                            val activeProvider = com.meoify.music.util.LyricTranslator.providerFromName(settings.translateProvider)
+                            val activeLang = com.meoify.music.util.LyricTranslator.languageLabel(settings.translateLanguage)
+                            ConnectedSettingItem(3, lyricsItemCount) {
+                                ActionRow(
+                                    icon = MeoifyIcons.CloudSync,
+                                    title = "Translation provider",
+                                    subtitle = "${activeProvider.label} • ${activeProvider.subtitle}",
+                                    onClick = { showTranslateProviderSheet = true },
+                                )
+                            }
+                            ConnectedSettingItem(4, lyricsItemCount) {
+                                ActionRow(
+                                    icon = MeoifyIcons.Tune,
+                                    title = "Target language",
+                                    subtitle = activeLang,
+                                    onClick = { showTranslateLanguageSheet = true },
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -1710,27 +1742,186 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { showChangelog = true }) {
-                        Text("View all updates")
-                    }
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         updateRelease = null
                         context.openUrl(pendingUpdate.apkUrl ?: pendingUpdate.url)
                     },
+                    shape = RoundedCornerShape(50),
                 ) { Text("Download") }
             },
             dismissButton = {
-                TextButton(onClick = { updateRelease = null }) { Text("Later") }
+                FilledTonalButton(
+                    onClick = { updateRelease = null },
+                    shape = RoundedCornerShape(50),
+                ) { Text("Later") }
             },
         )
     }
 
     if (showChangelog) {
         ChangelogSheet(onDismiss = { showChangelog = false })
+    }
+
+    if (showTranslateProviderSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showTranslateProviderSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "Translation provider",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "Choose which service translates visible lyrics",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val providers = com.meoify.music.util.LyricTranslator.Provider.entries
+                providers.forEachIndexed { idx, provider ->
+                    val selected = settings.translateProvider == provider.name
+                    Surface(
+                        onClick = {
+                            app.container.settings.setTranslateProvider(provider.name)
+                            showTranslateProviderSheet = false
+                        },
+                        shape = connectedVerticalItemShape(idx, providers.size, outer = 20.dp, inner = 6.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = provider.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                Text(
+                                    text = provider.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showTranslateLanguageSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showTranslateLanguageSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column {
+                    Text(
+                        text = "Target language",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Translate visible lyrics into",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val languages = com.meoify.music.util.LyricTranslator.supportedLanguages
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    languages.forEachIndexed { idx, lang ->
+                        val selected = settings.translateLanguage.equals(lang.code, ignoreCase = true)
+                        Surface(
+                            onClick = {
+                                app.container.settings.setTranslateLanguage(lang.code)
+                                showTranslateLanguageSheet = false
+                            },
+                            shape = connectedVerticalItemShape(idx, languages.size, outer = 20.dp, inner = 6.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${lang.label} (${lang.code.uppercase()})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = null,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showQualitySheet) {

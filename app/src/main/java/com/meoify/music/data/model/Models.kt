@@ -373,6 +373,10 @@ data class AppSettings(
     val lyricsPreview: Boolean = false,
     /** Displays non-Latin lyrics transliterated to Latin script when enabled. */
     val romanizeLyrics: Boolean = false,
+    /** Translates visible lyrics using the selected provider and target language. */
+    val translateLyrics: Boolean = false,
+    val translateProvider: String = "GOOGLE",
+    val translateLanguage: String = "en",
     /** Centers lyrics lines inside the full-screen Lyrics view. */
     val centerAlignedLyrics: Boolean = false,
     /** Keeps shuffle mode enabled across app restarts. */

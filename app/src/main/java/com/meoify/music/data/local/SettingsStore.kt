@@ -103,6 +103,9 @@ class SettingsStore(private val context: Context) {
         val librarySort = stringPreferencesKey("library_sort")
         val lyricsPreview = booleanPreferencesKey("lyrics_preview")
         val romanizeLyrics = booleanPreferencesKey("romanize_lyrics")
+        val translateLyrics = booleanPreferencesKey("translate_lyrics")
+        val translateProvider = stringPreferencesKey("translate_provider")
+        val translateLanguage = stringPreferencesKey("translate_language")
         val centerAlignedLyrics = booleanPreferencesKey("center_aligned_lyrics")
         val persistentShuffle = booleanPreferencesKey("persistent_shuffle")
         val skippedUpdate = stringPreferencesKey("skipped_update_version")
@@ -196,6 +199,9 @@ class SettingsStore(private val context: Context) {
                 librarySort = prefs[Keys.librarySort] ?: "RECENT",
                 lyricsPreview = prefs[Keys.lyricsPreview] ?: false,
                 romanizeLyrics = prefs[Keys.romanizeLyrics] ?: false,
+                translateLyrics = prefs[Keys.translateLyrics] ?: false,
+                translateProvider = prefs[Keys.translateProvider] ?: "GOOGLE",
+                translateLanguage = prefs[Keys.translateLanguage] ?: "en",
                 centerAlignedLyrics = prefs[Keys.centerAlignedLyrics] ?: false,
                 persistentShuffle = prefs[Keys.persistentShuffle] ?: true,
                 skippedUpdateVersion = prefs[Keys.skippedUpdate],
@@ -441,6 +447,18 @@ class SettingsStore(private val context: Context) {
 
     fun setRomanizeLyrics(enabled: Boolean) = scope.launch {
         context.settingsStore.edit { it[Keys.romanizeLyrics] = enabled }
+    }
+
+    fun setTranslateLyrics(enabled: Boolean) = scope.launch {
+        context.settingsStore.edit { it[Keys.translateLyrics] = enabled }
+    }
+
+    fun setTranslateProvider(provider: String) = scope.launch {
+        context.settingsStore.edit { it[Keys.translateProvider] = provider }
+    }
+
+    fun setTranslateLanguage(languageCode: String) = scope.launch {
+        context.settingsStore.edit { it[Keys.translateLanguage] = languageCode }
     }
 
     fun setCenterAlignedLyrics(enabled: Boolean) = scope.launch {

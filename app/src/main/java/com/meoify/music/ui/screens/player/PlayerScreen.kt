@@ -1542,12 +1542,35 @@ private fun LyricsPreview(
         if (lyrics == null || !lyrics.synced || lyrics.lines.isEmpty()) -1
         else lyrics.lines.indexOfLast { it.timeMs <= positionMs }
     }
-    val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
-    val current = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty().let { raw ->
-        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    val appSettingsNow = com.meoify.music.ui.navigation.LocalSettings.current
+    val romanize = appSettingsNow.romanizeLyrics
+    val translateLyrics = appSettingsNow.translateLyrics
+    val translateProvider = appSettingsNow.translateProvider
+    val translateLanguage = appSettingsNow.translateLanguage
+    val rawCurrent = lyrics?.lines?.getOrNull(currentIndex)?.text?.trim().orEmpty()
+    val rawNext = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty()
+    var translatedMap by remember(translateLyrics, translateProvider, translateLanguage, rawCurrent, rawNext) {
+        mutableStateOf<Map<String, String>>(emptyMap())
     }
-    val next = lyrics?.lines?.getOrNull(currentIndex + 1)?.text?.trim().orEmpty().let { raw ->
-        if (romanize && raw.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+    LaunchedEffect(translateLyrics, translateProvider, translateLanguage, rawCurrent, rawNext) {
+        if (!translateLyrics) {
+            translatedMap = emptyMap()
+            return@LaunchedEffect
+        }
+        val provider = com.meoify.music.util.LyricTranslator.providerFromName(translateProvider)
+        translatedMap = com.meoify.music.util.LyricTranslator.translateLines(
+            lines = listOf(rawCurrent, rawNext),
+            provider = provider,
+            targetLanguage = translateLanguage,
+        )
+    }
+    val current = rawCurrent.let { raw ->
+        val t = if (translateLyrics) translatedMap[raw] ?: raw else raw
+        if (romanize && t.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(t) else t
+    }
+    val next = rawNext.let { raw ->
+        val t = if (translateLyrics) translatedMap[raw] ?: raw else raw
+        if (romanize && t.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(t) else t
     }
 
     Box(
@@ -1616,9 +1639,13 @@ private fun LyricsView(
     var selectedIndices by remember(trackTitle, lyrics) { mutableStateOf(emptySet<Int>()) }
     var showShareLyricsSheet by remember { mutableStateOf(false) }
 
-    val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
-    val selectableLines: List<String> = remember(lyrics, trackTitle, trackArtist, romanize) {
-        val raw = when {
+    val lyricsSettings = com.meoify.music.ui.navigation.LocalSettings.current
+    val romanize = lyricsSettings.romanizeLyrics
+    val translateLyrics = lyricsSettings.translateLyrics
+    val translateProvider = lyricsSettings.translateProvider
+    val translateLanguage = lyricsSettings.translateLanguage
+    val rawSelectableLines: List<String> = remember(lyrics, trackTitle, trackArtist) {
+        when {
             lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty() ->
                 lyrics.lines.map { it.text.ifBlank { "♪" } }
 
@@ -1634,12 +1661,26 @@ private fun LyricsView(
                 "Playing \"${trackTitle.ifBlank { "this song" }}\" forevermore",
             )
         }
-        if (romanize) {
-            raw.map { line ->
-                if (line.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(line) else line
-            }
-        } else {
-            raw
+    }
+    var translatedLyrics by remember(lyrics, translateLyrics, translateProvider, translateLanguage) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    LaunchedEffect(lyrics, translateLyrics, translateProvider, translateLanguage) {
+        if (!translateLyrics) {
+            translatedLyrics = emptyMap()
+            return@LaunchedEffect
+        }
+        val provider = com.meoify.music.util.LyricTranslator.providerFromName(translateProvider)
+        translatedLyrics = com.meoify.music.util.LyricTranslator.translateLines(
+            lines = rawSelectableLines,
+            provider = provider,
+            targetLanguage = translateLanguage,
+        )
+    }
+    val selectableLines: List<String> = remember(rawSelectableLines, romanize, translateLyrics, translatedLyrics) {
+        rawSelectableLines.map { raw ->
+            val t = if (translateLyrics) translatedLyrics[raw.trim()] ?: raw else raw
+            if (romanize && t.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(t) else t
         }
     }
 
@@ -1803,10 +1844,15 @@ private fun LyricsView(
                                 val line = lyrics.lines[index]
                                 val active = index == currentIndex
                                 val rawText = line.text.ifBlank { "♪" }
-                                val shownText = if (romanize) {
-                                    com.meoify.music.util.LyricRomanizer.romanize(rawText)
+                                val translated = if (translateLyrics) {
+                                    translatedLyrics[rawText.trim()] ?: rawText
                                 } else {
                                     rawText
+                                }
+                                val shownText = if (romanize) {
+                                    com.meoify.music.util.LyricRomanizer.romanize(translated)
+                                } else {
+                                    translated
                                 }
                                 Text(
                                     text = shownText,
@@ -1846,10 +1892,10 @@ private fun LyricsView(
                     }
 
                     else -> {
-                        val romanize = com.meoify.music.ui.navigation.LocalSettings.current.romanizeLyrics
                         val centerAligned = com.meoify.music.ui.navigation.LocalSettings.current.centerAlignedLyrics
-                        val plainText = lyrics.plain.orEmpty().let { raw ->
-                            if (romanize) com.meoify.music.util.LyricRomanizer.romanize(raw) else raw
+                        val plainText = lyrics.plain.orEmpty().lines().joinToString("\n") { line ->
+                            val t = if (translateLyrics) translatedLyrics[line.trim()] ?: line else line
+                            if (romanize && t.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(t) else t
                         }
                         LazyColumn(
                             contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),

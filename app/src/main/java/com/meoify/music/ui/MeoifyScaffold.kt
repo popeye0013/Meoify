@@ -73,6 +73,8 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -925,25 +927,24 @@ fun MeoifyScaffold(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { showChangelog = true }) {
-                        Text("View all updates")
-                    }
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         pendingUpdate = null
                         context.openUrl(pending.apkUrl ?: pending.url)
                     },
+                    shape = RoundedCornerShape(50),
                 ) { Text("Download") }
             },
             dismissButton = {
-                TextButton(
+                FilledTonalButton(
                     onClick = {
                         pendingUpdate = null
                         app.container.settings.setSkippedUpdateVersion(pending.updateKey)
                     },
+                    shape = RoundedCornerShape(50),
                 ) { Text("Skip") }
             },
         )
