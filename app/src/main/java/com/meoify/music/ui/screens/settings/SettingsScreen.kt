@@ -963,23 +963,34 @@ fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(34.dp),
+                                            .height(36.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(10.dp)
+                                                .height(22.dp)
                                                 .clip(CircleShape)
                                                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .fillMaxWidth(crossfadeFraction)
-                                                    .height(10.dp)
+                                                    .fillMaxWidth(crossfadeFraction.coerceAtLeast(if (crossfadeFraction > 0f) 0.06f else 0f))
+                                                    .height(22.dp)
                                                     .clip(CircleShape)
                                                     .background(MaterialTheme.colorScheme.primary),
-                                            )
+                                                contentAlignment = Alignment.CenterEnd,
+                                            ) {
+                                                if (crossfadeFraction > 0.08f) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .padding(end = 6.dp)
+                                                            .size(width = 4.dp, height = 10.dp)
+                                                            .clip(CircleShape)
+                                                            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)),
+                                                    )
+                                                }
+                                            }
                                         }
                                         Slider(
                                             value = crossfadeDraft,
@@ -992,7 +1003,7 @@ fun SettingsScreen(
                                             valueRange = 0f..12f,
                                             steps = 11,
                                             colors = androidx.compose.material3.SliderDefaults.colors(
-                                                thumbColor = MaterialTheme.colorScheme.primary,
+                                                thumbColor = Color.Transparent,
                                                 activeTrackColor = Color.Transparent,
                                                 inactiveTrackColor = Color.Transparent,
                                                 activeTickColor = Color.Transparent,
@@ -1292,23 +1303,34 @@ fun SettingsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(34.dp),
+                                                .height(36.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(10.dp)
+                                                    .height(22.dp)
                                                     .clip(CircleShape)
                                                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxWidth(offlineFraction)
-                                                        .height(10.dp)
+                                                        .fillMaxWidth(offlineFraction.coerceAtLeast(if (offlineFraction > 0f) 0.06f else 0f))
+                                                        .height(22.dp)
                                                         .clip(CircleShape)
                                                         .background(MaterialTheme.colorScheme.primary),
-                                                )
+                                                    contentAlignment = Alignment.CenterEnd,
+                                                ) {
+                                                    if (offlineFraction > 0.08f) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .padding(end = 6.dp)
+                                                                .size(width = 4.dp, height = 10.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)),
+                                                        )
+                                                    }
+                                                }
                                             }
                                             Slider(
                                                 value = offlineLimitDraft,
@@ -1319,7 +1341,7 @@ fun SettingsScreen(
                                                 valueRange = 0f..4096f,
                                                 steps = 15,
                                                 colors = androidx.compose.material3.SliderDefaults.colors(
-                                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                                    thumbColor = Color.Transparent,
                                                     activeTrackColor = Color.Transparent,
                                                     inactiveTrackColor = Color.Transparent,
                                                     activeTickColor = Color.Transparent,

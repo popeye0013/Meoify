@@ -214,7 +214,12 @@ private fun SleepTimerButtonCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (option == SleepTimerOption.Off) MeoifyIcons.Close else MeoifyIcons.Timer,
+                imageVector = when (option) {
+                    SleepTimerOption.EndOfTrack -> MeoifyIcons.MusicNote
+                    SleepTimerOption.EndOfQueue -> MeoifyIcons.QueueMusic
+                    SleepTimerOption.Off -> MeoifyIcons.Close
+                    is SleepTimerOption.AfterMinutes -> MeoifyIcons.Timer
+                },
                 contentDescription = null,
                 tint = if (!enabled) scheme.onSurface.copy(alpha = 0.38f) else scheme.primary,
                 modifier = Modifier.size(19.dp),

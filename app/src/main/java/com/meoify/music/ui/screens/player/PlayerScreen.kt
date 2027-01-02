@@ -1844,38 +1844,18 @@ private fun LyricsView(
                                 val line = lyrics.lines[index]
                                 val active = index == currentIndex
                                 val rawText = line.text.ifBlank { "♪" }
-                                val translated = if (translateLyrics) {
-                                    translatedLyrics[rawText.trim()] ?: rawText
+                                val displayOriginal = if (romanize) {
+                                    com.meoify.music.util.LyricRomanizer.romanize(rawText)
                                 } else {
                                     rawText
                                 }
-                                val shownText = if (romanize) {
-                                    com.meoify.music.util.LyricRomanizer.romanize(translated)
+                                val translatedLine = if (translateLyrics) {
+                                    translatedLyrics[rawText.trim()]
+                                        ?.takeIf { it.isNotBlank() && !it.equals(rawText.trim(), ignoreCase = true) }
                                 } else {
-                                    translated
+                                    null
                                 }
-                                Text(
-                                    text = shownText,
-                                    textAlign = lineAlign,
-                                    style = if (active) {
-                                        MaterialTheme.typography.headlineMedium.copy(
-                                            fontSize = 28.sp,
-                                            lineHeight = 35.sp,
-                                            shadow = androidx.compose.ui.graphics.Shadow(
-                                                color = accent.copy(alpha = 0.85f),
-                                                blurRadius = 24f,
-                                            ),
-                                        )
-                                    } else {
-                                        MaterialTheme.typography.titleLarge.copy(
-                                            fontSize = 20.sp,
-                                            lineHeight = 26.sp,
-                                        )
-                                    },
-                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(
-                                        alpha = 0.40f
-                                    ),
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(
@@ -1885,33 +1865,109 @@ private fun LyricsView(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onSeek(line.timeMs)
                                         }
-                                        .padding(vertical = 11.dp),
-                                )
+                                        .padding(vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = displayOriginal,
+                                        textAlign = lineAlign,
+                                        style = if (active) {
+                                            MaterialTheme.typography.headlineMedium.copy(
+                                                fontSize = 28.sp,
+                                                lineHeight = 35.sp,
+                                                shadow = androidx.compose.ui.graphics.Shadow(
+                                                    color = accent.copy(alpha = 0.85f),
+                                                    blurRadius = 24f,
+                                                ),
+                                            )
+                                        } else {
+                                            MaterialTheme.typography.titleLarge.copy(
+                                                fontSize = 20.sp,
+                                                lineHeight = 26.sp,
+                                            )
+                                        },
+                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (active) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    if (translatedLine != null) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = translatedLine,
+                                            textAlign = lineAlign,
+                                            style = if (active) {
+                                                MaterialTheme.typography.bodyLarge.copy(
+                                                    fontSize = 18.sp,
+                                                    lineHeight = 24.sp,
+                                                )
+                                            } else {
+                                                MaterialTheme.typography.bodyMedium.copy(
+                                                    fontSize = 14.sp,
+                                                    lineHeight = 19.sp,
+                                                )
+                                            },
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (active) {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.30f)
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
                     else -> {
                         val centerAligned = com.meoify.music.ui.navigation.LocalSettings.current.centerAlignedLyrics
-                        val plainText = lyrics.plain.orEmpty().lines().joinToString("\n") { line ->
-                            val t = if (translateLyrics) translatedLyrics[line.trim()] ?: line else line
-                            if (romanize && t.isNotBlank()) com.meoify.music.util.LyricRomanizer.romanize(t) else t
-                        }
+                        val plainLines = lyrics.plain.orEmpty().lines()
                         LazyColumn(
                             contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            item {
-                                Text(
-                                    text = plainText,
-                                    textAlign = if (centerAligned) TextAlign.Center else TextAlign.Start,
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontSize = 20.sp,
-                                        lineHeight = 30.sp,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                            items(plainLines.size) { index ->
+                                val rawLine = plainLines[index]
+                                val displayOriginal = if (romanize && rawLine.isNotBlank()) {
+                                    com.meoify.music.util.LyricRomanizer.romanize(rawLine)
+                                } else {
+                                    rawLine
+                                }
+                                val translatedLine = if (translateLyrics && rawLine.isNotBlank()) {
+                                    translatedLyrics[rawLine.trim()]
+                                        ?.takeIf { it.isNotBlank() && !it.equals(rawLine.trim(), ignoreCase = true) }
+                                } else {
+                                    null
+                                }
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = displayOriginal,
+                                        textAlign = if (centerAligned) TextAlign.Center else TextAlign.Start,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontSize = 20.sp,
+                                            lineHeight = 28.sp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    if (translatedLine != null) {
+                                        Text(
+                                            text = translatedLine,
+                                            textAlign = if (centerAligned) TextAlign.Center else TextAlign.Start,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontSize = 15.sp,
+                                                lineHeight = 20.sp,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
